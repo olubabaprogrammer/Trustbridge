@@ -1,0 +1,174 @@
+export type UserRole = "buyer" | "seller" | "reviewer";
+
+export type User = {
+  id: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  businessId: string | null;
+  createdAt: string;
+};
+
+export type BusinessCategory = "fashion";
+
+export type Business = {
+  id: string;
+  ownerId: string;
+  name: string;
+  category: BusinessCategory;
+  description: string;
+  location: string;
+};
+
+export type OrderStatus =
+  | "draft"
+  | "awaiting_acceptance"
+  | "awaiting_funding"
+  | "in_progress"
+  | "awaiting_delivery"
+  | "completed"
+  | "disputed"
+  | "cancelled";
+
+export type MilestoneStatus =
+  | "pending"
+  | "in_progress"
+  | "submitted"
+  | "approved"
+  | "disputed";
+
+export type CurrencyCode = "NGN";
+
+export type Milestone = {
+  id: string;
+  agreementId: string;
+  orderId: string;
+  position: number;
+  title: string;
+  description: string;
+  amountKobo: number;
+  dueDate: string;
+  status: MilestoneStatus;
+  submittedAt: string | null;
+  approvedAt: string | null;
+};
+
+export type OrderAgreement = {
+  id: string;
+  orderId: string;
+  terms: string;
+  createdBySellerAt: string;
+  acceptedByBuyerAt: string | null;
+  milestones: Milestone[];
+};
+
+export type Order = {
+  id: string;
+  reference: string;
+  buyerId: string;
+  sellerId: string;
+  businessId: string;
+  title: string;
+  description: string;
+  totalAmountKobo: number;
+  currency: CurrencyCode;
+  status: OrderStatus;
+  createdAt: string;
+  updatedAt: string;
+  agreement: OrderAgreement | null;
+};
+
+export type PaymentType = "funding" | "milestone_release" | "refund";
+
+export type PaymentStatus = "pending" | "completed" | "failed";
+
+export type PaymentRecord = {
+  id: string;
+  orderId: string;
+  milestoneId: string | null;
+  type: PaymentType;
+  amountKobo: number;
+  currency: CurrencyCode;
+  status: PaymentStatus;
+  reference: string;
+  simulated: true;
+  createdAt: string;
+};
+
+export type EvidenceType = "image" | "document" | "note";
+
+export type EvidenceItem = {
+  id: string;
+  orderId: string;
+  milestoneId: string;
+  submittedBy: string;
+  type: EvidenceType;
+  title: string;
+  description: string;
+  url: string | null;
+  createdAt: string;
+};
+
+export type DisputeStatus =
+  | "open"
+  | "under_review"
+  | "resolved_buyer"
+  | "resolved_seller"
+  | "resolved_split";
+
+export type Dispute = {
+  id: string;
+  orderId: string;
+  milestoneId: string | null;
+  raisedBy: string;
+  assignedReviewerId: string | null;
+  reason: string;
+  description: string;
+  status: DisputeStatus;
+  resolutionNote: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+};
+
+export type AuditAction =
+  | "order.created"
+  | "agreement.created"
+  | "agreement.accepted"
+  | "payment.funded"
+  | "milestone.started"
+  | "milestone.submitted"
+  | "milestone.approved"
+  | "delivery.confirmed"
+  | "funds.released"
+  | "dispute.opened"
+  | "dispute.resolved"
+  | "order.cancelled";
+
+export type AuditLogEntry = {
+  id: string;
+  orderId: string;
+  actorId: string;
+  action: AuditAction;
+  description: string;
+  milestoneId: string | null;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus | null;
+  createdAt: string;
+};
+
+export type SellerPerformanceEventType =
+  | "order_completed"
+  | "order_cancelled"
+  | "dispute_opened"
+  | "dispute_lost"
+  | "on_time_delivery"
+  | "late_delivery";
+
+export type SellerPerformanceEvent = {
+  id: string;
+  sellerId: string;
+  orderId: string;
+  type: SellerPerformanceEventType;
+  note: string;
+  occurredAt: string;
+};
