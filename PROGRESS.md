@@ -1,8 +1,10 @@
 # TrustBridge — Progress
 
-**Current block:** Block 1 complete → next is **Block 2: Order state machine and audit log**.
+**Current block:** Block 2 complete → next is **Block 3: Demo accounts and
+roles**.
 **Last updated:** 2026-11-06
-**Working branch:** `block-1-foundation` (branched from the `main` baseline; not pushed or merged)
+**Working branch:** `block-2-state-machine` (branched from `main` after Block 1
+was merged with `--no-ff`; not pushed or merged)
 
 ## Project summary
 
@@ -19,8 +21,8 @@ real money" label. One category for now: fashion orders.
 
 - [x] **Block 1 — Foundation:** Tailwind, folder structure, core types, fashion
       mock data, API layer, layout shell.
-- [ ] **Block 2 — Order state machine and audit log:** pure TypeScript state
-      transitions and audit entries, with tests (Vitest to be approved).
+- [x] **Block 2 — Order state machine and audit log:** pure TypeScript state
+      transitions, guards and audit entries, with Vitest tests.
 - [ ] **Block 3 — Demo accounts and roles:** buyer, seller and reviewer demo
       accounts, role-based layout, order list and detail pages.
 - [ ] **Block 4 — Order agreement:** seller creates an order agreement with
@@ -61,6 +63,94 @@ responsive for now.
 - [x] Verify with `npm run lint`, `npx tsc --noEmit`, `npm run build`, and live
       requests to `/`, `/orders`, `/api/orders`, `/api/users`.
 
+## Block 2 checklist
+
+- [x] Approve the state, event, role and guard design; merge
+      `block-1-foundation` into `main` with `--no-ff`; create
+      `block-2-state-machine` from `main`.
+- [x] Add `OrderEventType` and `OrderEvent` as string unions in
+      `src/types/index.ts`.
+- [x] Add the pure `transition(order, event, actor, now)` function with
+      transition, role, party and guard checks.
+- [x] Add typed audit entries with actor role and event, plus the immutable
+      `appendAuditEntry` helper.
+- [x] Add Vitest, the `npm test` script and tests for legal/illegal transitions,
+      roles, guards, immutability and audit entries.
+- [x] Verify with `npm test`, `npx tsc --noEmit`, `npm run lint` and
+      `npm run build`.
+
+## Block 2 — Order state machine and audit log
+
+The rulebook lives in `src/domain/` and contains no React or Next.js code, so the
+server can reuse it unchanged later.
+
+### Final order states
+
+`draft`, `awaiting_acceptance`, `awaiting_funding`, `in_progress`,
+`awaiting_delivery`, `disputed`, `completed`, `cancelled`.
+
+There is no separate `funded`, `milestone_submitted` or `delivered` order state:
+
+- simulated funding moves the order straight to `in_progress`;
+- milestone submission is tracked by the milestone's `submitted` status;
+- `awaiting_delivery` means the seller has marked it delivered and the buyer
+  must confirm.
+
+Milestone statuses remain `pending`, `in_progress`, `submitted`, `approved` and
+`disputed`.
+
+### Events, roles and transitions
+
+"Party" means the actor ID must match the order's buyer or seller ID.
+
+| From | Event | To | Who | Main guards |
+| --- | --- | --- | --- | --- |
+| `draft` | `send_agreement` | `awaiting_acceptance` | Seller (party) | Agreement exists; at least one milestone; amounts positive; milestone total equals order total; all milestones pending. |
+| `awaiting_acceptance` | `accept_agreement` | `awaiting_funding` | Buyer (party) | Agreement exists and is not already accepted; milestone total is valid. |
+| `awaiting_funding` | `fund_order` | `in_progress` | Buyer (party) | Agreement is accepted. Simulated funding only. |
+| `in_progress` | `start_milestone` | `in_progress` | Seller (party) | Milestone exists and is pending; milestone becomes `in_progress`. |
+| `in_progress` | `submit_milestone` | `in_progress` | Seller (party) | Milestone exists and is pending or in progress; becomes `submitted` with `submittedAt = now`. |
+| `in_progress` | `approve_milestone` | `in_progress` | Buyer (party) | Milestone exists and is submitted; becomes `approved` with `approvedAt = now`. |
+| `in_progress` | `mark_delivered` | `awaiting_delivery` | Seller (party) | At least one milestone; every milestone approved. |
+| `awaiting_delivery` | `confirm_delivery` | `completed` | Buyer (party) | Every milestone approved. |
+| `in_progress` or `awaiting_delivery` | `open_dispute` | `disputed` | Buyer (party) | With `milestoneId`: milestone exists and is submitted, then becomes `disputed`. Without it: whole-order dispute. |
+| `disputed` | `resolve_dispute_release` | `completed` if all milestones end approved, otherwise `in_progress` | Reviewer | With `milestoneId`: milestone exists and is disputed, then becomes approved. Without it: all milestones must already be approved. |
+| `disputed` | `resolve_dispute_refund` | `cancelled` | Reviewer | With `milestoneId`: milestone exists and is disputed. |
+| `draft`, `awaiting_acceptance` or `awaiting_funding` | `cancel_order` | `cancelled` | Buyer or seller (party) | Pre-funded states only (implied by the from-state). |
+
+### Errors and audit entries
+
+- Rejections use `INVALID_TRANSITION`, `NOT_ALLOWED_FOR_ROLE`,
+  `ACTOR_NOT_PARTY` or `GUARD_FAILED`; guard failures also carry a specific
+  guard name such as `MILESTONE_TOTAL_MISMATCH` or `MILESTONES_NOT_APPROVED`.
+- A successful transition returns `{ ok: true, order, auditEntry }`; the returned
+  order is a copy with the entry appended through `appendAuditEntry`.
+- Audit entries record: order, actor ID, actor role, action, event, description,
+  milestone (if any), from/to status and `createdAt`.
+- Audit entry IDs are deterministic. The transition function never reads the
+  clock or random values; `now` is passed in.
+- Failed transitions return an error and do not add an audit entry or change the
+  order.
+
+### MOVE TO BACKEND
+
+- The domain module is pure and reusable, but **every transition must be re-run
+  on the server** before a change is persisted. A client result is not
+  authoritative.
+- `actor.id` and `actor.role` must come from the authenticated session, never
+  from request bodies or browser state.
+- The audit log must be **append-only and persisted server-side**; entries must
+  never be edited or deleted.
+- Re-run all guards and ownership checks server-side when Blocks 4–7 add
+  agreement, funding, evidence, approval, delivery and dispute actions.
+- Simulated funding, release and refund events must be created server-side and
+  made idempotent. No real money moves.
+- Pass the server clock as `now` in production; the pure function stays
+  clock-free for testability.
+- Before Blocks 4–7 mutate mock data, revisit `cacheComponents` and
+  `partialPrefetching` (currently `/api/orders` and `/api/users` are prerendered
+  static routes). **Ask the user before changing the config flags.**
+
 ## Tech stack and decisions
 
 - **Framework:** Next.js 16.4.5, App Router, React 19.3, TypeScript 5.9 with
@@ -84,16 +174,25 @@ responsive for now.
 - **Dates:** ISO 8601 strings in data and types; use `formatDate` for display.
 - **IDs:** readable string IDs with prefixes (`usr_`, `biz_`, `ord_`, `agr_`,
   `ms_`, etc.).
-- **Order statuses reserved for Block 2:** `draft`, `awaiting_acceptance`,
-  `awaiting_funding`, `in_progress`, `awaiting_delivery`, `completed`,
-  `disputed`, `cancelled`. Milestone statuses: `pending`, `in_progress`,
-  `submitted`, `approved`, `disputed`.
+- **Order statuses:** `draft`, `awaiting_acceptance`, `awaiting_funding`,
+  `in_progress`, `awaiting_delivery`, `completed`, `disputed`, `cancelled`.
+  Milestone statuses: `pending`, `in_progress`, `submitted`, `approved`,
+  `disputed`.
+- **Domain state machine:** `src/domain/orderStateMachine.ts` exports the pure
+  `transition()` function. Event and state types are string unions, not enums.
+  `now` is injected; audit IDs are deterministic.
+- **Audit log:** `src/domain/auditLog.ts` exports `appendAuditEntry()`, which
+  copies the order and appends to a copied array. `Order.auditLog` is optional;
+  `AuditLogEntry` now carries `actorRole` and `event`.
+- **Testing:** Vitest 4.1.12 with the Node environment (`vitest.config.mts`).
+  `npm test` runs `vitest run`. Tests live in `src/domain/__tests__/`. Vitest 5
+  was not used because it requires a newer `@types/node` than this project has.
 - **Server/client split:** root layout and route handlers are server components
   by default. The header, home page and orders page are client components
   because they use browser hooks/fetch. A future session should keep explaining
   each `"use client"` choice.
-- **Browser rules:** no business rules are enforced in the browser yet. When
-  they are added, mark rules that must move to the backend with
+- **Browser rules:** the state machine exists but is not called from the UI or
+  API yet. When it is, mark rules that must move to the backend with
   `// MOVE TO BACKEND`.
 - **Next config watch item:** `cacheComponents` and `partialPrefetching` are
   enabled and were intentionally left unchanged. Consequence: `GET /api/orders`
@@ -130,7 +229,7 @@ src/
     ui/                Button, Card, Badge, Input, Select, Textarea,
                        PageContainer, shared field styles
   data/                Mock users, businesses and orders
-  domain/              Reserved for the Block 2 state machine
+  domain/              orderStateMachine.ts, auditLog.ts, __tests__/
   lib/                 cn(), formatCurrency(), formatDate()
   types/               Core domain types
 ```
@@ -153,6 +252,7 @@ Checks:
 
 ```bash
 npm run lint
+npm test
 npx tsc --noEmit
 npm run build
 ```
@@ -167,11 +267,24 @@ npm run build
   returns 5 records and `/api/users` returns 5 records; the simulated-payment
   label is present on the home page.
 
+## Verification recorded for Block 2
+
+- `npm test` — 2 test files, 49 tests pass.
+- `npx tsc --noEmit` — passes.
+- `npm run lint` — passes.
+- `npm run build` — passes; existing routes unchanged.
+- `block-1-foundation` merged into `main` with `--no-ff`; merge commit
+  `4505cd3`. `block-2-state-machine` branched from `main`.
+
 ## Leftovers and notes for the next session
 
-- Nothing from Block 1 is unfinished.
+- Nothing from Block 2 is unfinished.
+- The `block-2-state-machine` branch is not merged or pushed. Start Block 3 by
+  merging it into `main` with `--no-ff` after checks, or ask the user which base
+  to use.
+- Vitest is installed and available through `npm test`.
+- The state machine and audit log are not wired to the UI or API yet. Block 3
+  adds demo accounts, roles and the order list/detail pages.
 - The starter `README.md` and unused starter SVGs are still present; the README
   will be replaced in Block 10.
-- No Vitest yet; Block 2 tests need the user's approval before adding it.
-- Start Block 2 by reading this file, then confirm the Vitest dependency before
-  installing anything.
+- Start Block 3 by reading this file.

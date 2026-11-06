@@ -37,6 +37,25 @@ export type MilestoneStatus =
   | "approved"
   | "disputed";
 
+export type OrderEventType =
+  | "send_agreement"
+  | "accept_agreement"
+  | "fund_order"
+  | "start_milestone"
+  | "submit_milestone"
+  | "approve_milestone"
+  | "mark_delivered"
+  | "confirm_delivery"
+  | "open_dispute"
+  | "resolve_dispute_release"
+  | "resolve_dispute_refund"
+  | "cancel_order";
+
+export type OrderEvent = {
+  type: OrderEventType;
+  milestoneId?: string;
+};
+
 export type CurrencyCode = "NGN";
 
 export type Milestone = {
@@ -76,6 +95,7 @@ export type Order = {
   createdAt: string;
   updatedAt: string;
   agreement: OrderAgreement | null;
+  auditLog?: AuditLogEntry[];
 };
 
 export type PaymentType = "funding" | "milestone_release" | "refund";
@@ -133,11 +153,13 @@ export type Dispute = {
 export type AuditAction =
   | "order.created"
   | "agreement.created"
+  | "agreement.sent"
   | "agreement.accepted"
   | "payment.funded"
   | "milestone.started"
   | "milestone.submitted"
   | "milestone.approved"
+  | "delivery.marked"
   | "delivery.confirmed"
   | "funds.released"
   | "dispute.opened"
@@ -148,7 +170,9 @@ export type AuditLogEntry = {
   id: string;
   orderId: string;
   actorId: string;
+  actorRole: UserRole;
   action: AuditAction;
+  event: OrderEventType;
   description: string;
   milestoneId: string | null;
   fromStatus: OrderStatus | null;
