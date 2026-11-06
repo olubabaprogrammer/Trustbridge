@@ -1,0 +1,752 @@
+import type {
+  AuditAction,
+  AuditLogEntry,
+  Milestone,
+  Order,
+  OrderAgreement,
+  OrderEvent,
+  OrderEventType,
+  OrderStatus,
+  UserRole,
+} from "@/types";
+
+import { appendAuditEntry } from "./auditLog";
+
+export type TransitionActor = {
+  id: string;
+  role: UserRole;
+};
+
+export type TransitionErrorCode =
+  | "INVALID_TRANSITION"
+  | "NOT_ALLOWED_FOR_ROLE"
+  | "ACTOR_NOT_PARTY"
+  | "GUARD_FAILED";
+
+export type GuardCode =
+  | "AGREEMENT_MISSING"
+  | "NO_MILESTONES"
+  | "INVALID_MILESTONE_AMOUNT"
+  | "MILESTONE_TOTAL_MISMATCH"
+  | "MILESTONES_NOT_PENDING"
+  | "AGREEMENT_ALREADY_ACCEPTED"
+  | "AGREEMENT_NOT_ACCEPTED"
+  | "MILESTONE_REQUIRED"
+  | "MILESTONE_NOT_FOUND"
+  | "MILESTONE_WRONG_STATUS"
+  | "MILESTONES_NOT_APPROVED";
+
+export type TransitionError = {
+  code: TransitionErrorCode;
+  message: string;
+  guard?: GuardCode;
+};
+
+export type TransitionResult =
+  | { ok: true; order: Order; auditEntry: AuditLogEntry }
+  | { ok: false; error: TransitionError };
+
+type AgreementCheck =
+  | { agreement: OrderAgreement }
+  | { error: TransitionError };
+
+type MilestoneCheck =
+  | { agreement: OrderAgreement; milestone: Milestone }
+  | { error: TransitionError };
+
+const allowedRoles: Record<OrderEventType, readonly UserRole[]> = {
+  send_agreement: ["seller"],
+  accept_agreement: ["buyer"],
+  fund_order: ["buyer"],
+  start_milestone: ["seller"],
+  submit_milestone: ["seller"],
+  approve_milestone: ["buyer"],
+  mark_delivered: ["seller"],
+  confirm_delivery: ["buyer"],
+  open_dispute: ["buyer"],
+  resolve_dispute_release: ["reviewer"],
+  resolve_dispute_refund: ["reviewer"],
+  cancel_order: ["buyer", "seller"],
+};
+
+const allowedFromStates: Record<OrderEventType, readonly OrderStatus[]> = {
+  send_agreement: ["draft"],
+  accept_agreement: ["awaiting_acceptance"],
+  fund_order: ["awaiting_funding"],
+  start_milestone: ["in_progress"],
+  submit_milestone: ["in_progress"],
+  approve_milestone: ["in_progress"],
+  mark_delivered: ["in_progress"],
+  confirm_delivery: ["awaiting_delivery"],
+  open_dispute: ["in_progress", "awaiting_delivery"],
+  resolve_dispute_release: ["disputed"],
+  resolve_dispute_refund: ["disputed"],
+  cancel_order: ["draft", "awaiting_acceptance", "awaiting_funding"],
+};
+
+function transitionError(
+  code: TransitionErrorCode,
+  message: string,
+): TransitionError {
+  return { code, message };
+}
+
+function guardError(guard: GuardCode, message: string): TransitionError {
+  return { code: "GUARD_FAILED", guard, message };
+}
+
+function fail(error: TransitionError): TransitionResult {
+  return { ok: false, error };
+}
+
+function isOrderParty(order: Order, actor: TransitionActor): boolean {
+  if (actor.role === "buyer") {
+    return actor.id === order.buyerId;
+  }
+
+  if (actor.role === "seller") {
+    return actor.id === order.sellerId;
+  }
+
+  return true;
+}
+
+function requireCompleteAgreement(order: Order): AgreementCheck {
+  const agreement = order.agreement;
+
+  if (!agreement) {
+    return {
+      error: guardError(
+        "AGREEMENT_MISSING",
+        `Order ${order.reference} has no agreement.`,
+      ),
+    };
+  }
+
+  if (agreement.milestones.length === 0) {
+    return {
+      error: guardError(
+        "NO_MILESTONES",
+        `Order ${order.reference} has no milestones.`,
+      ),
+    };
+  }
+
+  if (agreement.milestones.some((milestone) => milestone.amountKobo <= 0)) {
+    return {
+      error: guardError(
+        "INVALID_MILESTONE_AMOUNT",
+        "Every milestone amount must be greater than zero.",
+      ),
+    };
+  }
+
+  const milestoneTotal = agreement.milestones.reduce(
+    (total, milestone) => total + milestone.amountKobo,
+    0,
+  );
+
+  if (milestoneTotal !== order.totalAmountKobo) {
+    return {
+      error: guardError(
+        "MILESTONE_TOTAL_MISMATCH",
+        `Milestone total ${milestoneTotal} does not match order total ${order.totalAmountKobo}.`,
+      ),
+    };
+  }
+
+  return { agreement };
+}
+
+function requireMilestone(order: Order, event: OrderEvent): MilestoneCheck {
+  if (!event.milestoneId) {
+    return {
+      error: guardError(
+        "MILESTONE_REQUIRED",
+        `Event "${event.type}" requires a milestoneId.`,
+      ),
+    };
+  }
+
+  const agreement = order.agreement;
+
+  if (!agreement) {
+    return {
+      error: guardError(
+        "AGREEMENT_MISSING",
+        `Order ${order.reference} has no agreement.`,
+      ),
+    };
+  }
+
+  const milestone = agreement.milestones.find(
+    (item) => item.id === event.milestoneId,
+  );
+
+  if (!milestone) {
+    return {
+      error: guardError(
+        "MILESTONE_NOT_FOUND",
+        `Milestone "${event.milestoneId}" is not on order ${order.reference}.`,
+      ),
+    };
+  }
+
+  return { agreement, milestone };
+}
+
+function requireAllMilestonesApproved(order: Order): AgreementCheck {
+  const agreement = order.agreement;
+
+  if (!agreement) {
+    return {
+      error: guardError(
+        "AGREEMENT_MISSING",
+        `Order ${order.reference} has no agreement.`,
+      ),
+    };
+  }
+
+  if (agreement.milestones.length === 0) {
+    return {
+      error: guardError(
+        "NO_MILESTONES",
+        `Order ${order.reference} has no milestones.`,
+      ),
+    };
+  }
+
+  if (
+    !agreement.milestones.every((milestone) => milestone.status === "approved")
+  ) {
+    return {
+      error: guardError(
+        "MILESTONES_NOT_APPROVED",
+        "Every milestone must be approved before this step.",
+      ),
+    };
+  }
+
+  return { agreement };
+}
+
+function withMilestoneUpdate(
+  order: Order,
+  agreement: OrderAgreement,
+  milestone: Milestone,
+  changes: Partial<Milestone>,
+  now: string,
+  status: OrderStatus = order.status,
+): Order {
+  return {
+    ...order,
+    status,
+    updatedAt: now,
+    agreement: {
+      ...agreement,
+      milestones: agreement.milestones.map((item) =>
+        item.id === milestone.id ? { ...item, ...changes } : item,
+      ),
+    },
+  };
+}
+
+function succeed(
+  originalOrder: Order,
+  updatedOrder: Order,
+  event: OrderEvent,
+  actor: TransitionActor,
+  now: string,
+  action: AuditAction,
+  description: string,
+  milestoneId: string | null = event.milestoneId ?? null,
+): TransitionResult {
+  const auditEntry: AuditLogEntry = {
+    id: `aud_${originalOrder.id}_${originalOrder.status}_${event.type}_${milestoneId ?? "order"}_${now}`,
+    orderId: originalOrder.id,
+    actorId: actor.id,
+    actorRole: actor.role,
+    action,
+    event: event.type,
+    description,
+    milestoneId,
+    fromStatus: originalOrder.status,
+    toStatus: updatedOrder.status,
+    createdAt: now,
+  };
+
+  return { ok: true, order: appendAuditEntry(updatedOrder, auditEntry), auditEntry };
+}
+
+export function transition(
+  order: Order,
+  event: OrderEvent,
+  actor: TransitionActor,
+  now: string,
+): TransitionResult {
+  if (!allowedFromStates[event.type].includes(order.status)) {
+    return fail(
+      transitionError(
+        "INVALID_TRANSITION",
+        `Cannot "${event.type}" an order in "${order.status}".`,
+      ),
+    );
+  }
+
+  if (!allowedRoles[event.type].includes(actor.role)) {
+    return fail(
+      transitionError(
+        "NOT_ALLOWED_FOR_ROLE",
+        `Role "${actor.role}" cannot perform "${event.type}".`,
+      ),
+    );
+  }
+
+  if (!isOrderParty(order, actor)) {
+    return fail(
+      transitionError(
+        "ACTOR_NOT_PARTY",
+        `Actor "${actor.id}" is not the ${actor.role} on order ${order.reference}.`,
+      ),
+    );
+  }
+
+  switch (event.type) {
+    case "send_agreement": {
+      const check = requireCompleteAgreement(order);
+      if ("error" in check) {
+        return fail(check.error);
+      }
+
+      if (
+        check.agreement.milestones.some(
+          (milestone) => milestone.status !== "pending",
+        )
+      ) {
+        return fail(
+          guardError(
+            "MILESTONES_NOT_PENDING",
+            "Every milestone must be pending before the agreement is sent.",
+          ),
+        );
+      }
+
+      const updatedOrder: Order = {
+        ...order,
+        status: "awaiting_acceptance",
+        updatedAt: now,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "agreement.sent",
+        `Agreement sent for ${order.reference}.`,
+      );
+    }
+
+    case "accept_agreement": {
+      const check = requireCompleteAgreement(order);
+      if ("error" in check) {
+        return fail(check.error);
+      }
+
+      if (check.agreement.acceptedByBuyerAt !== null) {
+        return fail(
+          guardError(
+            "AGREEMENT_ALREADY_ACCEPTED",
+            "The buyer has already accepted this agreement.",
+          ),
+        );
+      }
+
+      const updatedOrder: Order = {
+        ...order,
+        status: "awaiting_funding",
+        updatedAt: now,
+        agreement: {
+          ...check.agreement,
+          acceptedByBuyerAt: now,
+        },
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "agreement.accepted",
+        `Buyer accepted the agreement for ${order.reference}.`,
+      );
+    }
+
+    case "fund_order": {
+      const check = requireCompleteAgreement(order);
+      if ("error" in check) {
+        return fail(check.error);
+      }
+
+      if (check.agreement.acceptedByBuyerAt === null) {
+        return fail(
+          guardError(
+            "AGREEMENT_NOT_ACCEPTED",
+            "The buyer must accept the agreement before funding.",
+          ),
+        );
+      }
+
+      const updatedOrder: Order = {
+        ...order,
+        status: "in_progress",
+        updatedAt: now,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "payment.funded",
+        `Simulated funding completed for ${order.reference}.`,
+      );
+    }
+
+    case "start_milestone": {
+      const check = requireMilestone(order, event);
+      if ("error" in check) {
+        return fail(check.error);
+      }
+
+      if (check.milestone.status !== "pending") {
+        return fail(
+          guardError(
+            "MILESTONE_WRONG_STATUS",
+            `Milestone "${check.milestone.title}" must be pending to start.`,
+          ),
+        );
+      }
+
+      const updatedOrder = withMilestoneUpdate(
+        order,
+        check.agreement,
+        check.milestone,
+        { status: "in_progress" },
+        now,
+      );
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "milestone.started",
+        `Seller started milestone "${check.milestone.title}".`,
+        check.milestone.id,
+      );
+    }
+
+    case "submit_milestone": {
+      const check = requireMilestone(order, event);
+      if ("error" in check) {
+        return fail(check.error);
+      }
+
+      if (
+        check.milestone.status !== "pending" &&
+        check.milestone.status !== "in_progress"
+      ) {
+        return fail(
+          guardError(
+            "MILESTONE_WRONG_STATUS",
+            `Milestone "${check.milestone.title}" must be pending or in progress to submit.`,
+          ),
+        );
+      }
+
+      const updatedOrder = withMilestoneUpdate(
+        order,
+        check.agreement,
+        check.milestone,
+        { status: "submitted", submittedAt: now },
+        now,
+      );
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "milestone.submitted",
+        `Seller submitted milestone "${check.milestone.title}".`,
+        check.milestone.id,
+      );
+    }
+
+    case "approve_milestone": {
+      const check = requireMilestone(order, event);
+      if ("error" in check) {
+        return fail(check.error);
+      }
+
+      if (check.milestone.status !== "submitted") {
+        return fail(
+          guardError(
+            "MILESTONE_WRONG_STATUS",
+            `Milestone "${check.milestone.title}" must be submitted to approve.`,
+          ),
+        );
+      }
+
+      const updatedOrder = withMilestoneUpdate(
+        order,
+        check.agreement,
+        check.milestone,
+        { status: "approved", approvedAt: now },
+        now,
+      );
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "milestone.approved",
+        `Buyer approved milestone "${check.milestone.title}".`,
+        check.milestone.id,
+      );
+    }
+
+    case "mark_delivered": {
+      const check = requireAllMilestonesApproved(order);
+      if ("error" in check) {
+        return fail(check.error);
+      }
+
+      const updatedOrder: Order = {
+        ...order,
+        status: "awaiting_delivery",
+        updatedAt: now,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "delivery.marked",
+        `Seller marked order ${order.reference} as delivered.`,
+      );
+    }
+
+    case "confirm_delivery": {
+      const check = requireAllMilestonesApproved(order);
+      if ("error" in check) {
+        return fail(check.error);
+      }
+
+      const updatedOrder: Order = {
+        ...order,
+        status: "completed",
+        updatedAt: now,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "delivery.confirmed",
+        `Buyer confirmed delivery for ${order.reference}.`,
+      );
+    }
+
+    case "open_dispute": {
+      if (event.milestoneId !== undefined) {
+        const check = requireMilestone(order, event);
+        if ("error" in check) {
+          return fail(check.error);
+        }
+
+        if (check.milestone.status !== "submitted") {
+          return fail(
+            guardError(
+              "MILESTONE_WRONG_STATUS",
+              `Milestone "${check.milestone.title}" must be submitted to dispute.`,
+            ),
+          );
+        }
+
+        const updatedOrder = withMilestoneUpdate(
+          order,
+          check.agreement,
+          check.milestone,
+          { status: "disputed" },
+          now,
+          "disputed",
+        );
+
+        return succeed(
+          order,
+          updatedOrder,
+          event,
+          actor,
+          now,
+          "dispute.opened",
+          `Buyer opened a dispute on milestone "${check.milestone.title}".`,
+          check.milestone.id,
+        );
+      }
+
+      const updatedOrder: Order = {
+        ...order,
+        status: "disputed",
+        updatedAt: now,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "dispute.opened",
+        `Buyer opened a dispute for ${order.reference}.`,
+      );
+    }
+
+    case "resolve_dispute_release": {
+      if (event.milestoneId !== undefined) {
+        const check = requireMilestone(order, event);
+        if ("error" in check) {
+          return fail(check.error);
+        }
+
+        if (check.milestone.status !== "disputed") {
+          return fail(
+            guardError(
+              "MILESTONE_WRONG_STATUS",
+              `Milestone "${check.milestone.title}" must be disputed to resolve it.`,
+            ),
+          );
+        }
+
+        const releasedOrder = withMilestoneUpdate(
+          order,
+          check.agreement,
+          check.milestone,
+          { status: "approved", approvedAt: now },
+          now,
+        );
+
+        const allApproved =
+          releasedOrder.agreement?.milestones.every(
+            (milestone) => milestone.status === "approved",
+          ) ?? false;
+
+        const updatedOrder: Order = {
+          ...releasedOrder,
+          status: allApproved ? "completed" : "in_progress",
+          updatedAt: now,
+        };
+
+        return succeed(
+          order,
+          updatedOrder,
+          event,
+          actor,
+          now,
+          "dispute.resolved",
+          `Reviewer released the dispute on milestone "${check.milestone.title}" to the seller.`,
+          check.milestone.id,
+        );
+      }
+
+      const check = requireAllMilestonesApproved(order);
+      if ("error" in check) {
+        return fail(check.error);
+      }
+
+      const updatedOrder: Order = {
+        ...order,
+        status: "completed",
+        updatedAt: now,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "dispute.resolved",
+        `Reviewer released the dispute for ${order.reference} to the seller.`,
+      );
+    }
+
+    case "resolve_dispute_refund": {
+      if (event.milestoneId !== undefined) {
+        const check = requireMilestone(order, event);
+        if ("error" in check) {
+          return fail(check.error);
+        }
+
+        if (check.milestone.status !== "disputed") {
+          return fail(
+            guardError(
+              "MILESTONE_WRONG_STATUS",
+              `Milestone "${check.milestone.title}" must be disputed to resolve it.`,
+            ),
+          );
+        }
+      }
+
+      const updatedOrder: Order = {
+        ...order,
+        status: "cancelled",
+        updatedAt: now,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "dispute.resolved",
+        `Reviewer refunded the buyer for ${order.reference}.`,
+      );
+    }
+
+    case "cancel_order": {
+      const updatedOrder: Order = {
+        ...order,
+        status: "cancelled",
+        updatedAt: now,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "order.cancelled",
+        `Order ${order.reference} was cancelled before funding.`,
+      );
+    }
+  }
+
+  return fail(
+    transitionError("INVALID_TRANSITION", `Unhandled event "${event.type}".`),
+  );
+}
