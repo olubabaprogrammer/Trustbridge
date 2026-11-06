@@ -1,0 +1,22 @@
+import type { Business } from "@/types";
+
+export const businesses: Business[] = [
+  {
+    id: "biz_amara",
+    ownerId: "usr_seller_amara",
+    name: "Amara Threads",
+    category: "fashion",
+    description:
+      "Made-to-order womenswear and occasion pieces, cut and finished in Lagos.",
+    location: "Lagos, Nigeria",
+  },
+  {
+    id: "biz_tunde",
+    ownerId: "usr_seller_tunde",
+    name: "Tunde Studio",
+    category: "fashion",
+    description:
+      "Bespoke menswear and bridal party attire with a focus on hand finishing.",
+    location: "Abuja, Nigeria",
+  },
+];
