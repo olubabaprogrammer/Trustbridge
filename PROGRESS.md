@@ -3,8 +3,8 @@
 **Current block:** Block 2 complete → next is **Block 3: Demo accounts and
 roles**.
 **Last updated:** 2026-11-06
-**Working branch:** `block-2-state-machine` (branched from `main` after Block 1
-was merged with `--no-ff`; not pushed or merged)
+**Working branch:** `main` (Block 2 merged with `--no-ff` as `f8375dc`; not
+pushed)
 
 ## Project summary
 
@@ -275,13 +275,15 @@ npm run build
 - `npm run build` — passes; existing routes unchanged.
 - `block-1-foundation` merged into `main` with `--no-ff`; merge commit
   `4505cd3`. `block-2-state-machine` branched from `main`.
+- `block-2-state-machine` merged into `main` with `--no-ff`; merge commit
+  `f8375dc`.
 
 ## Leftovers and notes for the next session
 
 - Nothing from Block 2 is unfinished.
-- The `block-2-state-machine` branch is not merged or pushed. Start Block 3 by
-  merging it into `main` with `--no-ff` after checks, or ask the user which base
-  to use.
+- `block-2-state-machine` is merged into `main` with `--no-ff` (commit
+  `f8375dc`). Start Block 3 from `main`, or ask the user which base to use.
+- Nothing has been pushed to a remote.
 - Vitest is installed and available through `npm test`.
 - The state machine and audit log are not wired to the UI or API yet. Block 3
   adds demo accounts, roles and the order list/detail pages.
