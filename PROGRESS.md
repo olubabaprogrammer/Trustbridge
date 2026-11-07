@@ -2,8 +2,8 @@
 
 **Current block:** Block 5 in progress → next is **Block 6: Approval and release**.
 **Last updated:** 2026-11-08
-**Working branch:** `fix/dev-origin-session-hydration` (bug fix on top of
-Block 5; not pushed)
+**Working branch:** `fix/payments-routes-checkout` (bug fix on top of Block 5;
+not pushed)
 
 ## Project summary
 
@@ -302,6 +302,22 @@ The first block where the app changes data.
   submission moves the milestone to `submitted` and stores evidence.
 - Display copy: "Evidence is a claim by the seller, not proof."
 
+### Block 5 corrections after review
+
+- `GET /api/payments` and `GET /api/payments/[id]` were listed above but did
+  not actually exist in the Block 5 commit. They were added with demo-session
+  checks and order visibility: anonymous `401`, missing `404`, non-party `403`,
+  buyer/seller/reviewer `200`.
+- The order detail page now fetches the order separately. Only a `404` from
+  `getOrder` shows “Order not found”. Payments and evidence failures no longer
+  hide a valid order; the Payment card shows “Couldn't load payments, try
+  again.” with a retry button.
+- `POST /api/orders/[id]/fund` now returns the `PaymentRecord` directly, matching
+  `createOrderPayment` and the checkout flow.
+- `GET /api/orders/[id]/evidence` now returns a bare `EvidenceItem[]`, matching
+  `getEvidenceByOrderId` and the other list endpoints. The detail view no longer
+  needs a non-array guard and renders submitted evidence under its milestone.
+
 ### MOVE TO BACKEND
 
 - Replace the mock store and `POST /api/dev/reset` with the real database in
@@ -541,6 +557,37 @@ npm run build
   longer blocked; the page hydrates, logs `[HMR] connected`, and calls
   `/api/session`.
 
+## Verification recorded for the payments/detail fix
+
+- `npm test` — 9 test files, 128 tests pass (new payment-route, funding-response
+  and order-detail tests).
+- `npm run lint` — passes.
+- `npx tsc --noEmit` — passes.
+- `npm run build` — passes.
+- Route checks: payments list for a party `200`, wrong seller `403`, anonymous
+  `401`, missing order `404`; order detail for the seller `200`; checkout page
+  loads a created payment.
+- End-to-end funding walkthrough on `ord_1002` (buyer David):
+  - fund created a pending payment (`201`, bare `PaymentRecord`, no wrapper);
+  - `GET /api/payments/:id` and `/checkout/:id` loaded it (`200`);
+  - successful event moved the order to `in_progress`;
+  - the same event again returned `duplicate` and changed nothing;
+  - a failed event left the order `awaiting_funding`;
+  - a wrong-amount event was rejected with `400 PAYMENT_AMOUNT_MISMATCH` and
+    left the order `awaiting_funding`.
+
+## Verification recorded for the evidence shape fix
+
+- `npm test` — 10 test files, 131 tests pass (3 new evidence round-trip tests).
+- `npm run lint` — passes.
+- `npx tsc --noEmit` — passes.
+- `npm run build` — passes.
+- Round trip with the real route handlers: the seller submits evidence on
+  `ord_1003`; `GET /api/orders/ord_1003/evidence` returns an array; the detail
+  view renders the note and link under “Sewing and finishing” with “Evidence is
+  a claim by the seller, not proof.” The buyer gets `200`; an unrelated seller
+  gets `403`.
+
 ## Lessons learned
 
 - All automated tests passed while the app was unusable in a browser. The API
@@ -557,8 +604,9 @@ npm run build
 
 ## Leftovers and notes for the next session
 
-- Block 5 is on `block-5-funding-and-evidence`; it is not pushed. Start Block 6
-  from this branch unless the user asks to merge first.
+- The payments/detail/evidence fixes are on `fix/payments-routes-checkout`;
+  they are not pushed. Start Block 6 from the merged state unless the user asks
+  to merge first.
 - Demo authentication is passwordless and temporary. Every demo-session and
   role check is marked `MOVE TO BACKEND`.
 - Order actions are enforced through the demo state machine; the seller can
