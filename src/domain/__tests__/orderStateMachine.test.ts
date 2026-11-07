@@ -93,6 +93,18 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.action).toBe("agreement.accepted");
   });
 
+  it("declines an agreement from awaiting acceptance", () => {
+    const order = orderInState("awaiting_acceptance");
+    const result = expectSuccess(
+      transition(order, { type: "decline_agreement" }, buyerActor, NOW),
+    );
+
+    expect(result.order.status).toBe("cancelled");
+    expect(result.auditEntry.action).toBe("agreement.declined");
+    expect(result.auditEntry.event).toBe("decline_agreement");
+    expect(result.order.agreement?.acceptedByBuyerAt).toBeNull();
+  });
+
   it("funds an accepted order", () => {
     const order = orderInState("awaiting_funding", ["pending"], {
       acceptedByBuyerAt: "2026-10-03T00:00:00.000Z",
@@ -310,6 +322,21 @@ describe("illegal transitions", () => {
     expect(error.code).toBe("INVALID_TRANSITION");
   });
 
+  it("rejects declining an agreement after it was accepted", () => {
+    const error = expectFailure(
+      transition(
+        orderInState("awaiting_funding", ["pending"], {
+          acceptedByBuyerAt: "2026-10-03T00:00:00.000Z",
+        }),
+        { type: "decline_agreement" },
+        buyerActor,
+        NOW,
+      ),
+    );
+
+    expect(error.code).toBe("INVALID_TRANSITION");
+  });
+
   it("rejects opening a dispute before funding", () => {
     const error = expectFailure(
       transition(
@@ -357,6 +384,19 @@ describe("role and ownership checks", () => {
       transition(
         orderInState("awaiting_acceptance"),
         { type: "accept_agreement" },
+        sellerActor,
+        NOW,
+      ),
+    );
+
+    expect(error.code).toBe("NOT_ALLOWED_FOR_ROLE");
+  });
+
+  it("rejects a seller declining the agreement", () => {
+    const error = expectFailure(
+      transition(
+        orderInState("awaiting_acceptance"),
+        { type: "decline_agreement" },
         sellerActor,
         NOW,
       ),

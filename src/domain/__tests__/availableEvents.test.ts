@@ -83,6 +83,7 @@ describe("getAvailableEvents", () => {
 
     expect(eventNames(order, buyerActor)).toEqual([
       "accept_agreement",
+      "decline_agreement",
       "cancel_order",
     ]);
   });

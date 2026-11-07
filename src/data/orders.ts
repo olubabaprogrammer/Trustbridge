@@ -10,6 +10,7 @@ export const orders: Order[] = [
     title: "Custom Aso-Ebi Set",
     description:
       "Three-piece navy lace aso-ebi set for a family wedding, including matching head tie.",
+    quantity: 1,
     totalAmountKobo: 18_500_000,
     currency: "NGN",
     status: "awaiting_acceptance",
@@ -18,8 +19,13 @@ export const orders: Order[] = [
     agreement: {
       id: "agr_1001",
       orderId: "ord_1001",
-      terms:
-        "Demo agreement. Work starts after simulated funding. Each milestone is approved by the buyer after evidence review.",
+      acceptanceCriteria:
+        "All three pieces fit the supplied measurements, the lace matches the approved sample, and the head tie is included.",
+      cancellationTerms:
+        "The buyer may cancel before simulated funding. After work starts, cancellation follows the milestone terms.",
+      refundTerms:
+        "If the seller cannot deliver, the buyer is refunded for milestones that were not approved. Refunds are simulated.",
+      deliveryDeadline: "2026-12-05T23:59:59.999Z",
       createdBySellerAt: "2026-10-28T09:15:00.000Z",
       acceptedByBuyerAt: null,
       milestones: [
@@ -77,6 +83,7 @@ export const orders: Order[] = [
     title: "Bridal Party Robe Set",
     description:
       "Six matching satin robes with embroidered initials for a bridal party in Abuja.",
+    quantity: 6,
     totalAmountKobo: 12_000_000,
     currency: "NGN",
     status: "awaiting_funding",
@@ -85,8 +92,13 @@ export const orders: Order[] = [
     agreement: {
       id: "agr_1002",
       orderId: "ord_1002",
-      terms:
-        "Demo agreement. Production begins once the simulated funding step is completed.",
+      acceptanceCriteria:
+        "Six robes match the agreed colours and sizes, and every initial is embroidered correctly.",
+      cancellationTerms:
+        "The buyer may cancel before simulated funding. Custom embroidery cannot be cancelled after production starts.",
+      refundTerms:
+        "Unapproved milestones are refunded in simulation if the seller cannot complete the order.",
+      deliveryDeadline: "2026-11-20T23:59:59.999Z",
       createdBySellerAt: "2026-10-24T11:40:00.000Z",
       acceptedByBuyerAt: "2026-10-29T16:05:00.000Z",
       milestones: [
@@ -130,6 +142,7 @@ export const orders: Order[] = [
     title: "Ankara Two-Piece",
     description:
       "Made-to-measure Ankara top and wide-leg trousers for a work event.",
+    quantity: 1,
     totalAmountKobo: 9_500_000,
     currency: "NGN",
     status: "in_progress",
@@ -138,8 +151,13 @@ export const orders: Order[] = [
     agreement: {
       id: "agr_1003",
       orderId: "ord_1003",
-      terms:
-        "Demo agreement. The buyer approves each milestone after reviewing the seller's evidence.",
+      acceptanceCriteria:
+        "The fabric matches the approved swatch, the fit follows the measurements, and the finishing is clean.",
+      cancellationTerms:
+        "The buyer may cancel before simulated funding. After funding, cancellation is handled through a dispute.",
+      refundTerms:
+        "Milestones that are not approved are refunded in simulation after review.",
+      deliveryDeadline: "2026-11-15T23:59:59.999Z",
       createdBySellerAt: "2026-10-10T13:10:00.000Z",
       acceptedByBuyerAt: "2026-10-12T08:50:00.000Z",
       milestones: [
@@ -183,6 +201,7 @@ export const orders: Order[] = [
     title: "Bespoke Wedding Kaftan",
     description:
       "Ivory kaftan with a hand-embroidered neckline and matching cap for a December wedding.",
+    quantity: 1,
     totalAmountKobo: 15_000_000,
     currency: "NGN",
     status: "awaiting_delivery",
@@ -191,8 +210,13 @@ export const orders: Order[] = [
     agreement: {
       id: "agr_1004",
       orderId: "ord_1004",
-      terms:
-        "Demo agreement. The buyer confirms delivery after both milestones are approved.",
+      acceptanceCriteria:
+        "The kaftan fits the final measurements, the embroidery matches the approved design, and the cap is included.",
+      cancellationTerms:
+        "The buyer may cancel before simulated funding. After funding, cancellation is handled through a dispute.",
+      refundTerms:
+        "Any milestone the buyer does not approve is refunded in simulation after review.",
+      deliveryDeadline: "2026-10-28T23:59:59.999Z",
       createdBySellerAt: "2026-09-30T10:20:00.000Z",
       acceptedByBuyerAt: "2026-10-01T09:30:00.000Z",
       milestones: [
@@ -236,6 +260,7 @@ export const orders: Order[] = [
     title: "Wedding Guest Gown",
     description:
       "Floor-length emerald gown with a beaded bodice for a wedding in December.",
+    quantity: 1,
     totalAmountKobo: 21_000_000,
     currency: "NGN",
     status: "disputed",
@@ -244,8 +269,13 @@ export const orders: Order[] = [
     agreement: {
       id: "agr_1005",
       orderId: "ord_1005",
-      terms:
-        "Demo agreement. Disputes are reviewed by an independent reviewer before any further simulated release.",
+      acceptanceCriteria:
+        "The beading matches the approved pattern, the gown fits after the final fitting, and the hem is finished.",
+      cancellationTerms:
+        "The buyer may cancel before simulated funding. After funding, cancellation is handled through a dispute.",
+      refundTerms:
+        "Disputed milestones are refunded in simulation if the independent reviewer finds for the buyer.",
+      deliveryDeadline: "2026-10-30T23:59:59.999Z",
       createdBySellerAt: "2026-09-15T08:05:00.000Z",
       acceptedByBuyerAt: "2026-09-18T12:00:00.000Z",
       milestones: [

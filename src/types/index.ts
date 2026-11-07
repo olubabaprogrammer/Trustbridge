@@ -40,6 +40,7 @@ export type MilestoneStatus =
 export type OrderEventType =
   | "send_agreement"
   | "accept_agreement"
+  | "decline_agreement"
   | "fund_order"
   | "start_milestone"
   | "submit_milestone"
@@ -75,7 +76,10 @@ export type Milestone = {
 export type OrderAgreement = {
   id: string;
   orderId: string;
-  terms: string;
+  acceptanceCriteria: string;
+  cancellationTerms: string;
+  refundTerms: string;
+  deliveryDeadline: string;
   createdBySellerAt: string;
   acceptedByBuyerAt: string | null;
   milestones: Milestone[];
@@ -89,6 +93,7 @@ export type Order = {
   businessId: string;
   title: string;
   description: string;
+  quantity: number;
   totalAmountKobo: number;
   currency: CurrencyCode;
   status: OrderStatus;
@@ -155,6 +160,7 @@ export type AuditAction =
   | "agreement.created"
   | "agreement.sent"
   | "agreement.accepted"
+  | "agreement.declined"
   | "payment.funded"
   | "milestone.started"
   | "milestone.submitted"
