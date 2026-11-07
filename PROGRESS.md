@@ -1,10 +1,8 @@
 # TrustBridge — Progress
 
-**Current block:** Block 2 complete → next is **Block 3: Demo accounts and
-roles**.
-**Last updated:** 2026-11-06
-**Working branch:** `main` (Block 2 merged with `--no-ff` as `f8375dc`; not
-pushed)
+**Current block:** Block 3 complete → next is **Block 4: Order agreement**.
+**Last updated:** 2026-11-07
+**Working branch:** `block-3-accounts-and-orders` (Block 3; not pushed)
 
 ## Project summary
 
@@ -23,7 +21,7 @@ real money" label. One category for now: fashion orders.
       mock data, API layer, layout shell.
 - [x] **Block 2 — Order state machine and audit log:** pure TypeScript state
       transitions, guards and audit entries, with Vitest tests.
-- [ ] **Block 3 — Demo accounts and roles:** buyer, seller and reviewer demo
+- [x] **Block 3 — Demo accounts and roles:** buyer, seller and reviewer demo
       accounts, role-based layout, order list and detail pages.
 - [ ] **Block 4 — Order agreement:** seller creates an order agreement with
       milestones; buyer accepts it.
@@ -148,8 +146,91 @@ Milestone statuses remain `pending`, `in_progress`, `submitted`, `approved` and
 - Pass the server clock as `now` in production; the pure function stays
   clock-free for testability.
 - Before Blocks 4–7 mutate mock data, revisit `cacheComponents` and
-  `partialPrefetching` (currently `/api/orders` and `/api/users` are prerendered
-  static routes). **Ask the user before changing the config flags.**
+  `partialPrefetching` (`/api/users` is still static; Block 3 made the order
+  routes dynamic). **Ask the user before changing the config flags.**
+
+## Block 3 checklist
+
+- [x] Create `block-3-accounts-and-orders` from `main`; approve the demo
+      session and role-visibility plan.
+- [x] Add the demo session cookie, demo login/logout, `/api/session` and
+      `CurrentUserProvider`.
+- [x] Add role-aware header navigation, `RoleGuard`, and placeholder
+      `/orders/new` and `/disputes` pages.
+- [x] Make `/api/orders` filter by the session user server-side: buyer/seller
+      see their own orders, reviewer sees all.
+- [x] Make the orders list role-aware, status-filterable and responsive, with
+      links to order details.
+- [x] Add `GET /api/orders/[id]` with 401/404/403 handling and merged audit
+      logs.
+- [x] Add the read-only order detail page, simulated payment panel, audit
+      timeline and disabled available actions.
+- [x] Add `getAvailableEvents(order, actor)` and tests; seed audit logs.
+- [x] Verify with `npm test`, `npx tsc --noEmit`, `npm run lint` and
+      `npm run build`, plus runtime API checks.
+
+## Block 3 — Demo accounts and roles
+
+All Block 3 pages are read-only. The only write is the demo session cookie.
+
+### Demo session
+
+- The `demoUserId` cookie is `httpOnly`, `sameSite=lax`, path `/`, and lasts
+  7 days.
+- `POST /api/demo-login` validates the user ID and sets the cookie;
+  `POST /api/demo-logout` clears it; `GET /api/session` returns
+  `{ user: User | null }`.
+- `src/lib/demoSession.ts` owns the cookie helpers, `src/api/auth.ts` calls the
+  routes, and `CurrentUserProvider` caches the session in React context for the
+  header and guards.
+- Demo login is passwordless and temporary. It is marked `MOVE TO BACKEND`.
+
+### Roles and visibility
+
+- Roles are `buyer`, `seller` and `reviewer`. Buyers and sellers see only their
+  own orders; reviewers see all orders.
+- Filtering is enforced in `/api/orders`, not just hidden in the UI. No session
+  returns `401`; the client redirects that to `/demo-login`.
+- `RoleGuard` is UX only. API enforcement remains the authority.
+- Navigation: buyer sees “My orders”; seller sees “My orders” and “New order”;
+  reviewer sees “All orders” and “Disputes”. Logged-out users see Home and Demo
+  login.
+
+### Order list and detail
+
+- `/orders` is role-aware, has a status filter, uses responsive cards on mobile
+  and a table on desktop, and handles loading, empty, error and `401` states.
+- `/orders/[id]` shows the summary, milestones with amounts and statuses, the
+  derived simulated payment status, an audit timeline and an available-actions
+  panel.
+- Payment status is derived from the order status because there is no
+  `PaymentRecord` yet. The “Simulated payment, no real money” label stays
+  visible.
+- The detail API returns `401` without a session, `404` for an unknown order and
+  `403` for a buyer/seller who is not a party; reviewers are allowed. It merges
+  the seeded audit log.
+- `getAvailableEvents(order, actor)` reuses `transition` at a fixed evaluation
+  time to list legal actions without mutating anything. Buttons are disabled and
+  labelled “Coming in Block 4/5/6/7”.
+
+### Cache Components decision
+
+- `cacheComponents` and `partialPrefetching` remain unchanged.
+- Cookie-reading route handlers are dynamic; `/orders/[id]` is a partial
+  prerender.
+- Runtime URL data (`usePathname`, `useParams`) must sit inside `<Suspense>`.
+  The header is wrapped in the root layout, and the detail client view is wrapped
+  by its server page. No config flags were changed.
+
+### MOVE TO BACKEND
+
+- Replace the demo cookie with real authentication and derive the user and role
+  from the server session.
+- Keep role and ownership checks in every order route, not only in the UI.
+- Persist audit logs append-only and never edit or delete entries.
+- Replace derived payment status with persisted payment records later. No real
+  money moves.
+- Wire the available actions to server-enforced mutations in Blocks 4–7.
 
 ## Tech stack and decisions
 
@@ -169,9 +250,22 @@ Milestone statuses remain `pending`, `in_progress`, `submitted`, `approved` and
   directly.
 - **API client scope:** the API layer uses relative URLs and is intended for
   client components. It sets `cache: "no-store"` for future mutations.
+- **API errors:** `src/api/client.ts` exports `ApiError` with `status`,
+  `fetchJson` and `postJson`. A `401` from the orders API redirects the client to
+  `/demo-login`.
+- **Demo session:** `src/lib/demoSession.ts` owns the `demoUserId` cookie.
+  `GET /api/session`, `POST /api/demo-login` and `POST /api/demo-logout` are the
+  only auth routes. `CurrentUserProvider` loads the session once for the header
+  and guards. This is temporary until Block 10.
+- **Order visibility:** enforced server-side in `/api/orders` and
+  `/api/orders/[id]`: buyers and sellers see their own orders, reviewers see all.
+  `RoleGuard` and hidden navigation are UX only.
 - **Money:** integer amounts in kobo (`amountKobo`, `totalAmountKobo`) with
   currency `NGN`. Use `formatCurrency` in `src/lib/format.ts` for display.
-- **Dates:** ISO 8601 strings in data and types; use `formatDate` for display.
+- **Dates:** ISO 8601 strings in data and types; use `formatDate` or
+  `formatDateTime` from `src/lib/format.ts` for display.
+- **Display labels:** shared order, milestone and event labels live in
+  `src/lib/orderLabels.ts`; status badges live in `src/components/ui/`.
 - **IDs:** readable string IDs with prefixes (`usr_`, `biz_`, `ord_`, `agr_`,
   `ms_`, etc.).
 - **Order statuses:** `draft`, `awaiting_acceptance`, `awaiting_funding`,
@@ -183,23 +277,28 @@ Milestone statuses remain `pending`, `in_progress`, `submitted`, `approved` and
   `now` is injected; audit IDs are deterministic.
 - **Audit log:** `src/domain/auditLog.ts` exports `appendAuditEntry()`, which
   copies the order and appends to a copied array. `Order.auditLog` is optional;
-  `AuditLogEntry` now carries `actorRole` and `event`.
+  `AuditLogEntry` carries `actorRole` and `event`. Seeded timelines for the five
+  orders live in `src/data/auditLogs.ts` and are merged by the detail API.
+- **Available actions:** `src/domain/availableEvents.ts` exports
+  `getAvailableEvents(order, actor)`. It calls `transition` at a fixed evaluation
+  time to list legal actions without mutating the order.
 - **Testing:** Vitest 4.1.12 with the Node environment (`vitest.config.mts`).
   `npm test` runs `vitest run`. Tests live in `src/domain/__tests__/`. Vitest 5
   was not used because it requires a newer `@types/node` than this project has.
-- **Server/client split:** root layout and route handlers are server components
-  by default. The header, home page and orders page are client components
-  because they use browser hooks/fetch. A future session should keep explaining
-  each `"use client"` choice.
-- **Browser rules:** the state machine exists but is not called from the UI or
-  API yet. When it is, mark rules that must move to the backend with
+- **Server/client split:** the root layout, detail server page and route handlers
+  are server components. The header, home, demo login, orders list and order
+  detail view are client components. With `cacheComponents`, runtime URL data
+  (`usePathname`, `useParams`) must be inside `<Suspense>`.
+- **Browser rules:** `getAvailableEvents()` calls `transition` read-only to list
+  legal actions; it never mutates. The actions stay disabled until Blocks 4–7,
+  when they must be server-enforced. Mark client-side checks with
   `// MOVE TO BACKEND`.
-- **Next config watch item:** `cacheComponents` and `partialPrefetching` are
-  enabled and were intentionally left unchanged. Consequence: `GET /api/orders`
-  and `GET /api/users` are currently prerendered as static routes at build time.
-  This is fine for read-only mock data. Before Blocks 4–7 mutate mock data,
-  revisit this (likely make the routes dynamic or add a server-side store) and
-  **ask the user before changing the config flags**.
+- **Next config watch item:** `cacheComponents` and `partialPrefetching` remain
+  enabled and unchanged. Cookie-reading routes are dynamic: `/api/orders`,
+  `/api/orders/[id]`, `/api/session`, `/api/demo-login` and `/api/demo-logout`.
+  `/api/users` remains static. `/orders/[id]` is a partial prerender. Before
+  Blocks 4–7 mutate mock data, revisit persistence and **ask the user before
+  changing the config flags**.
 - **Persistence:** none yet. Refreshing resets everything once mutations exist.
 
 ## Mock data
@@ -214,23 +313,37 @@ Milestone statuses remain `pending`, `in_progress`, `submitted`, `approved` and
   3. `TB-2026-1003` — in progress; one milestone approved, one submitted.
   4. `TB-2026-1004` — awaiting delivery confirmation; all milestones approved.
   5. `TB-2026-1005` — disputed; second milestone disputed.
+- Audit timelines for all five orders are seeded in `src/data/auditLogs.ts`,
+  keyed by order ID. The detail API merges them; they are not embedded in
+  `src/data/orders.ts`.
 
 ## Project structure
 
 ```text
 src/
   app/                 Next.js App Router pages and route handlers
-    api/orders/        GET /api/orders
+    api/demo-login/    POST /api/demo-login
+    api/demo-logout/   POST /api/demo-logout
+    api/session/       GET /api/session
+    api/orders/        GET /api/orders, GET /api/orders/[id]
     api/users/         GET /api/users
-    orders/            Orders list page
-  api/                 Client-side API layer (components call this)
+    demo-login/        Demo account picker
+    orders/            Role-aware list, [id] detail server wrapper,
+                       new/ seller placeholder
+    disputes/          Reviewer placeholder
+  api/                 Client-side API layer (auth.ts, orders.ts, users.ts,
+                       client.ts)
   components/
-    layout/            AppHeader, AppFooter
-    ui/                Button, Card, Badge, Input, Select, Textarea,
-                       PageContainer, shared field styles
-  data/                Mock users, businesses and orders
-  domain/              orderStateMachine.ts, auditLog.ts, __tests__/
-  lib/                 cn(), formatCurrency(), formatDate()
+    auth/              RoleGuard
+    layout/            AppHeader, AppHeaderFallback, AppFooter
+    orders/            OrderDetailView
+    providers/         CurrentUserProvider
+    ui/                Button, Card, Badge, status badges, Input, Select,
+                       Textarea, PageContainer, shared field styles
+  data/                Mock users, businesses, orders and auditLogs
+  domain/              orderStateMachine.ts, auditLog.ts, availableEvents.ts,
+                       __tests__/
+  lib/                 cn(), format helpers, demoSession, orderLabels
   types/               Core domain types
 ```
 
@@ -244,8 +357,15 @@ npm run dev
 Open http://localhost:3000. Useful demo routes:
 
 - `/` — placeholder home page.
-- `/orders` — mock orders loaded through the API layer.
-- `/api/orders` — JSON list of orders.
+- `/demo-login` — choose a buyer, seller or reviewer demo account.
+- `/orders` — role-aware order list loaded through the API layer.
+- `/orders/[id]` — read-only order detail, audit timeline and available actions.
+- `/orders/new` — seller placeholder for Block 4.
+- `/disputes` — reviewer placeholder for Block 7.
+- `/api/session` — current demo user.
+- `/api/demo-login` and `/api/demo-logout` — set/clear the demo cookie.
+- `/api/orders` — role-filtered JSON list; `401` without a session.
+- `/api/orders/[id]` — role-checked JSON detail; `401`/`404`/`403`.
 - `/api/users` — JSON list of users.
 
 Checks:
@@ -278,15 +398,34 @@ npm run build
 - `block-2-state-machine` merged into `main` with `--no-ff`; merge commit
   `f8375dc`.
 
+## Verification recorded for Block 3
+
+- `npm test` — 3 test files, 62 tests pass (13 new `getAvailableEvents` tests).
+- `npx tsc --noEmit` — passes.
+- `npm run lint` — passes.
+- `npm run build` — passes; `/orders/[id]` is a partial prerender and the
+  cookie-reading API routes are dynamic.
+- Runtime API checks: anonymous `/api/orders` → `401`; Chiamaka (buyer) sees 3
+  orders; Tunde (seller) sees 2; Kemi (reviewer) sees 5. Detail API: anonymous →
+  `401`, wrong buyer → `403`, unknown ID → `404`, party/reviewer → `200` with
+  audit entries.
+- `block-3-accounts-and-orders` was created from `main` after merge commit
+  `f8375dc`; Block 3 is committed on that branch and is not pushed.
+
 ## Leftovers and notes for the next session
 
-- Nothing from Block 2 is unfinished.
-- `block-2-state-machine` is merged into `main` with `--no-ff` (commit
-  `f8375dc`). Start Block 3 from `main`, or ask the user which base to use.
-- Nothing has been pushed to a remote.
+- Nothing from Block 3 is unfinished.
+- Block 3 is on `block-3-accounts-and-orders`; it is not merged or pushed. Start
+  Block 4 from this branch unless the user asks to merge first.
+- Demo authentication is passwordless and temporary. Every demo-session and
+  role check is marked `MOVE TO BACKEND`.
+- Order pages are read-only. Available actions are display-only and must be
+  wired to server-enforced mutations in Blocks 4–7.
+- Payment status is derived from order status; no `PaymentRecord` exists yet.
+  Audit timelines are seeded separately in `src/data/auditLogs.ts`.
+- `cacheComponents` and `partialPrefetching` are unchanged. Keep `usePathname`
+  and `useParams` inside `<Suspense>`.
 - Vitest is installed and available through `npm test`.
-- The state machine and audit log are not wired to the UI or API yet. Block 3
-  adds demo accounts, roles and the order list/detail pages.
 - The starter `README.md` and unused starter SVGs are still present; the README
   will be replaced in Block 10.
-- Start Block 3 by reading this file.
+- Start Block 4 by reading this file.

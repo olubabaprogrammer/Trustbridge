@@ -1,0 +1,567 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ApiError } from "@/api/client";
+import { getOrder } from "@/api/orders";
+import { getUsers } from "@/api/users";
+import { RoleGuard } from "@/components/auth/RoleGuard";
+import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
+import { Badge, type BadgeVariant } from "@/components/ui/Badge";
+import { Button, buttonStyles } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { MilestoneStatusBadge } from "@/components/ui/MilestoneStatusBadge";
+import { OrderStatusBadge } from "@/components/ui/OrderStatusBadge";
+import { PageContainer } from "@/components/ui/PageContainer";
+import { getAvailableEvents } from "@/domain/availableEvents";
+import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
+import { orderEventLabels } from "@/lib/orderLabels";
+import type {
+  Order,
+  OrderEventType,
+  OrderStatus,
+  User,
+  UserRole,
+} from "@/types";
+
+type LoadState = "loading" | "ready" | "not_found" | "forbidden" | "error";
+
+const roleLabels: Record<UserRole, string> = {
+  buyer: "Buyer",
+  seller: "Seller",
+  reviewer: "Reviewer",
+};
+
+const paymentStatuses: Record<
+  OrderStatus,
+  { label: string; detail: string; variant: BadgeVariant }
+> = {
+  draft: {
+    label: "Not funded",
+    detail: "No simulated funds have moved yet.",
+    variant: "neutral",
+  },
+  awaiting_acceptance: {
+    label: "Not funded",
+    detail: "The agreement is waiting for the buyer to accept it.",
+    variant: "neutral",
+  },
+  awaiting_funding: {
+    label: "Not funded",
+    detail: "The agreement is accepted; simulated funding is the next step.",
+    variant: "warning",
+  },
+  in_progress: {
+    label: "Simulated funds held",
+    detail:
+      "The demo shows the funded amount held while milestones are worked on.",
+    variant: "warning",
+  },
+  awaiting_delivery: {
+    label: "Simulated funds held",
+    detail:
+      "All milestones are approved; the buyer confirms delivery next.",
+    variant: "warning",
+  },
+  completed: {
+    label: "Simulated release completed",
+    detail: "The demo shows milestone funds released to the seller.",
+    variant: "success",
+  },
+  disputed: {
+    label: "Simulated funds on hold",
+    detail: "A dispute is open, so simulated funds remain held.",
+    variant: "danger",
+  },
+  cancelled: {
+    label: "Cancelled",
+    detail:
+      "No real money moved. Any refund would be simulated in a later block.",
+    variant: "neutral",
+  },
+};
+
+const eventBlocks: Record<OrderEventType, string> = {
+  send_agreement: "Block 4",
+  accept_agreement: "Block 4",
+  fund_order: "Block 5",
+  start_milestone: "Block 5",
+  submit_milestone: "Block 5",
+  approve_milestone: "Block 6",
+  mark_delivered: "Block 6",
+  confirm_delivery: "Block 6",
+  open_dispute: "Block 7",
+  resolve_dispute_release: "Block 7",
+  resolve_dispute_refund: "Block 7",
+  cancel_order: "Block 4",
+};
+
+function getDeadline(order: Order): string | null {
+  const milestones = order.agreement?.milestones ?? [];
+
+  if (milestones.length === 0) {
+    return null;
+  }
+
+  return milestones.reduce(
+    (latest, milestone) =>
+      milestone.dueDate > latest ? milestone.dueDate : latest,
+    milestones[0].dueDate,
+  );
+}
+
+function getMilestoneTitle(
+  order: Order,
+  milestoneId: string | null,
+): string | null {
+  if (!milestoneId) {
+    return null;
+  }
+
+  return (
+    order.agreement?.milestones.find(
+      (milestone) => milestone.id === milestoneId,
+    )?.title ?? null
+  );
+}
+
+export function OrderDetailView() {
+  const params = useParams<{ id: string }>();
+
+  return (
+    <RoleGuard allowedRoles={["buyer", "seller", "reviewer"]}>
+      <OrderDetailContent key={params.id} id={params.id} />
+    </RoleGuard>
+  );
+}
+
+function OrderDetailContent({ id }: { id: string }) {
+  const router = useRouter();
+  const { user } = useCurrentUser();
+  const [order, setOrder] = useState<Order | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
+  const [loadState, setLoadState] = useState<LoadState>("loading");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    Promise.all([getOrder(id), getUsers()])
+      .then(([orderData, usersData]) => {
+        if (cancelled) {
+          return;
+        }
+
+        setOrder(orderData);
+        setUsers(usersData);
+        setLoadState("ready");
+      })
+      .catch((error: unknown) => {
+        if (cancelled) {
+          return;
+        }
+
+        if (error instanceof ApiError) {
+          if (error.status === 401) {
+            router.replace("/demo-login");
+            return;
+          }
+
+          if (error.status === 404) {
+            setLoadState("not_found");
+            return;
+          }
+
+          if (error.status === 403) {
+            setLoadState("forbidden");
+            return;
+          }
+        }
+
+        setErrorMessage(
+          error instanceof Error ? error.message : "Something went wrong.",
+        );
+        setLoadState("error");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, reloadToken, router]);
+
+  function handleRetry() {
+    setLoadState("loading");
+    setErrorMessage(null);
+    setReloadToken((token) => token + 1);
+  }
+
+  if (!user) {
+    return null;
+  }
+
+  if (loadState === "loading") {
+    return (
+      <PageContainer width="narrow">
+        <Card className="text-sm text-ink-700" role="status">
+          Loading order from the API…
+        </Card>
+      </PageContainer>
+    );
+  }
+
+  if (loadState === "not_found") {
+    return (
+      <PageContainer width="narrow">
+        <Card className="space-y-4">
+          <Badge variant="danger">404</Badge>
+          <div className="space-y-2">
+            <h1 className="text-xl font-semibold text-ink-900">
+              Order not found
+            </h1>
+            <p className="text-sm leading-6 text-ink-700">
+              That order does not exist in the demo data. Check the link or
+              return to the order list.
+            </p>
+          </div>
+          <Link
+            href="/orders"
+            className={buttonStyles({ variant: "outline", size: "sm" })}
+          >
+            Back to orders
+          </Link>
+        </Card>
+      </PageContainer>
+    );
+  }
+
+  if (loadState === "forbidden") {
+    return (
+      <PageContainer width="narrow">
+        <Card className="space-y-4">
+          <Badge variant="danger">403</Badge>
+          <div className="space-y-2">
+            <h1 className="text-xl font-semibold text-ink-900">
+              Not allowed
+            </h1>
+            <p className="text-sm leading-6 text-ink-700">
+              This order belongs to another buyer or seller, so your demo role
+              cannot view it. Switch demo users if you want to explore a
+              different role.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/demo-login"
+              className={buttonStyles({ variant: "outline", size: "sm" })}
+            >
+              Switch user
+            </Link>
+            <Link href="/orders" className={buttonStyles({ size: "sm" })}>
+              Back to orders
+            </Link>
+          </div>
+        </Card>
+      </PageContainer>
+    );
+  }
+
+  if (loadState === "error" || !order) {
+    return (
+      <PageContainer width="narrow">
+        <Card className="space-y-3 border-danger-600/30">
+          <div>
+            <h1 className="text-xl font-semibold text-ink-900">
+              Could not load this order
+            </h1>
+            <p className="mt-1 text-sm text-ink-700">{errorMessage}</p>
+          </div>
+          <Button variant="outline" onClick={handleRetry}>
+            Try again
+          </Button>
+        </Card>
+      </PageContainer>
+    );
+  }
+
+  const userNames = new Map(users.map((item) => [item.id, item.fullName]));
+  const milestones = order.agreement?.milestones ?? [];
+  const buyerName = userNames.get(order.buyerId) ?? "Unknown buyer";
+  const sellerName = userNames.get(order.sellerId) ?? "Unknown seller";
+  const deadline = getDeadline(order);
+  const paymentStatus = paymentStatuses[order.status];
+  const auditLog = [...(order.auditLog ?? [])].sort((a, b) =>
+    a.createdAt.localeCompare(b.createdAt),
+  );
+
+  // MOVE TO BACKEND (replace with real auth in Block 10): the server must
+  // re-evaluate these events and enforce the state machine on every action.
+  const availableEvents = getAvailableEvents(order, {
+    id: user.id,
+    role: user.role,
+  });
+
+  return (
+    <PageContainer className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-2">
+          <Link
+            href="/orders"
+            className="text-sm font-medium text-brand-600 hover:text-brand-700"
+          >
+            Back to orders
+          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
+              {order.title}
+            </h1>
+            <OrderStatusBadge status={order.status} />
+          </div>
+          <p className="font-mono text-xs font-medium text-ink-500">
+            {order.reference}
+          </p>
+          <p className="max-w-2xl text-sm leading-6 text-ink-700">
+            {order.description}
+          </p>
+        </div>
+        <Badge variant="warning">Simulated payment, no real money</Badge>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
+          <Card className="space-y-4">
+            <h2 className="text-lg font-semibold text-ink-900">Summary</h2>
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-ink-500">Buyer</dt>
+                <dd className="mt-0.5 text-sm font-medium text-ink-900">
+                  {buyerName}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-500">Seller</dt>
+                <dd className="mt-0.5 text-sm font-medium text-ink-900">
+                  {sellerName}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-500">Total</dt>
+                <dd className="mt-0.5 text-sm font-medium text-ink-900">
+                  {formatCurrency(order.totalAmountKobo, order.currency)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-500">Deadline</dt>
+                <dd className="mt-0.5 text-sm font-medium text-ink-900">
+                  {deadline ? formatDate(deadline) : "No milestones yet"}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-ink-500">Items</dt>
+                <dd className="mt-0.5 text-sm text-ink-700">
+                  {order.title}. {order.description}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-ink-500">Agreement terms</dt>
+                <dd className="mt-0.5 text-sm text-ink-700">
+                  {order.agreement?.terms ?? "No agreement has been created yet."}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-500">Created</dt>
+                <dd className="mt-0.5 text-sm text-ink-700">
+                  {formatDate(order.createdAt)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-500">Last updated</dt>
+                <dd className="mt-0.5 text-sm text-ink-700">
+                  {formatDate(order.updatedAt)}
+                </dd>
+              </div>
+            </dl>
+          </Card>
+
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-ink-900">
+                Milestones
+              </h2>
+              <Badge variant="neutral">{milestones.length}</Badge>
+            </div>
+
+            {milestones.length === 0 ? (
+              <p className="text-sm text-ink-700">No milestones yet.</p>
+            ) : (
+              <ol className="space-y-4">
+                {milestones.map((milestone) => (
+                  <li
+                    key={milestone.id}
+                    className="rounded-lg border border-line p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-medium text-ink-500">
+                          Milestone {milestone.position}
+                        </p>
+                        <h3 className="mt-0.5 text-sm font-semibold text-ink-900">
+                          {milestone.title}
+                        </h3>
+                      </div>
+                      <MilestoneStatusBadge status={milestone.status} />
+                    </div>
+                    <p className="mt-2 text-sm leading-6 text-ink-700">
+                      {milestone.description}
+                    </p>
+                    <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm sm:grid-cols-4">
+                      <div>
+                        <dt className="text-xs text-ink-500">Amount</dt>
+                        <dd className="mt-0.5 font-medium text-ink-900">
+                          {formatCurrency(milestone.amountKobo, order.currency)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-ink-500">Due</dt>
+                        <dd className="mt-0.5 text-ink-700">
+                          {formatDate(milestone.dueDate)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-ink-500">Submitted</dt>
+                        <dd className="mt-0.5 text-ink-700">
+                          {milestone.submittedAt
+                            ? formatDate(milestone.submittedAt)
+                            : "Not yet"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-ink-500">Approved</dt>
+                        <dd className="mt-0.5 text-ink-700">
+                          {milestone.approvedAt
+                            ? formatDate(milestone.approvedAt)
+                            : "Not yet"}
+                        </dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-ink-900">
+                Audit log
+              </h2>
+              <Badge variant="neutral">{auditLog.length} entries</Badge>
+            </div>
+
+            {auditLog.length === 0 ? (
+              <p className="text-sm text-ink-700">No audit entries yet.</p>
+            ) : (
+              <ol className="space-y-5 border-l border-line pl-5">
+                {auditLog.map((entry) => (
+                  <li key={entry.id} className="relative">
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 -left-[1.6rem] h-2.5 w-2.5 rounded-full border-2 border-surface bg-brand-600"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-medium text-ink-900">
+                        {entry.description}
+                      </p>
+                      <Badge variant="neutral">
+                        {roleLabels[entry.actorRole]}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-ink-500">
+                      {userNames.get(entry.actorId) ?? entry.actorId} ·{" "}
+                      {formatDateTime(entry.createdAt)}
+                      {entry.milestoneId
+                        ? ` · ${getMilestoneTitle(order, entry.milestoneId) ?? entry.milestoneId}`
+                        : ""}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
+
+        <div className="space-y-6">
+          <Card className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-ink-900">Payment</h2>
+              <Badge variant={paymentStatus.variant}>
+                {paymentStatus.label}
+              </Badge>
+            </div>
+            <p className="text-sm leading-6 text-ink-700">
+              {paymentStatus.detail}
+            </p>
+            <p className="rounded-lg border border-warning-600/20 bg-warning-50 px-3 py-2 text-xs font-medium text-warning-700">
+              Simulated payment, no real money.
+            </p>
+          </Card>
+
+          <Card className="space-y-3">
+            <div>
+              <h2 className="text-lg font-semibold text-ink-900">
+                Available actions
+              </h2>
+              <p className="mt-1 text-xs text-ink-500">
+                For the {roleLabels[user.role].toLowerCase()} demo role ·
+                display only
+              </p>
+            </div>
+
+            {availableEvents.length === 0 ? (
+              <p className="text-sm text-ink-700">
+                No actions available for you right now.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {availableEvents.map((event) => {
+                  const milestoneTitle = getMilestoneTitle(
+                    order,
+                    event.milestoneId ?? null,
+                  );
+                  const label = milestoneTitle
+                    ? `${orderEventLabels[event.type]}: ${milestoneTitle}`
+                    : orderEventLabels[event.type];
+
+                  return (
+                    <li
+                      key={`${event.type}:${event.milestoneId ?? "order"}`}
+                    >
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full justify-between gap-3"
+                        disabled
+                      >
+                        <span className="text-left">{label}</span>
+                        <span className="shrink-0 text-[11px] font-normal text-ink-500">
+                          Coming in {eventBlocks[event.type]}
+                        </span>
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <p className="border-t border-line pt-3 text-xs leading-5 text-ink-500">
+              Buttons are disabled in Block 3. Actions will be wired in Blocks
+              4–7, and the server will re-check the state machine before
+              changing anything.
+            </p>
+          </Card>
+        </div>
+      </div>
+    </PageContainer>
+  );
+}
