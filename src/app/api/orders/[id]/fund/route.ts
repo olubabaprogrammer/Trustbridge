@@ -71,5 +71,5 @@ export async function POST(
 
   const savedPayment = demoStore.createPayment(payment);
 
-  return Response.json({ payment: savedPayment }, { status: 201 });
+  return Response.json(savedPayment, { status: 201 });
 }

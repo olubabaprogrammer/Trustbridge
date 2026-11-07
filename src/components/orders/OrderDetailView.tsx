@@ -212,6 +212,8 @@ function OrderDetailContent({ id }: { id: string }) {
   } | null>(null);
   const [pendingActionKey, setPendingActionKey] = useState<string | null>(null);
   const [orderPayment, setOrderPayment] = useState<PaymentRecord | null>(null);
+  const [paymentsError, setPaymentsError] = useState<string | null>(null);
+  const [relatedReloadToken, setRelatedReloadToken] = useState(0);
   const [fundSubmitting, setFundSubmitting] = useState(false);
   const [fundError, setFundError] = useState<string | null>(null);
   const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
@@ -222,25 +224,15 @@ function OrderDetailContent({ id }: { id: string }) {
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([
-      getOrder(id),
-      getUsers(),
-      getPaymentsByOrderId(id),
-      getEvidenceByOrderId(id),
-    ])
-      .then(
-        ([orderData, usersData, paymentsData, evidenceData]) => {
-          if (cancelled) {
-            return;
-          }
+    getOrder(id)
+      .then((orderData) => {
+        if (cancelled) {
+          return;
+        }
 
-          setOrder(orderData);
-          setUsers(usersData);
-          setOrderPayment(paymentsData[0] ?? null);
-          setEvidence(evidenceData);
-          setLoadState("ready");
-        },
-      )
+        setOrder(orderData);
+        setLoadState("ready");
+      })
       .catch((error: unknown) => {
         if (cancelled) {
           return;
@@ -274,10 +266,60 @@ function OrderDetailContent({ id }: { id: string }) {
     };
   }, [id, reloadToken, router]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    Promise.allSettled([
+      getUsers(),
+      getPaymentsByOrderId(id),
+      getEvidenceByOrderId(id),
+    ]).then(([usersResult, paymentsResult, evidenceResult]) => {
+      if (cancelled) {
+        return;
+      }
+
+      if (usersResult.status === "fulfilled") {
+        setUsers(usersResult.value);
+      }
+
+      if (paymentsResult.status === "fulfilled") {
+        setOrderPayment(paymentsResult.value[0] ?? null);
+        setPaymentsError(null);
+      } else {
+        if (
+          paymentsResult.reason instanceof ApiError &&
+          paymentsResult.reason.status === 401
+        ) {
+          router.replace("/demo-login");
+          return;
+        }
+
+        setOrderPayment(null);
+        setPaymentsError("Couldn't load payments, try again.");
+      }
+
+      if (
+        evidenceResult.status === "fulfilled" &&
+        Array.isArray(evidenceResult.value)
+      ) {
+        setEvidence(evidenceResult.value);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, relatedReloadToken, router]);
+
   function handleRetry() {
     setLoadState("loading");
     setErrorMessage(null);
     setReloadToken((token) => token + 1);
+  }
+
+  function handlePaymentsRetry() {
+    setPaymentsError(null);
+    setRelatedReloadToken((token) => token + 1);
   }
 
   async function handleAction(event: OrderEvent) {
@@ -841,6 +883,23 @@ function OrderDetailContent({ id }: { id: string }) {
                 ? `Payment status: ${paymentStatusLabels[orderPayment.status] ?? orderPayment.status}.`
                 : paymentStatus.detail}
             </p>
+            {paymentsError ? (
+              <div
+                className="space-y-2 rounded-lg border border-danger-600/20 bg-danger-50 px-3 py-2"
+                role="alert"
+              >
+                <p className="text-xs font-medium text-danger-700">
+                  {paymentsError}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handlePaymentsRetry}
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : null}
             {fundError ? <Alert variant="error">{fundError}</Alert> : null}
             {canFund ? (
               <Button

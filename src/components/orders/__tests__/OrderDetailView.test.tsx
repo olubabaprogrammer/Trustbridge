@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/api/client";
+import { OrderDetailView } from "@/components/orders/OrderDetailView";
+import { CurrentUserProvider } from "@/components/providers/CurrentUserProvider";
+import { orders } from "@/data/orders";
+import type { User } from "@/types";
+
+const router = vi.hoisted(() => ({
+  replace: vi.fn(),
+  push: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useParams: () => ({ id: "ord_1003" }),
+  useRouter: () => router,
+}));
+
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...props
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+const authMocks = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  demoLogout: vi.fn(),
+}));
+
+vi.mock("@/api/auth", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/api/auth")>();
+  return {
+    ...actual,
+    getSession: authMocks.getSession,
+    demoLogout: authMocks.demoLogout,
+  };
+});
+
+const orderMocks = vi.hoisted(() => ({
+  getOrder: vi.fn(),
+  getEvidenceByOrderId: vi.fn(),
+}));
+
+vi.mock("@/api/orders", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/api/orders")>();
+  return {
+    ...actual,
+    getOrder: orderMocks.getOrder,
+    getEvidenceByOrderId: orderMocks.getEvidenceByOrderId,
+  };
+});
+
+const paymentMocks = vi.hoisted(() => ({
+  getPaymentsByOrderId: vi.fn(),
+}));
+
+vi.mock("@/api/payments", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/api/payments")>();
+  return {
+    ...actual,
+    getPaymentsByOrderId: paymentMocks.getPaymentsByOrderId,
+  };
+});
+
+const userMocks = vi.hoisted(() => ({ getUsers: vi.fn() }));
+
+vi.mock("@/api/users", () => ({ getUsers: userMocks.getUsers }));
+
+const seller: User = {
+  id: "usr_seller_amara",
+  fullName: "Amara Okafor",
+  email: "amara@amarathreads.example",
+  role: "seller",
+  businessId: "biz_amara",
+  createdAt: "2025-11-03T08:30:00.000Z",
+};
+
+const order = orders.find((item) => item.id === "ord_1003");
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  authMocks.getSession.mockResolvedValue(seller);
+  authMocks.demoLogout.mockResolvedValue(undefined);
+  userMocks.getUsers.mockResolvedValue([seller]);
+  orderMocks.getOrder.mockResolvedValue(order);
+  orderMocks.getEvidenceByOrderId.mockResolvedValue([]);
+  paymentMocks.getPaymentsByOrderId.mockResolvedValue([]);
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+function renderDetail() {
+  return render(
+    <CurrentUserProvider>
+      <OrderDetailView />
+    </CurrentUserProvider>,
+  );
+}
+
+describe("order detail secondary data", () => {
+  it("shows the order and a payments error when payments fail", async () => {
+    paymentMocks.getPaymentsByOrderId.mockRejectedValue(
+      new ApiError(404, "Payment list not found."),
+    );
+
+    renderDetail();
+
+    expect(await screen.findByText("Ankara Two-Piece")).toBeTruthy();
+    expect(screen.queryByText("Order not found")).toBeNull();
+    expect(
+      screen.getByText("Couldn't load payments, try again."),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("shows the order when evidence fails", async () => {
+    orderMocks.getEvidenceByOrderId.mockRejectedValue(
+      new Error("Evidence failed."),
+    );
+
+    renderDetail();
+
+    expect(await screen.findByText("Ankara Two-Piece")).toBeTruthy();
+    expect(screen.queryByText("Order not found")).toBeNull();
+  });
+
+  it("retries payments without reloading the order", async () => {
+    paymentMocks.getPaymentsByOrderId
+      .mockRejectedValueOnce(new ApiError(500, "Temporary failure."))
+      .mockResolvedValueOnce([]);
+
+    renderDetail();
+
+    expect(
+      await screen.findByText("Couldn't load payments, try again."),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Couldn't load payments, try again."),
+      ).toBeNull();
+    });
+    expect(orderMocks.getOrder).toHaveBeenCalledTimes(1);
+  });
+});
