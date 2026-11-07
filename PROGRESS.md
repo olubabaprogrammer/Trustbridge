@@ -363,8 +363,9 @@ The first block where the app changes data.
   (`vitest.config.mts`). Component tests use jsdom and
   `@testing-library/react` via a per-file `// @vitest-environment jsdom`
   comment. `npm test` runs `vitest run`. Tests live in `src/**/__tests__/`.
-  Vitest 5 was not used because it requires a newer `@types/node` than this
-  project has.
+  `jsdom`, `@testing-library/react` and `@testing-library/dom` are approved
+  dev dependencies for component tests. Vitest 5 was not used because it
+  requires a newer `@types/node` than this project has.
 - **Server/client split:** the root layout, detail server page and route handlers
   are server components. The header, home, demo login, orders list and order
   detail view are client components. With `cacheComponents`, runtime URL data
