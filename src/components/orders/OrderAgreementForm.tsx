@@ -18,7 +18,13 @@ import {
   validateOrderAgreementDraft,
   type MilestoneDraft,
   type OrderAgreementDraft,
+  type OrderAgreementFieldErrors,
 } from "@/domain/orderAgreement";
+import {
+  formatDateOnly,
+  getDateOnlyInTimeZone,
+  getUserTimeZone,
+} from "@/lib/dateOnly";
 import { formatCurrency } from "@/lib/format";
 import type { Order, User } from "@/types";
 
@@ -39,6 +45,24 @@ function koboToNaira(amountKobo: number): string {
 
 function toDateInput(isoDate: string | null | undefined): string {
   return isoDate ? isoDate.slice(0, 10) : "";
+}
+
+function fieldAnchorId(key: string): string | null {
+  if (key === "milestones") {
+    return "milestones";
+  }
+
+  if (key === "form") {
+    return null;
+  }
+
+  const milestone = /^milestones\.(\d+)\.(title|amount|dueDate)$/.exec(key);
+
+  if (milestone) {
+    return `milestone-${milestone[1]}-${milestone[2]}`;
+  }
+
+  return key;
 }
 
 function initialDraft(order?: Order): OrderAgreementDraft {
@@ -73,7 +97,8 @@ export function OrderAgreementForm({
   const [draft, setDraft] = useState<OrderAgreementDraft>(() =>
     initialDraft(order),
   );
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] =
+    useState<OrderAgreementFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [buyers, setBuyers] = useState<User[]>([]);
@@ -100,7 +125,7 @@ export function OrderAgreementForm({
         setBuyersError(
           error instanceof Error
             ? error.message
-            : "Could not load the demo buyers.",
+            : "The demo buyers could not be loaded. Check your connection and reload the page.",
         );
         setBuyersState("error");
       });
@@ -181,15 +206,19 @@ export function OrderAgreementForm({
     setFormError(null);
 
     if (mode === "edit" && !order) {
-      setFormError("This draft could not be loaded. Go back and try again.");
+      setFormError(
+        "This draft could not be loaded. Return to the orders list and open the draft again.",
+      );
       return;
     }
 
-    const validation = validateOrderAgreementDraft(draft);
+    const timeZone = getUserTimeZone();
+    const payload = { ...draft, timeZone };
+    const validation = validateOrderAgreementDraft(payload, { timeZone });
 
     if (!validation.ok) {
       setFieldErrors(validation.fieldErrors);
-      setFormError("Please fix the highlighted fields.");
+      setFormError(null);
       return;
     }
 
@@ -199,8 +228,8 @@ export function OrderAgreementForm({
     try {
       const saved =
         mode === "edit" && order
-          ? await updateOrder(order.id, draft)
-          : await createOrder(draft);
+          ? await updateOrder(order.id, payload)
+          : await createOrder(payload);
 
       router.push(`/orders/${saved.id}`);
       router.refresh();
@@ -211,16 +240,19 @@ export function OrderAgreementForm({
           return;
         }
 
-        setFormError(error.message);
-
         if (error.fieldErrors) {
           setFieldErrors(error.fieldErrors);
+          setFormError(null);
+          return;
         }
 
+        setFormError(error.message);
         return;
       }
 
-      setFormError("Something went wrong. Please try again.");
+      setFormError(
+        "The form could not be saved. Try again; if it keeps failing, reload the page.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -235,9 +267,54 @@ export function OrderAgreementForm({
   const milestoneTotalMatches =
     totalKobo !== null && milestoneSumKobo === totalKobo;
   const cancelHref = mode === "edit" && order ? `/orders/${order.id}` : "/orders";
+  const timeZone = getUserTimeZone();
+  const todayLabel = formatDateOnly(
+    getDateOnlyInTimeZone(new Date(), timeZone),
+  );
+  const errorEntries = Object.entries(fieldErrors);
+  const errorCount = errorEntries.length;
+  const deliveryDeadlineLabel = draft.deliveryDeadline
+    ? formatDateOnly(draft.deliveryDeadline)
+    : null;
+  const milestoneDueHint = deliveryDeadlineLabel
+    ? `Must be on or before the delivery deadline (${deliveryDeadlineLabel}).`
+    : `Must be today or later; choose the delivery deadline first (today is ${todayLabel}).`;
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      {errorCount > 0 ? (
+        <Card
+          className="space-y-3 border-danger-600/30"
+          role="alert"
+          aria-labelledby="form-error-summary"
+        >
+          <p
+            id="form-error-summary"
+            className="text-sm font-semibold text-danger-700"
+          >
+            Fix {errorCount} {errorCount === 1 ? "field" : "fields"} before
+            saving.
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-danger-700">
+            {errorEntries.map(([key, error]) => {
+              const anchor = fieldAnchorId(key);
+
+              return (
+                <li key={key}>
+                  {anchor ? (
+                    <a href={`#${anchor}`} className="underline">
+                      {error.message}
+                    </a>
+                  ) : (
+                    error.message
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ) : null}
+
       {formError ? <Alert variant="error">{formError}</Alert> : null}
 
       <Card className="space-y-4">
@@ -249,10 +326,11 @@ export function OrderAgreementForm({
         </div>
 
         <Select
+          id="buyerId"
           label="Buyer"
           value={draft.buyerId}
           onChange={(event) => updateField("buyerId", event.target.value)}
-          error={fieldErrors.buyerId}
+          error={fieldErrors.buyerId?.message}
           hint={
             buyersState === "loading"
               ? "Loading demo buyers…"
@@ -270,29 +348,33 @@ export function OrderAgreementForm({
 
         {buyersState === "error" ? (
           <Alert variant="error">
-            {buyersError ?? "Could not load the demo buyers."}
+            {buyersError ??
+              "The demo buyers could not be loaded. Check your connection and reload the page."}
           </Alert>
         ) : null}
 
         <Input
+          id="title"
           label="Title"
           value={draft.title}
           onChange={(event) => updateField("title", event.target.value)}
-          error={fieldErrors.title}
+          error={fieldErrors.title?.message}
           placeholder="Custom Aso-Ebi Set"
         />
 
         <Textarea
+          id="description"
           label="Item description"
           value={draft.description}
           onChange={(event) =>
             updateField("description", event.target.value)
           }
-          error={fieldErrors.description}
+          error={fieldErrors.description?.message}
           placeholder="Describe the fabric, style and anything the buyer should know."
         />
 
         <Input
+          id="quantity"
           label="Quantity"
           type="number"
           min={1}
@@ -300,7 +382,7 @@ export function OrderAgreementForm({
           inputMode="numeric"
           value={draft.quantity}
           onChange={(event) => updateField("quantity", event.target.value)}
-          error={fieldErrors.quantity}
+          error={fieldErrors.quantity?.message}
         />
       </Card>
 
@@ -311,25 +393,28 @@ export function OrderAgreementForm({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
+            id="totalPrice"
             label="Total price (₦)"
             inputMode="decimal"
             value={draft.totalPrice}
             onChange={(event) =>
               updateField("totalPrice", event.target.value)
             }
-            error={fieldErrors.totalPrice}
+            error={fieldErrors.totalPrice?.message}
             placeholder="185000"
-            hint="Naira only. Commas are allowed."
+            hint="Naira only. Commas are allowed (for example ₦300,000)."
           />
 
           <Input
+            id="deliveryDeadline"
             label="Delivery deadline"
             type="date"
             value={draft.deliveryDeadline}
             onChange={(event) =>
               updateField("deliveryDeadline", event.target.value)
             }
-            error={fieldErrors.deliveryDeadline}
+            error={fieldErrors.deliveryDeadline?.message}
+            hint={`Must be today or later (today is ${todayLabel}).`}
           />
         </div>
       </Card>
@@ -338,44 +423,47 @@ export function OrderAgreementForm({
         <h2 className="text-lg font-semibold text-ink-900">Terms</h2>
 
         <Textarea
+          id="acceptanceCriteria"
           label="Acceptance criteria"
           value={draft.acceptanceCriteria}
           onChange={(event) =>
             updateField("acceptanceCriteria", event.target.value)
           }
-          error={fieldErrors.acceptanceCriteria}
+          error={fieldErrors.acceptanceCriteria?.message}
           placeholder="What does a correctly completed order look like?"
         />
 
         <Textarea
+          id="cancellationTerms"
           label="Cancellation terms"
           value={draft.cancellationTerms}
           onChange={(event) =>
             updateField("cancellationTerms", event.target.value)
           }
-          error={fieldErrors.cancellationTerms}
+          error={fieldErrors.cancellationTerms?.message}
           placeholder="When can the buyer or seller cancel?"
         />
 
         <Textarea
+          id="refundTerms"
           label="Refund terms"
           value={draft.refundTerms}
           onChange={(event) =>
             updateField("refundTerms", event.target.value)
           }
-          error={fieldErrors.refundTerms}
+          error={fieldErrors.refundTerms?.message}
           placeholder="How are simulated refunds handled?"
         />
       </Card>
 
-      <Card className="space-y-4">
+      <Card id="milestones" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-ink-900">Milestones</h2>
           <Badge variant="neutral">{draft.milestones.length}</Badge>
         </div>
 
         {fieldErrors.milestones ? (
-          <Alert variant="error">{fieldErrors.milestones}</Alert>
+          <Alert variant="error">{fieldErrors.milestones.message}</Alert>
         ) : null}
 
         {draft.milestones.map((milestone, index) => (
@@ -398,35 +486,40 @@ export function OrderAgreementForm({
             </div>
 
             <Input
+              id={`milestone-${index}-title`}
               label="Name"
               value={milestone.title}
               onChange={(event) =>
                 updateMilestone(index, "title", event.target.value)
               }
-              error={fieldErrors[`milestones.${index}.title`]}
+              error={fieldErrors[`milestones.${index}.title`]?.message}
               placeholder="Design and fabric sourcing"
             />
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
+                id={`milestone-${index}-amount`}
                 label="Amount (₦)"
                 inputMode="decimal"
                 value={milestone.amount}
                 onChange={(event) =>
                   updateMilestone(index, "amount", event.target.value)
                 }
-                error={fieldErrors[`milestones.${index}.amount`]}
+                error={fieldErrors[`milestones.${index}.amount`]?.message}
                 placeholder="65000"
+                hint="Naira only. Commas are allowed (for example ₦65,000)."
               />
 
               <Input
+                id={`milestone-${index}-dueDate`}
                 label="Due date"
                 type="date"
                 value={milestone.dueDate}
                 onChange={(event) =>
                   updateMilestone(index, "dueDate", event.target.value)
                 }
-                error={fieldErrors[`milestones.${index}.dueDate`]}
+                error={fieldErrors[`milestones.${index}.dueDate`]?.message}
+                hint={milestoneDueHint}
               />
             </div>
           </div>
@@ -439,6 +532,8 @@ export function OrderAgreementForm({
 
           {totalKobo !== null ? (
             <p
+              role="status"
+              aria-live="polite"
               className={
                 milestoneTotalMatches
                   ? "text-xs text-ink-500"

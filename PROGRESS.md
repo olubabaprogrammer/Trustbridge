@@ -3,8 +3,8 @@
 **Current block:** Block 5 complete (payment boundary check-up done) → next is
 **Block 6: Approval and release**.
 **Last updated:** 2026-11-07
-**Working branch:** `payment-boundary-refactor` (payment boundary refactor; not
-pushed)
+**Working branch:** `ux/order-form-messages` (order-form validation messages;
+not pushed)
 
 ## Project summary
 
@@ -280,6 +280,10 @@ The first block where the app changes data.
 - Replace the demo session cookie with real authentication in Block 10.
 - Re-run all guards and ownership checks server-side on every action (already
   noted for later; Block 4 wired them).
+- **MOVE TO BACKEND / harden in Block 10:** the order form sends the browser
+  time zone (`timeZone`) so local-date validation matches the user's day. The
+  server currently trusts it; resolve the time zone from the authenticated user
+  profile or a server-validated setting instead.
 
 ## Block 5 checklist
 

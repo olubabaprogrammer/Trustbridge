@@ -1,5 +1,6 @@
 import { auditLogsByOrderId } from "@/data/auditLogs";
 import { validateOrderAgreementDraft } from "@/domain/orderAgreement";
+import { readTimeZone } from "@/lib/dateOnly";
 import { getDemoUser } from "@/lib/demoSession";
 import { applyAgreementEdit } from "@/server/orderDrafts";
 import { demoStore } from "@/server/store";
@@ -64,7 +65,11 @@ export async function PATCH(
 
   if (!user) {
     return Response.json(
-      { error: "Choose a demo user first.", code: "UNAUTHENTICATED" },
+      {
+        error:
+          "You are not signed in as a demo user. Choose a seller demo account to continue.",
+        code: "UNAUTHENTICATED",
+      },
       { status: 401 },
     );
   }
@@ -72,7 +77,8 @@ export async function PATCH(
   if (user.role !== "seller") {
     return Response.json(
       {
-        error: "Only sellers can edit order agreements.",
+        error:
+          "Only sellers can edit order agreements. Switch to a seller demo account.",
         code: "NOT_ALLOWED_FOR_ROLE",
       },
       { status: 403 },
@@ -84,7 +90,11 @@ export async function PATCH(
 
   if (!order) {
     return Response.json(
-      { error: "Order not found.", code: "ORDER_NOT_FOUND" },
+      {
+        error:
+          "This order no longer exists. Return to the orders list and choose another order.",
+        code: "ORDER_NOT_FOUND",
+      },
       { status: 404 },
     );
   }
@@ -92,7 +102,8 @@ export async function PATCH(
   if (order.sellerId !== user.id) {
     return Response.json(
       {
-        error: "Only the seller on this order can edit it.",
+        error:
+          "Only the seller on this order can edit it. Switch to the seller who owns this order.",
         code: "ACTOR_NOT_PARTY",
       },
       { status: 403 },
@@ -102,7 +113,8 @@ export async function PATCH(
   if (order.status !== "draft") {
     return Response.json(
       {
-        error: "Only draft orders can be edited.",
+        error:
+          "This order is no longer a draft, so it cannot be edited. Return to the order to see its current state.",
         code: "ORDER_NOT_EDITABLE",
       },
       { status: 409 },
@@ -115,18 +127,27 @@ export async function PATCH(
     body = await request.json();
   } catch {
     return Response.json(
-      { error: "Invalid JSON body.", code: "INVALID_REQUEST" },
+      {
+        error:
+          "The form could not be read by the server. Reload the page and submit again.",
+        code: "INVALID_REQUEST",
+      },
       { status: 400 },
     );
   }
 
   const now = new Date().toISOString();
-  const validation = validateOrderAgreementDraft(body, now);
+  const validation = validateOrderAgreementDraft(body, {
+    now,
+    timeZone: readTimeZone(body),
+  });
 
   if (!validation.ok) {
+    const count = Object.keys(validation.fieldErrors).length;
+
     return Response.json(
       {
-        error: "Check the highlighted fields.",
+        error: `Fix ${count} ${count === 1 ? "field" : "fields"} before saving.`,
         code: "VALIDATION_FAILED",
         fieldErrors: validation.fieldErrors,
       },
@@ -143,9 +164,15 @@ export async function PATCH(
   if (!buyer) {
     return Response.json(
       {
-        error: "Choose a demo buyer.",
+        error: "That buyer is not in the demo data. Choose one of the demo buyers from the list.",
         code: "VALIDATION_FAILED",
-        fieldErrors: { buyerId: "Choose a demo buyer." },
+        fieldErrors: {
+          buyerId: {
+            code: "BUYER_NOT_FOUND",
+            message:
+              "That buyer is not in the demo data. Choose one of the demo buyers from the list.",
+          },
+        },
       },
       { status: 400 },
     );

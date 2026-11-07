@@ -1,3 +1,10 @@
+import {
+  formatDateOnly,
+  getDateOnlyInTimeZone,
+  normaliseTimeZone,
+} from "@/lib/dateOnly";
+import { formatCurrency } from "@/lib/format";
+
 export type MilestoneDraft = {
   title: string;
   amount: string;
@@ -15,6 +22,7 @@ export type OrderAgreementDraft = {
   cancellationTerms: string;
   refundTerms: string;
   milestones: MilestoneDraft[];
+  timeZone?: string;
 };
 
 export type ValidatedMilestone = {
@@ -36,13 +44,45 @@ export type ValidatedOrderAgreement = {
   milestones: ValidatedMilestone[];
 };
 
+export type OrderAgreementFieldError = {
+  code: string;
+  message: string;
+};
+
+export type OrderAgreementFieldErrors = Record<
+  string,
+  OrderAgreementFieldError
+>;
+
+export type OrderAgreementValidationOptions = {
+  now?: string;
+  timeZone?: string;
+};
+
 export type OrderAgreementValidationResult =
   | { ok: true; value: ValidatedOrderAgreement }
-  | { ok: false; fieldErrors: Record<string, string> };
+  | { ok: false; fieldErrors: OrderAgreementFieldErrors };
 
 const NAIRA_PATTERN = /^\d+(\.\d{1,2})?$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const QUANTITY_PATTERN = /^\d+$/;
+const MAX_ECHO_LENGTH = 30;
+
+export function truncateForMessage(
+  value: string,
+  maxLength = MAX_ECHO_LENGTH,
+): string {
+  return value.length > maxLength
+    ? `${value.slice(0, maxLength)}…`
+    : value;
+}
+
+function fieldError(
+  code: string,
+  message: string,
+): OrderAgreementFieldError {
+  return { code, message };
+}
 
 export function parseNairaToKobo(value: string): number | null {
   const normalised = value.replace(/,/g, "").trim();
@@ -94,43 +134,71 @@ function readString(record: Record<string, unknown>, key: string): string {
 
 export function validateOrderAgreementDraft(
   input: unknown,
-  now: string = new Date().toISOString(),
+  options: OrderAgreementValidationOptions | string = {},
 ): OrderAgreementValidationResult {
+  const context =
+    typeof options === "string" ? { now: options } : options;
+  const nowIso = context.now ?? new Date().toISOString();
+  const timeZone = normaliseTimeZone(context.timeZone);
+  const todayDate = getDateOnlyInTimeZone(nowIso, timeZone);
+  const todayLabel = formatDateOnly(todayDate);
+
   const record = readRecord(input);
 
   if (!record) {
     return {
       ok: false,
-      fieldErrors: { form: "Invalid agreement data." },
+      fieldErrors: {
+        form: fieldError(
+          "INVALID_FORM",
+          "The form could not be read. Reload the page and try again.",
+        ),
+      },
     };
   }
 
-  const fieldErrors: Record<string, string> = {};
-  const nowTime = Date.parse(now);
+  const fieldErrors: OrderAgreementFieldErrors = {};
 
   const buyerId = readString(record, "buyerId");
   if (!buyerId) {
-    fieldErrors.buyerId = "Choose a buyer.";
+    fieldErrors.buyerId = fieldError(
+      "REQUIRED",
+      "Buyer is required. Choose one of the demo buyers from the list.",
+    );
   }
 
   const title = readString(record, "title");
   if (!title) {
-    fieldErrors.title = "Enter a title.";
+    fieldErrors.title = fieldError(
+      "REQUIRED",
+      "Order title is required. Enter a short name for the order.",
+    );
   }
 
   const description = readString(record, "description");
   if (!description) {
-    fieldErrors.description = "Describe the item.";
+    fieldErrors.description = fieldError(
+      "REQUIRED",
+      "Item description is required. Describe the fabric, style and fit.",
+    );
   }
 
   const quantityText = readString(record, "quantity");
   const quantity = Number(quantityText);
-  if (
+  if (!quantityText) {
+    fieldErrors.quantity = fieldError(
+      "REQUIRED",
+      "Quantity is required. Enter a whole number of 1 or more.",
+    );
+  } else if (
     !QUANTITY_PATTERN.test(quantityText) ||
     !Number.isSafeInteger(quantity) ||
     quantity <= 0
   ) {
-    fieldErrors.quantity = "Enter a quantity greater than zero.";
+    fieldErrors.quantity = fieldError(
+      "INVALID_QUANTITY",
+      `Quantity must be a whole number of 1 or more. You entered “${truncateForMessage(quantityText)}”.`,
+    );
   }
 
   const totalPriceText = readString(record, "totalPrice");
@@ -138,9 +206,15 @@ export function validateOrderAgreementDraft(
     ? parseNairaToKobo(totalPriceText)
     : null;
   if (!totalPriceText) {
-    fieldErrors.totalPrice = "Enter a total price.";
+    fieldErrors.totalPrice = fieldError(
+      "REQUIRED",
+      "Total price is required. Enter the full order amount in ₦.",
+    );
   } else if (totalAmountKobo === null) {
-    fieldErrors.totalPrice = "Enter a total price greater than zero.";
+    fieldErrors.totalPrice = fieldError(
+      "INVALID_AMOUNT",
+      `Total price must be more than ₦0. Enter a number in ₦. You entered “${truncateForMessage(totalPriceText)}”.`,
+    );
   }
 
   const deliveryDeadlineText = readString(record, "deliveryDeadline");
@@ -148,27 +222,44 @@ export function validateOrderAgreementDraft(
     ? toEndOfDayIso(deliveryDeadlineText)
     : null;
   if (!deliveryDeadlineText) {
-    fieldErrors.deliveryDeadline = "Choose a delivery deadline.";
+    fieldErrors.deliveryDeadline = fieldError(
+      "REQUIRED",
+      `Delivery deadline is required. Pick a date on or after today (${todayLabel}).`,
+    );
   } else if (!deliveryDeadline) {
-    fieldErrors.deliveryDeadline = "Enter a valid delivery deadline.";
-  } else if (Date.parse(deliveryDeadline) <= nowTime) {
-    fieldErrors.deliveryDeadline = "Delivery deadline must be in the future.";
+    fieldErrors.deliveryDeadline = fieldError(
+      "INVALID_DATE",
+      "Delivery deadline is not a valid date. Pick a date from the calendar.",
+    );
+  } else if (deliveryDeadlineText < todayDate) {
+    fieldErrors.deliveryDeadline = fieldError(
+      "DATE_IN_PAST",
+      `Delivery deadline must be today or later. Choose a date on or after today (${todayLabel}). You entered ${formatDateOnly(deliveryDeadlineText)}.`,
+    );
   }
 
   const acceptanceCriteria = readString(record, "acceptanceCriteria");
   if (!acceptanceCriteria) {
-    fieldErrors.acceptanceCriteria =
-      "Explain what a correctly completed order looks like.";
+    fieldErrors.acceptanceCriteria = fieldError(
+      "REQUIRED",
+      "Acceptance criteria are required. Describe what a correctly completed order looks like.",
+    );
   }
 
   const cancellationTerms = readString(record, "cancellationTerms");
   if (!cancellationTerms) {
-    fieldErrors.cancellationTerms = "Add your cancellation terms.";
+    fieldErrors.cancellationTerms = fieldError(
+      "REQUIRED",
+      "Cancellation terms are required. Say when the buyer or seller may cancel.",
+    );
   }
 
   const refundTerms = readString(record, "refundTerms");
   if (!refundTerms) {
-    fieldErrors.refundTerms = "Add your refund terms.";
+    fieldErrors.refundTerms = fieldError(
+      "REQUIRED",
+      "Refund terms are required. Say how refunds work if an order is cancelled or disputed.",
+    );
   }
 
   const rawMilestones = Array.isArray(record.milestones)
@@ -177,44 +268,80 @@ export function validateOrderAgreementDraft(
   const milestones: ValidatedMilestone[] = [];
 
   if (rawMilestones.length === 0) {
-    fieldErrors.milestones = "Add at least one milestone.";
+    fieldErrors.milestones = fieldError(
+      "MILESTONE_REQUIRED",
+      "At least one milestone is required. Choose “Add milestone” to add the first paid step.",
+    );
   }
 
   rawMilestones.forEach((rawMilestone, index) => {
     const milestone = readRecord(rawMilestone);
     const prefix = `milestones.${index}`;
+    const milestoneLabel = `Milestone ${index + 1}`;
 
     if (!milestone) {
-      fieldErrors[prefix] = "Invalid milestone.";
+      fieldErrors[prefix] = fieldError(
+        "MILESTONE_INVALID",
+        `${milestoneLabel} could not be read. Remove it and add it again.`,
+      );
       return;
     }
 
     const milestoneTitle = readString(milestone, "title");
     if (!milestoneTitle) {
-      fieldErrors[`${prefix}.title`] = "Enter a milestone name.";
+      fieldErrors[`${prefix}.title`] = fieldError(
+        "REQUIRED",
+        `${milestoneLabel} needs a name. Enter a short name.`,
+      );
     }
 
     const amountText = readString(milestone, "amount");
     const amountKobo = amountText ? parseNairaToKobo(amountText) : null;
     if (!amountText) {
-      fieldErrors[`${prefix}.amount`] = "Enter a milestone amount.";
+      fieldErrors[`${prefix}.amount`] = fieldError(
+        "REQUIRED",
+        `${milestoneLabel} needs an amount. Enter how much this milestone is worth in ₦.`,
+      );
     } else if (amountKobo === null) {
-      fieldErrors[`${prefix}.amount`] =
-        "Enter a milestone amount greater than zero.";
+      fieldErrors[`${prefix}.amount`] = fieldError(
+        "INVALID_AMOUNT",
+        `${milestoneLabel} amount must be more than ₦0. Enter a number in ₦. You entered “${truncateForMessage(amountText)}”.`,
+      );
     }
 
     const dueDateText = readString(milestone, "dueDate");
     const dueDate = dueDateText ? toEndOfDayIso(dueDateText) : null;
     if (!dueDateText) {
-      fieldErrors[`${prefix}.dueDate`] = "Choose a milestone due date.";
+      const fix =
+        deliveryDeadline && deliveryDeadlineText
+          ? `Pick a date on or before the delivery deadline (${formatDateOnly(deliveryDeadlineText)}).`
+          : `Pick a date on or after today (${todayLabel}).`;
+
+      fieldErrors[`${prefix}.dueDate`] = fieldError(
+        "REQUIRED",
+        `${milestoneLabel} needs a due date. ${fix}`,
+      );
     } else if (!dueDate) {
-      fieldErrors[`${prefix}.dueDate`] = "Enter a valid milestone due date.";
-    } else if (Date.parse(dueDate) <= nowTime) {
-      fieldErrors[`${prefix}.dueDate`] =
-        "Milestone due date must be in the future.";
-    } else if (deliveryDeadline && dueDate > deliveryDeadline) {
-      fieldErrors[`${prefix}.dueDate`] =
-        "Milestone due date must be on or before the delivery deadline.";
+      fieldErrors[`${prefix}.dueDate`] = fieldError(
+        "INVALID_DATE",
+        `${milestoneLabel} due date is not a valid date. Pick a date from the calendar.`,
+      );
+    } else if (dueDateText < todayDate) {
+      fieldErrors[`${prefix}.dueDate`] = fieldError(
+        "DATE_IN_PAST",
+        `${milestoneLabel} is due in the past (${formatDateOnly(dueDateText)}). Choose a date on or after today (${todayLabel}).`,
+      );
+    } else if (
+      deliveryDeadline &&
+      deliveryDeadlineText &&
+      dueDateText > deliveryDeadlineText
+    ) {
+      const deadlineLabel = formatDateOnly(deliveryDeadlineText);
+
+      fieldErrors[`${prefix}.dueDate`] = fieldError(
+        "DATE_AFTER_DEADLINE",
+        `${milestoneLabel} is due after the delivery deadline (${deadlineLabel}). Choose a date on or before ${deadlineLabel}.`,
+      );
     }
 
     if (milestoneTitle && amountKobo !== null && dueDate) {
@@ -237,8 +364,17 @@ export function validateOrderAgreementDraft(
     );
 
     if (milestoneTotal !== totalAmountKobo) {
-      fieldErrors.milestones =
-        "Milestone amounts must add up to the total price.";
+      const difference = Math.abs(milestoneTotal - totalAmountKobo);
+      const base = `Milestone amounts add up to ${formatCurrency(milestoneTotal)} but the order total is ${formatCurrency(totalAmountKobo)}.`;
+      const message =
+        milestoneTotal < totalAmountKobo
+          ? `${base} Add ${formatCurrency(difference)} more across the milestones.`
+          : `${base} Reduce the milestones by ${formatCurrency(difference)}.`;
+
+      fieldErrors.milestones = fieldError(
+        "MILESTONE_TOTAL_MISMATCH",
+        message,
+      );
     }
   }
 
