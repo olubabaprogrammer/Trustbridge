@@ -1,23 +1,74 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
+import { Button, buttonStyles } from "@/components/ui/Button";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { cn } from "@/lib/cn";
+import type { UserRole } from "@/types";
 
-const navItems = [
-  { href: "/", label: "Home" },
-  { href: "/orders", label: "Orders" },
-];
+type NavItem = { href: string; label: string };
+
+const homeItem: NavItem = { href: "/", label: "Home" };
+
+const roleNavItems: Record<UserRole, NavItem[]> = {
+  buyer: [{ href: "/orders", label: "My orders" }],
+  seller: [
+    { href: "/orders", label: "My orders" },
+    { href: "/orders/new", label: "New order" },
+  ],
+  reviewer: [
+    { href: "/orders", label: "All orders" },
+    { href: "/disputes", label: "Disputes" },
+  ],
+};
 
 function isActivePath(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  if (href === "/") {
+    return pathname === "/";
+  }
+
+  if (href === "/orders") {
+    return (
+      pathname === "/orders" ||
+      (pathname.startsWith("/orders/") && !pathname.startsWith("/orders/new"))
+    );
+  }
+
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function roleLabel(role: string): string {
+  return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
 export function AppHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, status, logout } = useCurrentUser();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const navItems: NavItem[] = user
+    ? [homeItem, ...roleNavItems[user.role]]
+    : [homeItem];
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    setSessionError(null);
+
+    try {
+      await logout();
+      setMenuOpen(false);
+      router.push("/demo-login");
+    } catch {
+      setSessionError("Could not log out. Please try again.");
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   return (
     <>
@@ -39,30 +90,72 @@ export function AppHeader() {
             </span>
           </Link>
 
-          <nav aria-label="Main navigation" className="hidden md:block">
-            <ul className="flex items-center gap-1">
-              {navItems.map((item) => {
-                const active = isActivePath(pathname, item.href);
+          <div className="hidden items-center gap-3 md:flex">
+            <nav aria-label="Main navigation">
+              <ul className="flex items-center gap-1">
+                {navItems.map((item) => {
+                  const active = isActivePath(pathname, item.href);
 
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "block rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                        active
-                          ? "bg-brand-50 text-brand-700"
-                          : "text-ink-700 hover:bg-canvas",
-                      )}
-                    >
-                      {item.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "block rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                          active
+                            ? "bg-brand-50 text-brand-700"
+                            : "text-ink-700 hover:bg-canvas",
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+
+            <span className="h-6 w-px bg-line" aria-hidden="true" />
+
+            {status === "loading" ? (
+              <span className="text-xs text-ink-500">Checking session…</span>
+            ) : user ? (
+              <div className="flex items-center gap-2">
+                <div className="hidden text-right lg:block">
+                  <p className="text-xs font-medium text-ink-900">
+                    {user.fullName}
+                  </p>
+                  <p className="text-[11px] uppercase tracking-wide text-ink-500">
+                    {roleLabel(user.role)} · demo
+                  </p>
+                </div>
+                <Link
+                  href="/demo-login"
+                  className={buttonStyles({ variant: "outline", size: "sm" })}
+                >
+                  Switch user
+                </Link>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={loggingOut}
+                  onClick={() => {
+                    void handleLogout();
+                  }}
+                >
+                  {loggingOut ? "Logging out…" : "Log out"}
+                </Button>
+              </div>
+            ) : (
+              <Link
+                href="/demo-login"
+                className={buttonStyles({ size: "sm" })}
+              >
+                Demo login
+              </Link>
+            )}
+          </div>
 
           <button
             type="button"
@@ -90,13 +183,21 @@ export function AppHeader() {
           </button>
         </PageContainer>
 
+        {sessionError ? (
+          <PageContainer>
+            <p className="py-2 text-xs font-medium text-danger-700" role="alert">
+              {sessionError}
+            </p>
+          </PageContainer>
+        ) : null}
+
         {menuOpen ? (
           <nav
             id="mobile-navigation"
             aria-label="Mobile navigation"
             className="border-t border-line md:hidden"
           >
-            <PageContainer className="py-3">
+            <PageContainer className="space-y-3 py-3">
               <ul className="space-y-1">
                 {navItems.map((item) => {
                   const active = isActivePath(pathname, item.href);
@@ -120,6 +221,51 @@ export function AppHeader() {
                   );
                 })}
               </ul>
+
+              <div className="space-y-3 border-t border-line pt-3">
+                {user ? (
+                  <>
+                    <div>
+                      <p className="text-sm font-medium text-ink-900">
+                        {user.fullName}
+                      </p>
+                      <p className="text-xs text-ink-500">
+                        {roleLabel(user.role)} · demo session
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Link
+                        href="/demo-login"
+                        className={buttonStyles({
+                          variant: "outline",
+                          size: "sm",
+                        })}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        Switch user
+                      </Link>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={loggingOut}
+                        onClick={() => {
+                          void handleLogout();
+                        }}
+                      >
+                        {loggingOut ? "Logging out…" : "Log out"}
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <Link
+                    href="/demo-login"
+                    className={buttonStyles({ size: "sm" })}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    Demo login
+                  </Link>
+                )}
+              </div>
             </PageContainer>
           </nav>
         ) : null}
