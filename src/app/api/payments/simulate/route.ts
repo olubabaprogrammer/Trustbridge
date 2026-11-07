@@ -1,8 +1,8 @@
-import { randomUUID } from "node:crypto";
 import { getDemoUser } from "@/lib/demoSession";
-import { handlePaymentEvent, signPaymentEvent } from "@/server/paymentWebhook";
+import { paymentProvider } from "@/server/payments";
+import { createSimulatedFundingEvent } from "@/server/payments/simulatedProvider";
 import { demoStore } from "@/server/store";
-import type { PaymentEvent, PaymentEventStatus } from "@/types";
+import type { PaymentEventStatus } from "@/types";
 
 // MOVE TO BACKEND (replaced by the real provider in Block 10): this route stands
 // in for the payment provider. It authenticates the demo buyer, builds a signed
@@ -72,20 +72,8 @@ export async function POST(request: Request) {
   }
 
   const status = payload.status as PaymentEventStatus;
-  const event: PaymentEvent = {
-    eventId: randomUUID(),
-    paymentReference: payment.reference,
-    type: status === "succeeded" ? "funding.succeeded" : "funding.failed",
-    amountKobo: payment.amountKobo,
-    currency: payment.currency,
-    timestamp: new Date().toISOString(),
-  };
-
-  const rawBody = JSON.stringify(event);
-  const result = await handlePaymentEvent({
-    rawBody,
-    signature: signPaymentEvent(rawBody),
-  });
+  const { rawBody, signature } = createSimulatedFundingEvent(payment, status);
+  const result = await paymentProvider.receiveEvent({ rawBody, signature });
 
   return Response.json(result.body, { status: result.status });
 }

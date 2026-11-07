@@ -1,7 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { getDemoUser } from "@/lib/demoSession";
+import { paymentProvider } from "@/server/payments";
 import { demoStore } from "@/server/store";
-import type { PaymentRecord } from "@/types";
 
 type OrderRouteContext = {
   params: Promise<{ id: string }>;
@@ -54,23 +53,11 @@ export async function POST(
     );
   }
 
-  const now = new Date().toISOString();
-  const reference = `pay_${randomUUID()}`;
-  const payment: PaymentRecord = {
-    id: reference,
+  const savedPayment = await paymentProvider.createFundingPayment({
     orderId: order.id,
-    milestoneId: null,
-    type: "funding",
     amountKobo: order.totalAmountKobo,
     currency: order.currency,
-    status: "pending",
-    reference,
-    eventId: null,
-    simulated: true,
-    createdAt: now,
-  };
-
-  const savedPayment = demoStore.createPayment(payment);
+  });
 
   return Response.json(savedPayment, { status: 201 });
 }

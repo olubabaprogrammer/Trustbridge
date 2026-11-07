@@ -1,4 +1,4 @@
-import { assertPaymentWebhookConfig } from "@/server/paymentWebhook";
+import { assertPaymentWebhookConfig } from "@/server/payments/config";
 
 export function register() {
   if (process.env.NEXT_RUNTIME === "edge") {
