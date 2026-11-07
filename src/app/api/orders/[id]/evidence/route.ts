@@ -45,5 +45,5 @@ export async function GET(
 
   const evidence: EvidenceItem[] = demoStore.getEvidenceByOrderId(id);
 
-  return Response.json({ evidence });
+  return Response.json(evidence);
 }

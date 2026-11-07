@@ -314,10 +314,9 @@ The first block where the app changes data.
   again.” with a retry button.
 - `POST /api/orders/[id]/fund` now returns the `PaymentRecord` directly, matching
   `createOrderPayment` and the checkout flow.
-- Known outstanding issue, **not fixed** (needs approval): the evidence route
-  returns `{ evidence: [...] }`, while `getEvidenceByOrderId` expects a bare
-  `EvidenceItem[]`. The detail view guards against non-array evidence so it
-  cannot crash, but submitted evidence may not render until the shapes agree.
+- `GET /api/orders/[id]/evidence` now returns a bare `EvidenceItem[]`, matching
+  `getEvidenceByOrderId` and the other list endpoints. The detail view no longer
+  needs a non-array guard and renders submitted evidence under its milestone.
 
 ### MOVE TO BACKEND
 
@@ -577,6 +576,18 @@ npm run build
   - a wrong-amount event was rejected with `400 PAYMENT_AMOUNT_MISMATCH` and
     left the order `awaiting_funding`.
 
+## Verification recorded for the evidence shape fix
+
+- `npm test` — 10 test files, 131 tests pass (3 new evidence round-trip tests).
+- `npm run lint` — passes.
+- `npx tsc --noEmit` — passes.
+- `npm run build` — passes.
+- Round trip with the real route handlers: the seller submits evidence on
+  `ord_1003`; `GET /api/orders/ord_1003/evidence` returns an array; the detail
+  view renders the note and link under “Sewing and finishing” with “Evidence is
+  a claim by the seller, not proof.” The buyer gets `200`; an unrelated seller
+  gets `403`.
+
 ## Lessons learned
 
 - All automated tests passed while the app was unusable in a browser. The API
@@ -593,11 +604,9 @@ npm run build
 
 ## Leftovers and notes for the next session
 
-- The payments/detail fix is on `fix/payments-routes-checkout`; it is not
-  pushed. Start Block 6 from the merged state unless the user asks to merge
-  first.
-- Evidence GET shape mismatch is still open: route returns `{ evidence }`,
-  client expects an array. Ask before changing it.
+- The payments/detail/evidence fixes are on `fix/payments-routes-checkout`;
+  they are not pushed. Start Block 6 from the merged state unless the user asks
+  to merge first.
 - Demo authentication is passwordless and temporary. Every demo-session and
   role check is marked `MOVE TO BACKEND`.
 - Order actions are enforced through the demo state machine; the seller can

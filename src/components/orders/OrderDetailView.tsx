@@ -298,10 +298,7 @@ function OrderDetailContent({ id }: { id: string }) {
         setPaymentsError("Couldn't load payments, try again.");
       }
 
-      if (
-        evidenceResult.status === "fulfilled" &&
-        Array.isArray(evidenceResult.value)
-      ) {
+      if (evidenceResult.status === "fulfilled") {
         setEvidence(evidenceResult.value);
       }
     });
