@@ -3,7 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
-import { getPayment, submitPaymentEvent } from "@/api/payments";
+import { getPayment, simulatePayment } from "@/api/payments";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -63,12 +63,7 @@ export function CheckoutView() {
     setMessage(null);
 
     try {
-      await submitPaymentEvent({
-        eventId: `evt_${payment.id}_${Date.now()}`,
-        paymentReference: payment.reference,
-        status,
-        amountKobo: payment.amountKobo,
-      });
+      await simulatePayment(payment.id, status);
 
       setMessage({
         variant: "success",

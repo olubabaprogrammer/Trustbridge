@@ -109,11 +109,15 @@ export type PaymentStatus = "pending" | "succeeded" | "failed";
 
 export type PaymentEventStatus = "succeeded" | "failed";
 
+export type PaymentEventType = "funding.succeeded" | "funding.failed";
+
 export type PaymentEvent = {
   eventId: string;
   paymentReference: string;
-  status: PaymentEventStatus;
+  type: PaymentEventType;
   amountKobo: number;
+  currency: CurrencyCode;
+  timestamp: string;
 };
 
 export type PaymentRecord = {
