@@ -50,7 +50,15 @@ export function processPaymentEvent(input: {
     };
   }
 
-  if (input.event.status === "failed") {
+  if (input.event.currency !== input.payment.currency) {
+    return {
+      ok: false,
+      code: "PAYMENT_CURRENCY_MISMATCH",
+      message: "The payment currency does not match the order currency.",
+    };
+  }
+
+  if (input.event.type === "funding.failed") {
     return { ok: true, processed: true, result: "failed", order: input.order };
   }
 

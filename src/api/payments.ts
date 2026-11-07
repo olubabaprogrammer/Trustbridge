@@ -1,5 +1,5 @@
 import { fetchJson, postJson } from "@/api/client";
-import type { Order, PaymentRecord, PaymentEvent } from "@/types";
+import type { Order, PaymentRecord, PaymentEventStatus } from "@/types";
 
 export type PaymentEventResponse = {
   processed: boolean;
@@ -25,8 +25,12 @@ export async function createOrderPayment(orderId: string): Promise<PaymentRecord
   );
 }
 
-export async function submitPaymentEvent(
-  event: PaymentEvent,
+export async function simulatePayment(
+  paymentId: string,
+  status: PaymentEventStatus,
 ): Promise<PaymentEventResponse> {
-  return postJson<PaymentEventResponse>("/api/payments/events", event);
+  return postJson<PaymentEventResponse>("/api/payments/simulate", {
+    paymentId,
+    status,
+  });
 }

@@ -58,8 +58,10 @@ describe("processPaymentEvent", () => {
     const event: PaymentEvent = {
       eventId: "evt_1",
       paymentReference: payment.reference,
-      status: "succeeded",
+      type: "funding.succeeded",
       amountKobo: payment.amountKobo,
+      currency: payment.currency,
+      timestamp: NOW,
     };
 
     const outcome = processPaymentEvent({ event, payment, order });
@@ -83,8 +85,10 @@ describe("processPaymentEvent", () => {
     const event: PaymentEvent = {
       eventId: "evt_2",
       paymentReference: payment.reference,
-      status: "failed",
+      type: "funding.failed",
       amountKobo: payment.amountKobo,
+      currency: payment.currency,
+      timestamp: NOW,
     };
 
     const outcome = processPaymentEvent({ event, payment, order });
@@ -109,8 +113,10 @@ describe("processPaymentEvent", () => {
     const event: PaymentEvent = {
       eventId: "evt_3",
       paymentReference: payment.reference,
-      status: "succeeded",
+      type: "funding.succeeded",
       amountKobo: 50_000,
+      currency: payment.currency,
+      timestamp: NOW,
     };
 
     const outcome = processPaymentEvent({ event, payment, order });
@@ -126,8 +132,10 @@ describe("processPaymentEvent", () => {
     const event: PaymentEvent = {
       eventId: "evt_4",
       paymentReference: "pay_missing",
-      status: "succeeded",
+      type: "funding.succeeded",
       amountKobo: 100_000,
+      currency: "NGN",
+      timestamp: NOW,
     };
 
     const outcome = processPaymentEvent({ event, payment: null, order: null });
@@ -150,8 +158,10 @@ describe("processPaymentEvent", () => {
     const event: PaymentEvent = {
       eventId: "evt_5",
       paymentReference: payment.reference,
-      status: "succeeded",
+      type: "funding.succeeded",
       amountKobo: payment.amountKobo,
+      currency: payment.currency,
+      timestamp: NOW,
     };
 
     const outcome = processPaymentEvent({ event, payment, order });

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { getDemoUser } from "@/lib/demoSession";
 import { demoStore } from "@/server/store";
 import type { PaymentRecord } from "@/types";
@@ -54,7 +55,7 @@ export async function POST(
   }
 
   const now = new Date().toISOString();
-  const reference = `pay_${order.id}_${Date.now()}`;
+  const reference = `pay_${randomUUID()}`;
   const payment: PaymentRecord = {
     id: reference,
     orderId: order.id,
