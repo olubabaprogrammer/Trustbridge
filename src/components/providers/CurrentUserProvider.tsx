@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { demoLogout, getSession } from "@/api/auth";
+import { demoLogout, getSession, SESSION_TIMEOUT_MS } from "@/api/auth";
 import type { User } from "@/types";
 
 type CurrentUserStatus = "loading" | "ready" | "error";
@@ -21,29 +21,44 @@ type CurrentUserContextValue = {
   logout: () => Promise<void>;
 };
 
+type CurrentUserProviderProps = {
+  children: ReactNode;
+  timeoutMs?: number;
+};
+
 const CurrentUserContext = createContext<CurrentUserContextValue | null>(null);
 
 // MOVE TO BACKEND (replace with real auth in Block 10): the client mirrors the
 // demo session cookie. Real auth must re-check the session on every request.
-export function CurrentUserProvider({ children }: { children: ReactNode }) {
+export function CurrentUserProvider({
+  children,
+  timeoutMs = SESSION_TIMEOUT_MS,
+}: CurrentUserProviderProps) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<CurrentUserStatus>("loading");
 
+  const loadSession = useCallback(
+    () => getSession({ timeoutMs }),
+    [timeoutMs],
+  );
+
   const refresh = useCallback(async () => {
+    setStatus("loading");
+
     try {
-      const nextUser = await getSession();
+      const nextUser = await loadSession();
       setUser(nextUser);
       setStatus("ready");
     } catch {
       setUser(null);
       setStatus("error");
     }
-  }, []);
+  }, [loadSession]);
 
   useEffect(() => {
     let cancelled = false;
 
-    getSession()
+    loadSession()
       .then((nextUser) => {
         if (cancelled) {
           return;
@@ -64,7 +79,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadSession]);
 
   const logout = useCallback(async () => {
     await demoLogout();

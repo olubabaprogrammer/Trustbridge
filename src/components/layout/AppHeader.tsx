@@ -47,7 +47,7 @@ function roleLabel(role: string): string {
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, status, logout } = useCurrentUser();
+  const { user, status, logout, refresh } = useCurrentUser();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -120,7 +120,7 @@ export function AppHeader() {
 
             {status === "loading" ? (
               <span className="text-xs text-ink-500">Checking session…</span>
-            ) : user ? (
+            ) : status === "error" ? null : user ? (
               <div className="flex items-center gap-2">
                 <div className="hidden text-right lg:block">
                   <p className="text-xs font-medium text-ink-900">
@@ -183,6 +183,28 @@ export function AppHeader() {
           </button>
         </PageContainer>
 
+        {status === "error" ? (
+          <PageContainer>
+            <div
+              className="flex flex-wrap items-center gap-2 py-2"
+              role="alert"
+            >
+              <p className="text-xs font-medium text-danger-700">
+                Could not check your session.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void refresh();
+                }}
+              >
+                Try again
+              </Button>
+            </div>
+          </PageContainer>
+        ) : null}
+
         {sessionError ? (
           <PageContainer>
             <p className="py-2 text-xs font-medium text-danger-700" role="alert">
@@ -223,7 +245,9 @@ export function AppHeader() {
               </ul>
 
               <div className="space-y-3 border-t border-line pt-3">
-                {user ? (
+                {status === "loading" ? (
+                  <p className="text-sm text-ink-500">Checking session…</p>
+                ) : status === "error" ? null : user ? (
                   <>
                     <div>
                       <p className="text-sm font-medium text-ink-900">

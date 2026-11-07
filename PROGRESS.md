@@ -2,7 +2,8 @@
 
 **Current block:** Block 5 in progress → next is **Block 6: Approval and release**.
 **Last updated:** 2026-11-08
-**Working branch:** `block-5-funding-and-evidence` (Block 5; not pushed)
+**Working branch:** `fix/dev-origin-session-hydration` (bug fix on top of
+Block 5; not pushed)
 
 ## Project summary
 
@@ -358,9 +359,13 @@ The first block where the app changes data.
 - **Available actions:** `src/domain/availableEvents.ts` exports
   `getAvailableEvents(order, actor)`. It calls `transition` at a fixed evaluation
   time to list legal actions without mutating the order.
-- **Testing:** Vitest 4.1.12 with the Node environment (`vitest.config.mts`).
-  `npm test` runs `vitest run`. Tests live in `src/domain/__tests__/`. Vitest 5
-  was not used because it requires a newer `@types/node` than this project has.
+- **Testing:** Vitest 4.1.12 with the Node environment by default
+  (`vitest.config.mts`). Component tests use jsdom and
+  `@testing-library/react` via a per-file `// @vitest-environment jsdom`
+  comment. `npm test` runs `vitest run`. Tests live in `src/**/__tests__/`.
+  `jsdom`, `@testing-library/react` and `@testing-library/dom` are approved
+  dev dependencies for component tests. Vitest 5 was not used because it
+  requires a newer `@types/node` than this project has.
 - **Server/client split:** the root layout, detail server page and route handlers
   are server components. The header, home, demo login, orders list and order
   detail view are client components. With `cacheComponents`, runtime URL data
@@ -434,6 +439,19 @@ npm run dev
 ```
 
 Open http://localhost:3000. Useful demo routes:
+
+### Opening the app from your phone
+
+`next dev` blocks dev-only resources from origins that are not `localhost`
+unless they are listed in `allowedDevOrigins`. Opened over the LAN (for example
+`http://192.168.100.9:3000`), the app cannot hydrate until that host is allowed,
+so it stays on “Checking session…” even though the API routes work. This repo
+allows the common home-LAN range with whole-label wildcards:
+`allowedDevOrigins: ["192.168.*.*"]`. The installed Next.js docs support `*` as
+exactly one hostname label, and `192.168.*.*` covers `192.168.x.y`. This setting
+is **development-only** and is ignored by production builds. Restart
+`npm run dev` after changing it. If your router uses another range, such as
+`10.0.0.x`, update the pattern to match.
 
 - `/` — placeholder home page.
 - `/demo-login` — choose a buyer, seller or reviewer demo account.
@@ -510,6 +528,32 @@ npm run build
 - `npm run lint` — passes.
 - `npm test` — 109 tests pass (6 files; new payment-event and store suites).
 - `npx tsc --noEmit` — passes.
+
+## Verification recorded for the dev-origin/session fix
+
+- `npm test` — 7 test files, 113 tests pass (4 new session, timeout and
+  redirect UI tests).
+- `npm run lint` — passes.
+- `npx tsc --noEmit` — passes.
+- `npm run build` — passes. `allowedDevOrigins` is development-only and has no
+  effect on the production build.
+- Dev server check: `/_next/hmr` and dev chunks from `192.168.100.9` are no
+  longer blocked; the page hydrates, logs `[HMR] connected`, and calls
+  `/api/session`.
+
+## Lessons learned
+
+- All automated tests passed while the app was unusable in a browser. The API
+  and domain tests never exercise real hydration: a blocked `/_next/hmr`
+  connection meant React never hydrated, so the server-rendered
+  “Checking session…” text stayed forever even though every route returned
+  `200`.
+- Suggested, **not installed:** a small Playwright smoke test that loads the
+  home page, picks a demo user and opens the orders page. It would catch
+  dev-origin, hydration and session-flow regressions that unit tests miss. The
+  user will decide before Block 10.
+- Session checks now time out after 8 seconds and show a visible error with a
+  “Try again” button, and logged-out users are redirected to `/demo-login`.
 
 ## Leftovers and notes for the next session
 

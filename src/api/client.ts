@@ -70,8 +70,11 @@ async function requestJson<T>(path: string, init: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function fetchJson<T>(path: string): Promise<T> {
-  return requestJson<T>(path, { cache: "no-store" });
+export async function fetchJson<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  return requestJson<T>(path, { cache: "no-store", ...init });
 }
 
 export async function postJson<T>(path: string, body?: unknown): Promise<T> {

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Badge } from "@/components/ui/Badge";
-import { buttonStyles } from "@/components/ui/Button";
+import { Button, buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { UserRole } from "@/types";
@@ -30,11 +30,11 @@ export function RoleGuard({
   allowedRoles = allRoles,
 }: RoleGuardProps) {
   const router = useRouter();
-  const { user, status } = useCurrentUser();
+  const { user, status, refresh } = useCurrentUser();
   const isAllowed = user !== null && allowedRoles.includes(user.role);
 
   useEffect(() => {
-    if (status !== "loading" && !user) {
+    if (status === "ready" && !user) {
       router.replace("/demo-login");
     }
   }, [router, status, user]);
@@ -44,6 +44,27 @@ export function RoleGuard({
       <PageContainer>
         <Card className="text-sm text-ink-700" role="status">
           Checking your demo session…
+        </Card>
+      </PageContainer>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <PageContainer>
+        <Card className="space-y-3 border-danger-600/30" role="alert">
+          <p className="text-sm text-danger-700">
+            Could not check your demo session.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void refresh();
+            }}
+          >
+            Try again
+          </Button>
         </Card>
       </PageContainer>
     );
