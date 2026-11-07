@@ -1,10 +1,22 @@
 import { fetchJson, patchJson, postJson } from "@/api/client";
 import type { OrderAgreementDraft } from "@/domain/orderAgreement";
-import type { AuditLogEntry, Order, OrderEventType } from "@/types";
+import type {
+  AuditLogEntry,
+  EvidenceItem,
+  Order,
+  OrderEventType,
+} from "@/types";
+
+export type OrderActionRequest = {
+  type: OrderEventType;
+  milestoneId?: string;
+  evidence?: { note: string; url?: string };
+};
 
 export type OrderActionResponse = {
   order: Order;
   auditEntry: AuditLogEntry;
+  evidence?: EvidenceItem | null;
 };
 
 export async function getOrders(): Promise<Order[]> {
@@ -13,6 +25,14 @@ export async function getOrders(): Promise<Order[]> {
 
 export async function getOrder(id: string): Promise<Order> {
   return fetchJson<Order>(`/api/orders/${encodeURIComponent(id)}`);
+}
+
+export async function getEvidenceByOrderId(
+  orderId: string,
+): Promise<EvidenceItem[]> {
+  return fetchJson<EvidenceItem[]>(
+    `/api/orders/${encodeURIComponent(orderId)}/evidence`,
+  );
 }
 
 export async function createOrder(draft: OrderAgreementDraft): Promise<Order> {
@@ -31,10 +51,10 @@ export async function updateOrder(
 
 export async function applyOrderAction(
   id: string,
-  event: { type: OrderEventType; milestoneId?: string },
+  action: OrderActionRequest,
 ): Promise<OrderActionResponse> {
   return postJson<OrderActionResponse>(
     `/api/orders/${encodeURIComponent(id)}/actions`,
-    event,
+    action,
   );
 }

@@ -170,6 +170,24 @@ describe("demo store", () => {
     expect(saved?.auditLog?.[0]?.event).toBe("send_agreement");
   });
 
+  it("creates and reads milestone evidence", () => {
+    store.createEvidence({
+      id: "evi_1001_1_1",
+      orderId: "ord_1001",
+      milestoneId: "ms_1001_1",
+      submittedBy: "usr_seller_amara",
+      type: "note",
+      title: "Sewing",
+      description: "Fabric pieces delivered.",
+      url: null,
+      createdAt: NOW,
+    });
+
+    expect(store.getEvidenceByOrderId("ord_1001")).toHaveLength(1);
+    expect(store.getEvidenceByMilestoneId("ms_1001_1")).toHaveLength(1);
+    expect(store.getEvidenceByOrderId("ord_1002")).toHaveLength(0);
+  });
+
   it("resets back to the original mock data", () => {
     store.createOrder(
       makeOrder({ id: "ord_1009", reference: "TB-2026-1009" }),

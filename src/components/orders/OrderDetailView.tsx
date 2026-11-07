@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
-import { applyOrderAction, getOrder } from "@/api/orders";
+import { applyOrderAction, getEvidenceByOrderId, getOrder } from "@/api/orders";
+import { createOrderPayment, getPaymentsByOrderId } from "@/api/payments";
 import { getUsers } from "@/api/users";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
@@ -16,17 +17,22 @@ import {
   type ButtonVariant,
 } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
 import { MilestoneStatusBadge } from "@/components/ui/MilestoneStatusBadge";
 import { OrderStatusBadge } from "@/components/ui/OrderStatusBadge";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Textarea } from "@/components/ui/Textarea";
+import { OrderStatusTimeline } from "@/components/orders/OrderStatusTimeline";
 import { getAvailableEvents } from "@/domain/availableEvents";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { orderEventLabels } from "@/lib/orderLabels";
 import type {
+  EvidenceItem,
   Order,
   OrderEvent,
   OrderEventType,
   OrderStatus,
+  PaymentRecord,
   User,
   UserRole,
 } from "@/types";
@@ -101,10 +107,15 @@ const actionSuccessMessages: Partial<Record<OrderEventType, string>> = {
     "Agreement accepted. The order is now awaiting simulated funding.",
   decline_agreement: "Agreement declined. The order is cancelled.",
   cancel_order: "Order cancelled.",
+  submit_milestone: "Milestone submitted with evidence.",
 };
 
 function actionVariant(type: OrderEventType): ButtonVariant {
   if (type === "send_agreement" || type === "accept_agreement") {
+    return "primary";
+  }
+
+  if (type === "submit_milestone") {
     return "primary";
   }
 
@@ -114,6 +125,12 @@ function actionVariant(type: OrderEventType): ButtonVariant {
 
   return "outline";
 }
+
+const paymentStatusLabels: Record<string, string> = {
+  pending: "Pending",
+  succeeded: "Succeeded",
+  failed: "Failed",
+};
 
 const eventBlocks: Record<OrderEventType, string> = {
   send_agreement: "Block 4",
@@ -164,6 +181,13 @@ function getMilestoneTitle(
   );
 }
 
+function findEvidence(
+  evidence: EvidenceItem[],
+  milestoneId: string,
+): EvidenceItem | undefined {
+  return evidence.find((item) => item.milestoneId === milestoneId);
+}
+
 export function OrderDetailView() {
   const params = useParams<{ id: string }>();
 
@@ -187,20 +211,36 @@ function OrderDetailContent({ id }: { id: string }) {
     text: string;
   } | null>(null);
   const [pendingActionKey, setPendingActionKey] = useState<string | null>(null);
+  const [orderPayment, setOrderPayment] = useState<PaymentRecord | null>(null);
+  const [fundSubmitting, setFundSubmitting] = useState(false);
+  const [fundError, setFundError] = useState<string | null>(null);
+  const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
+  const [evidenceDrafts, setEvidenceDrafts] = useState<
+    Record<string, { note: string; url: string }>
+  >({});
 
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([getOrder(id), getUsers()])
-      .then(([orderData, usersData]) => {
-        if (cancelled) {
-          return;
-        }
+    Promise.all([
+      getOrder(id),
+      getUsers(),
+      getPaymentsByOrderId(id),
+      getEvidenceByOrderId(id),
+    ])
+      .then(
+        ([orderData, usersData, paymentsData, evidenceData]) => {
+          if (cancelled) {
+            return;
+          }
 
-        setOrder(orderData);
-        setUsers(usersData);
-        setLoadState("ready");
-      })
+          setOrder(orderData);
+          setUsers(usersData);
+          setOrderPayment(paymentsData[0] ?? null);
+          setEvidence(evidenceData);
+          setLoadState("ready");
+        },
+      )
       .catch((error: unknown) => {
         if (cancelled) {
           return;
@@ -368,6 +408,81 @@ function OrderDetailContent({ id }: { id: string }) {
     );
   }
 
+  async function handleFund() {
+    if (!order) {
+      return;
+    }
+
+    setFundSubmitting(true);
+    setFundError(null);
+
+    try {
+      const payment = await createOrderPayment(order.id);
+      router.push(`/checkout/${payment.id}`);
+    } catch (error: unknown) {
+      setFundError(
+        error instanceof Error ? error.message : "Could not create the checkout.",
+      );
+    } finally {
+      setFundSubmitting(false);
+    }
+  }
+
+  async function handleSubmitMilestone(milestoneId: string) {
+    if (!order) {
+      return;
+    }
+
+    const draft = evidenceDrafts[milestoneId] ?? { note: "", url: "" };
+    const note = draft.note.trim();
+    const url = draft.url.trim();
+
+    if (note.length === 0) {
+      setActionMessage({
+        variant: "error",
+        text: "Milestone evidence requires a note before submitting.",
+      });
+      return;
+    }
+
+    setPendingActionKey(milestoneId);
+    setActionMessage(null);
+
+    try {
+      const response = await applyOrderAction(order.id, {
+        type: "submit_milestone",
+        milestoneId,
+        evidence: { note, url: url || undefined },
+      });
+
+      setOrder(response.order);
+      setEvidence((current) =>
+        response.evidence
+          ? [
+              ...current.filter((item) => item.milestoneId !== milestoneId),
+              response.evidence as EvidenceItem,
+            ]
+          : current,
+      );
+      setActionMessage({
+        variant: "success",
+        text:
+          actionSuccessMessages.submit_milestone ??
+          "Milestone submitted with evidence.",
+      });
+    } catch (error: unknown) {
+      setActionMessage({
+        variant: "error",
+        text:
+          error instanceof ApiError
+            ? error.message
+            : "Could not submit milestone evidence. Please try again.",
+      });
+    } finally {
+      setPendingActionKey(null);
+    }
+  }
+
   const userNames = new Map(users.map((item) => [item.id, item.fullName]));
   const milestones = order.agreement?.milestones ?? [];
   const buyerName = userNames.get(order.buyerId) ?? "Unknown buyer";
@@ -388,6 +503,15 @@ function OrderDetailContent({ id }: { id: string }) {
     user.role === "seller" &&
     order.sellerId === user.id &&
     order.status === "draft";
+  const canFund =
+    user.role === "buyer" &&
+    order.buyerId === user.id &&
+    order.status === "awaiting_funding";
+
+  const canSubmitEvidence =
+    user.role === "seller" &&
+    order.sellerId === user.id &&
+    order.status === "in_progress";
 
   return (
     <PageContainer className="space-y-6">
@@ -505,6 +629,8 @@ function OrderDetailContent({ id }: { id: string }) {
             </dl>
           </Card>
 
+          <OrderStatusTimeline status={order.status} />
+
           <Card className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-ink-900">
@@ -568,6 +694,84 @@ function OrderDetailContent({ id }: { id: string }) {
                         </dd>
                       </div>
                     </dl>
+                    {milestone.status === "submitted" ? (
+                      <div className="mt-3 space-y-2 rounded-lg border border-line p-3">
+                        <p className="text-xs font-medium text-ink-500">
+                          Evidence
+                        </p>
+                        {findEvidence(evidence, milestone.id) ? (
+                          <>
+                            <p className="text-sm leading-6 text-ink-700">
+                              {findEvidence(evidence, milestone.id)?.description}
+                            </p>
+                            {findEvidence(evidence, milestone.id)?.url ? (
+                              <a
+                                href={findEvidence(evidence, milestone.id)?.url ?? undefined}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-sm font-medium text-brand-600 hover:text-brand-700"
+                              >
+                                {findEvidence(evidence, milestone.id)?.url}
+                              </a>
+                            ) : null}
+                          </>
+                        ) : (
+                          <p className="text-sm text-ink-700">
+                            Evidence submitted for this milestone.
+                          </p>
+                        )}
+                        <p className="text-xs leading-5 text-ink-500">
+                          Evidence is a claim by the seller, not proof.
+                        </p>
+                      </div>
+                    ) : null}
+                    {canSubmitEvidence &&
+                    (milestone.status === "pending" ||
+                      milestone.status === "in_progress") ? (
+                      <div className="mt-3 space-y-2 rounded-lg border border-line p-3">
+                        <p className="text-xs font-medium text-ink-500">
+                          Submit evidence
+                        </p>
+                        <Textarea
+                          label="Evidence note"
+                          hint="Required. Describe the delivered work."
+                          value={evidenceDrafts[milestone.id]?.note ?? ""}
+                          onChange={(event) =>
+                            setEvidenceDrafts((current) => ({
+                              ...current,
+                              [milestone.id]: {
+                                note: event.target.value,
+                                url: current[milestone.id]?.url ?? "",
+                              },
+                            }))
+                          }
+                        />
+                        <Input
+                          label="Evidence link"
+                          hint="Optional. A link such as a photo or document."
+                          value={evidenceDrafts[milestone.id]?.url ?? ""}
+                          onChange={(event) =>
+                            setEvidenceDrafts((current) => ({
+                              ...current,
+                              [milestone.id]: {
+                                note: current[milestone.id]?.note ?? "",
+                                url: event.target.value,
+                              },
+                            }))
+                          }
+                        />
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => handleSubmitMilestone(milestone.id)}
+                          disabled={pendingActionKey !== null}
+                        >
+                          {pendingActionKey === milestone.id
+                            ? "Submitting…"
+                            : "Submit milestone"}
+                        </Button>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ol>
@@ -618,13 +822,36 @@ function OrderDetailContent({ id }: { id: string }) {
           <Card className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-ink-900">Payment</h2>
-              <Badge variant={paymentStatus.variant}>
-                {paymentStatus.label}
+              <Badge
+                variant={
+                  orderPayment
+                    ? orderPayment.status === "failed"
+                      ? "danger"
+                      : "warning"
+                    : paymentStatus.variant
+                }
+              >
+                {orderPayment
+                  ? paymentStatusLabels[orderPayment.status] ?? orderPayment.status
+                  : paymentStatus.label}
               </Badge>
             </div>
             <p className="text-sm leading-6 text-ink-700">
-              {paymentStatus.detail}
+              {orderPayment
+                ? `Payment status: ${paymentStatusLabels[orderPayment.status] ?? orderPayment.status}.`
+                : paymentStatus.detail}
             </p>
+            {fundError ? <Alert variant="error">{fundError}</Alert> : null}
+            {canFund ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleFund}
+                disabled={fundSubmitting}
+              >
+                {fundSubmitting ? "Creating checkout…" : "Fund order"}
+              </Button>
+            ) : null}
             <p className="rounded-lg border border-warning-600/20 bg-warning-50 px-3 py-2 text-xs font-medium text-warning-700">
               Simulated payment, no real money.
             </p>
@@ -649,7 +876,9 @@ function OrderDetailContent({ id }: { id: string }) {
               <ul className="space-y-2">
                 {availableEvents.map((event) => {
                   const eventKey = `${event.type}:${event.milestoneId ?? "order"}`;
-                  const isAvailable = block4ActionTypes.has(event.type);
+                  const isAvailable =
+                    block4ActionTypes.has(event.type) ||
+                    event.type === "submit_milestone";
                   const isPending = pendingActionKey === eventKey;
                   const isBusy = pendingActionKey !== null;
                   const milestoneTitle = getMilestoneTitle(
@@ -669,7 +898,14 @@ function OrderDetailContent({ id }: { id: string }) {
                         size="sm"
                         className="w-full justify-between gap-3"
                         disabled={!isAvailable || isBusy}
-                        onClick={() => handleAction(event)}
+                        onClick={() => {
+                          if (event.type === "submit_milestone") {
+                            handleSubmitMilestone(event.milestoneId ?? "");
+                            return;
+                          }
+
+                          void handleAction(event);
+                        }}
                       >
                         <span className="text-left">
                           {isPending ? "Working…" : label}
@@ -687,9 +923,10 @@ function OrderDetailContent({ id }: { id: string }) {
             )}
 
             <p className="border-t border-line pt-3 text-xs leading-5 text-ink-500">
-              Block 4 enables send, accept, decline and cancel. Every action is
-              re-checked by the server against the state machine. Funding,
-              evidence and delivery arrive in Blocks 5–7.
+              Block 4 enables send, accept, decline and cancel; Block 5 enables
+              milestone evidence submission. Every action is re-checked by the
+              server against the state machine. Funding and delivery arrive in
+              later blocks.
             </p>
           </Card>
         </div>

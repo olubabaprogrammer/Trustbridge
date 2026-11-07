@@ -4,19 +4,21 @@ import path from "node:path";
 import { auditLogsByOrderId } from "@/data/auditLogs";
 import { orders as seedOrders } from "@/data/orders";
 import { users as seedUsers } from "@/data/users";
-import type { Order, User } from "@/types";
+import type { EvidenceItem, Order, PaymentRecord, User } from "@/types";
 
 // MOVE TO BACKEND (replaced by the database in Block 9): this in-memory store
 // with JSON persistence is a temporary stand-in for Prisma + SQLite.
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "db.json");
-const STORE_VERSION = 1;
+const STORE_VERSION = 3;
 
 export type DemoStoreData = {
   version: number;
   users: User[];
   orders: Order[];
+  payments: PaymentRecord[];
+  evidence: EvidenceItem[];
 };
 
 export type DemoStore = {
@@ -25,6 +27,13 @@ export type DemoStore = {
   getOrder: (id: string) => Order | null;
   createOrder: (order: Order) => Order;
   updateOrder: (order: Order) => Order;
+  getPayments: () => PaymentRecord[];
+  getPaymentByReference: (reference: string) => PaymentRecord | null;
+  createPayment: (payment: PaymentRecord) => PaymentRecord;
+  updatePayment: (payment: PaymentRecord) => PaymentRecord;
+  getEvidenceByOrderId: (orderId: string) => EvidenceItem[];
+  getEvidenceByMilestoneId: (milestoneId: string) => EvidenceItem[];
+  createEvidence: (evidence: EvidenceItem) => EvidenceItem;
   reset: () => void;
   getFilePath: () => string;
 };
@@ -41,6 +50,8 @@ export function buildSeedData(): DemoStoreData {
       ...clone(order),
       auditLog: clone(auditLogsByOrderId[order.id] ?? []),
     })),
+    payments: [],
+    evidence: [],
   };
 }
 
@@ -54,7 +65,9 @@ function isStoreData(value: unknown): value is DemoStoreData {
   return (
     data.version === STORE_VERSION &&
     Array.isArray(data.users) &&
-    Array.isArray(data.orders)
+    Array.isArray(data.orders) &&
+    Array.isArray(data.payments) &&
+    Array.isArray(data.evidence)
   );
 }
 
@@ -114,6 +127,52 @@ export function createDemoStore(filePath: string = DATA_FILE): DemoStore {
       persist();
 
       return clone(order);
+    },
+    getPayments: () => clone(data.payments),
+    getPaymentByReference: (reference) => {
+      const payment = data.payments.find(
+        (item) => item.reference === reference,
+      );
+
+      return payment ? clone(payment) : null;
+    },
+    createPayment: (payment) => {
+      data.payments.push(clone(payment));
+      persist();
+
+      return clone(payment);
+    },
+    updatePayment: (payment) => {
+      const index = data.payments.findIndex(
+        (item) => item.id === payment.id,
+      );
+
+      if (index === -1) {
+        throw new Error(`Cannot update unknown payment "${payment.id}".`);
+      }
+
+      data.payments[index] = clone(payment);
+      persist();
+
+      return clone(payment);
+    },
+    getEvidenceByOrderId: (orderId) =>
+      clone(
+        data.evidence
+          .filter((item) => item.orderId === orderId)
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+      ),
+    getEvidenceByMilestoneId: (milestoneId) =>
+      clone(
+        data.evidence
+          .filter((item) => item.milestoneId === milestoneId)
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+      ),
+    createEvidence: (evidence) => {
+      data.evidence.push(clone(evidence));
+      persist();
+
+      return clone(evidence);
     },
     reset: () => {
       data = buildSeedData();
