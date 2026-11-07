@@ -116,7 +116,12 @@ export async function POST(
         {
           error: "Milestone evidence requires a note before submitting.",
           code: "VALIDATION_FAILED",
-          fieldErrors: { evidence: "Evidence note is required." },
+          fieldErrors: {
+            evidence: {
+              code: "REQUIRED",
+              message: "Evidence note is required.",
+            },
+          },
         },
         { status: 400 },
       );
@@ -128,7 +133,10 @@ export async function POST(
           error: "Milestone evidence note must be 2000 characters or fewer.",
           code: "VALIDATION_FAILED",
           fieldErrors: {
-            evidence: "Evidence note must be 2000 characters or fewer.",
+            evidence: {
+              code: "MAX_LENGTH",
+              message: "Evidence note must be 2000 characters or fewer.",
+            },
           },
         },
         { status: 400 },
@@ -146,7 +154,10 @@ export async function POST(
             error: "Milestone evidence link must be a valid http(s) URL.",
             code: "VALIDATION_FAILED",
             fieldErrors: {
-              evidence: "Evidence link must be a valid http(s) URL.",
+              evidence: {
+                code: "INVALID_URL",
+                message: "Evidence link must be a valid http(s) URL.",
+              },
             },
           },
           { status: 400 },

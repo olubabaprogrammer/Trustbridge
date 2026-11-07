@@ -1,4 +1,5 @@
 import { validateOrderAgreementDraft } from "@/domain/orderAgreement";
+import { readTimeZone } from "@/lib/dateOnly";
 import { getDemoUser } from "@/lib/demoSession";
 import { buildDraftOrder } from "@/server/orderDrafts";
 import { demoStore } from "@/server/store";
@@ -39,7 +40,11 @@ export async function POST(request: Request) {
 
   if (!user) {
     return Response.json(
-      { error: "Choose a demo user first.", code: "UNAUTHENTICATED" },
+      {
+        error:
+          "You are not signed in as a demo user. Choose a seller demo account to continue.",
+        code: "UNAUTHENTICATED",
+      },
       { status: 401 },
     );
   }
@@ -47,7 +52,8 @@ export async function POST(request: Request) {
   if (user.role !== "seller") {
     return Response.json(
       {
-        error: "Only sellers can create order agreements.",
+        error:
+          "Only sellers can create order agreements. Switch to a seller demo account.",
         code: "NOT_ALLOWED_FOR_ROLE",
       },
       { status: 403 },
@@ -57,7 +63,8 @@ export async function POST(request: Request) {
   if (!user.businessId) {
     return Response.json(
       {
-        error: "This seller has no business profile in the demo data.",
+        error:
+          "This demo seller has no business profile, so an order cannot be created. Switch to a seller with a business profile.",
         code: "BUSINESS_MISSING",
       },
       { status: 400 },
@@ -70,18 +77,27 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return Response.json(
-      { error: "Invalid JSON body.", code: "INVALID_REQUEST" },
+      {
+        error:
+          "The form could not be read by the server. Reload the page and submit again.",
+        code: "INVALID_REQUEST",
+      },
       { status: 400 },
     );
   }
 
   const now = new Date().toISOString();
-  const validation = validateOrderAgreementDraft(body, now);
+  const validation = validateOrderAgreementDraft(body, {
+    now,
+    timeZone: readTimeZone(body),
+  });
 
   if (!validation.ok) {
+    const count = Object.keys(validation.fieldErrors).length;
+
     return Response.json(
       {
-        error: "Check the highlighted fields.",
+        error: `Fix ${count} ${count === 1 ? "field" : "fields"} before saving.`,
         code: "VALIDATION_FAILED",
         fieldErrors: validation.fieldErrors,
       },
@@ -98,9 +114,15 @@ export async function POST(request: Request) {
   if (!buyer) {
     return Response.json(
       {
-        error: "Choose a demo buyer.",
+        error: "That buyer is not in the demo data. Choose one of the demo buyers from the list.",
         code: "VALIDATION_FAILED",
-        fieldErrors: { buyerId: "Choose a demo buyer." },
+        fieldErrors: {
+          buyerId: {
+            code: "BUYER_NOT_FOUND",
+            message:
+              "That buyer is not in the demo data. Choose one of the demo buyers from the list.",
+          },
+        },
       },
       { status: 400 },
     );

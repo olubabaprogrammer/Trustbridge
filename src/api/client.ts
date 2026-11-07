@@ -1,4 +1,9 @@
-export type ApiFieldErrors = Record<string, string>;
+export type ApiFieldError = {
+  code: string;
+  message: string;
+};
+
+export type ApiFieldErrors = Record<string, ApiFieldError>;
 
 type ApiErrorOptions = {
   code?: string;
@@ -23,12 +28,22 @@ export class ApiError extends Error {
   }
 }
 
+function isFieldError(value: unknown): value is ApiFieldError {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  const error = value as Partial<ApiFieldError>;
+
+  return typeof error.code === "string" && typeof error.message === "string";
+}
+
 function isFieldErrors(value: unknown): value is ApiFieldErrors {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false;
   }
 
-  return Object.values(value).every((item) => typeof item === "string");
+  return Object.values(value).every(isFieldError);
 }
 
 async function errorDetails(response: Response): Promise<{
