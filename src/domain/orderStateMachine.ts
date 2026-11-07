@@ -57,6 +57,7 @@ type MilestoneCheck =
 const allowedRoles: Record<OrderEventType, readonly UserRole[]> = {
   send_agreement: ["seller"],
   accept_agreement: ["buyer"],
+  decline_agreement: ["buyer"],
   fund_order: ["buyer"],
   start_milestone: ["seller"],
   submit_milestone: ["seller"],
@@ -72,6 +73,7 @@ const allowedRoles: Record<OrderEventType, readonly UserRole[]> = {
 const allowedFromStates: Record<OrderEventType, readonly OrderStatus[]> = {
   send_agreement: ["draft"],
   accept_agreement: ["awaiting_acceptance"],
+  decline_agreement: ["awaiting_acceptance"],
   fund_order: ["awaiting_funding"],
   start_milestone: ["in_progress"],
   submit_milestone: ["in_progress"],
@@ -381,6 +383,24 @@ export function transition(
         now,
         "agreement.accepted",
         `Buyer accepted the agreement for ${order.reference}.`,
+      );
+    }
+
+    case "decline_agreement": {
+      const updatedOrder: Order = {
+        ...order,
+        status: "cancelled",
+        updatedAt: now,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "agreement.declined",
+        `Buyer declined the agreement for ${order.reference}.`,
       );
     }
 

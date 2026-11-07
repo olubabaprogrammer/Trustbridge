@@ -37,6 +37,7 @@ export const milestoneStatusLabels: Record<MilestoneStatus, string> = {
 export const orderEventLabels: Record<OrderEventType, string> = {
   send_agreement: "Send agreement",
   accept_agreement: "Accept agreement",
+  decline_agreement: "Decline agreement",
   fund_order: "Fund order (simulated)",
   start_milestone: "Start milestone",
   submit_milestone: "Submit milestone",

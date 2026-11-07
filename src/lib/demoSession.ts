@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { users } from "@/data/users";
+import { demoStore } from "@/server/store";
 import type { User } from "@/types";
 
 export const DEMO_USER_COOKIE = "demoUserId";
@@ -14,9 +14,9 @@ export async function getDemoUser(): Promise<User | null> {
     return null;
   }
 
-  return users.find((user) => user.id === userId) ?? null;
+  return demoStore.getUsers().find((user) => user.id === userId) ?? null;
 }
 
 export function findDemoUser(userId: string): User | null {
-  return users.find((user) => user.id === userId) ?? null;
+  return demoStore.getUsers().find((user) => user.id === userId) ?? null;
 }

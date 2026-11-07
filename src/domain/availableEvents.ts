@@ -6,6 +6,7 @@ const evaluationTime = "1970-01-01T00:00:00.000Z";
 const eventOrder: readonly OrderEventType[] = [
   "send_agreement",
   "accept_agreement",
+  "decline_agreement",
   "fund_order",
   "start_milestone",
   "submit_milestone",

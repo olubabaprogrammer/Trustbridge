@@ -4,12 +4,17 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
-import { getOrder } from "@/api/orders";
+import { applyOrderAction, getOrder } from "@/api/orders";
 import { getUsers } from "@/api/users";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
+import { Alert } from "@/components/ui/Alert";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
-import { Button, buttonStyles } from "@/components/ui/Button";
+import {
+  Button,
+  buttonStyles,
+  type ButtonVariant,
+} from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { MilestoneStatusBadge } from "@/components/ui/MilestoneStatusBadge";
 import { OrderStatusBadge } from "@/components/ui/OrderStatusBadge";
@@ -19,6 +24,7 @@ import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { orderEventLabels } from "@/lib/orderLabels";
 import type {
   Order,
+  OrderEvent,
   OrderEventType,
   OrderStatus,
   User,
@@ -82,9 +88,37 @@ const paymentStatuses: Record<
   },
 };
 
+const block4ActionTypes = new Set<OrderEventType>([
+  "send_agreement",
+  "accept_agreement",
+  "decline_agreement",
+  "cancel_order",
+]);
+
+const actionSuccessMessages: Partial<Record<OrderEventType, string>> = {
+  send_agreement: "Agreement sent to the buyer.",
+  accept_agreement:
+    "Agreement accepted. The order is now awaiting simulated funding.",
+  decline_agreement: "Agreement declined. The order is cancelled.",
+  cancel_order: "Order cancelled.",
+};
+
+function actionVariant(type: OrderEventType): ButtonVariant {
+  if (type === "send_agreement" || type === "accept_agreement") {
+    return "primary";
+  }
+
+  if (type === "cancel_order") {
+    return "danger";
+  }
+
+  return "outline";
+}
+
 const eventBlocks: Record<OrderEventType, string> = {
   send_agreement: "Block 4",
   accept_agreement: "Block 4",
+  decline_agreement: "Block 4",
   fund_order: "Block 5",
   start_milestone: "Block 5",
   submit_milestone: "Block 5",
@@ -98,6 +132,10 @@ const eventBlocks: Record<OrderEventType, string> = {
 };
 
 function getDeadline(order: Order): string | null {
+  if (order.agreement?.deliveryDeadline) {
+    return order.agreement.deliveryDeadline;
+  }
+
   const milestones = order.agreement?.milestones ?? [];
 
   if (milestones.length === 0) {
@@ -144,6 +182,11 @@ function OrderDetailContent({ id }: { id: string }) {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [actionMessage, setActionMessage] = useState<{
+    variant: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [pendingActionKey, setPendingActionKey] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -195,6 +238,46 @@ function OrderDetailContent({ id }: { id: string }) {
     setLoadState("loading");
     setErrorMessage(null);
     setReloadToken((token) => token + 1);
+  }
+
+  async function handleAction(event: OrderEvent) {
+    if (!order) {
+      return;
+    }
+
+    const actionKey = `${event.type}:${event.milestoneId ?? "order"}`;
+    setPendingActionKey(actionKey);
+    setActionMessage(null);
+
+    try {
+      const response = await applyOrderAction(order.id, {
+        type: event.type,
+        milestoneId: event.milestoneId,
+      });
+
+      setOrder(response.order);
+      setActionMessage({
+        variant: "success",
+        text: actionSuccessMessages[event.type] ?? "Action completed.",
+      });
+    } catch (error: unknown) {
+      if (error instanceof ApiError) {
+        if (error.status === 401) {
+          router.replace("/demo-login");
+          return;
+        }
+
+        setActionMessage({ variant: "error", text: error.message });
+        return;
+      }
+
+      setActionMessage({
+        variant: "error",
+        text: "Something went wrong. Please try again.",
+      });
+    } finally {
+      setPendingActionKey(null);
+    }
   }
 
   if (!user) {
@@ -301,6 +384,10 @@ function OrderDetailContent({ id }: { id: string }) {
     id: user.id,
     role: user.role,
   });
+  const canEdit =
+    user.role === "seller" &&
+    order.sellerId === user.id &&
+    order.status === "draft";
 
   return (
     <PageContainer className="space-y-6">
@@ -325,8 +412,22 @@ function OrderDetailContent({ id }: { id: string }) {
             {order.description}
           </p>
         </div>
-        <Badge variant="warning">Simulated payment, no real money</Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="warning">Simulated payment, no real money</Badge>
+          {canEdit ? (
+            <Link
+              href={`/orders/${order.id}/edit`}
+              className={buttonStyles({ variant: "outline", size: "sm" })}
+            >
+              Edit agreement
+            </Link>
+          ) : null}
+        </div>
       </div>
+
+      {actionMessage ? (
+        <Alert variant={actionMessage.variant}>{actionMessage.text}</Alert>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-6">
@@ -352,6 +453,12 @@ function OrderDetailContent({ id }: { id: string }) {
                 </dd>
               </div>
               <div>
+                <dt className="text-xs text-ink-500">Quantity</dt>
+                <dd className="mt-0.5 text-sm font-medium text-ink-900">
+                  {order.quantity}
+                </dd>
+              </div>
+              <div>
                 <dt className="text-xs text-ink-500">Deadline</dt>
                 <dd className="mt-0.5 text-sm font-medium text-ink-900">
                   {deadline ? formatDate(deadline) : "No milestones yet"}
@@ -360,13 +467,27 @@ function OrderDetailContent({ id }: { id: string }) {
               <div className="sm:col-span-2">
                 <dt className="text-xs text-ink-500">Items</dt>
                 <dd className="mt-0.5 text-sm text-ink-700">
-                  {order.title}. {order.description}
+                  {order.quantity} × {order.title}. {order.description}
                 </dd>
               </div>
               <div className="sm:col-span-2">
-                <dt className="text-xs text-ink-500">Agreement terms</dt>
+                <dt className="text-xs text-ink-500">Acceptance criteria</dt>
                 <dd className="mt-0.5 text-sm text-ink-700">
-                  {order.agreement?.terms ?? "No agreement has been created yet."}
+                  {order.agreement?.acceptanceCriteria ??
+                    "No agreement has been created yet."}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-ink-500">Cancellation terms</dt>
+                <dd className="mt-0.5 text-sm text-ink-700">
+                  {order.agreement?.cancellationTerms ??
+                    "No cancellation terms yet."}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-ink-500">Refund terms</dt>
+                <dd className="mt-0.5 text-sm text-ink-700">
+                  {order.agreement?.refundTerms ?? "No refund terms yet."}
                 </dd>
               </div>
               <div>
@@ -412,9 +533,11 @@ function OrderDetailContent({ id }: { id: string }) {
                       </div>
                       <MilestoneStatusBadge status={milestone.status} />
                     </div>
-                    <p className="mt-2 text-sm leading-6 text-ink-700">
-                      {milestone.description}
-                    </p>
+                    {milestone.description ? (
+                      <p className="mt-2 text-sm leading-6 text-ink-700">
+                        {milestone.description}
+                      </p>
+                    ) : null}
                     <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm sm:grid-cols-4">
                       <div>
                         <dt className="text-xs text-ink-500">Amount</dt>
@@ -514,7 +637,7 @@ function OrderDetailContent({ id }: { id: string }) {
               </h2>
               <p className="mt-1 text-xs text-ink-500">
                 For the {roleLabels[user.role].toLowerCase()} demo role ·
-                display only
+                checked on the server
               </p>
             </div>
 
@@ -525,6 +648,10 @@ function OrderDetailContent({ id }: { id: string }) {
             ) : (
               <ul className="space-y-2">
                 {availableEvents.map((event) => {
+                  const eventKey = `${event.type}:${event.milestoneId ?? "order"}`;
+                  const isAvailable = block4ActionTypes.has(event.type);
+                  const isPending = pendingActionKey === eventKey;
+                  const isBusy = pendingActionKey !== null;
                   const milestoneTitle = getMilestoneTitle(
                     order,
                     event.milestoneId ?? null,
@@ -534,19 +661,24 @@ function OrderDetailContent({ id }: { id: string }) {
                     : orderEventLabels[event.type];
 
                   return (
-                    <li
-                      key={`${event.type}:${event.milestoneId ?? "order"}`}
-                    >
+                    <li key={eventKey}>
                       <Button
-                        variant="outline"
+                        variant={
+                          isAvailable ? actionVariant(event.type) : "outline"
+                        }
                         size="sm"
                         className="w-full justify-between gap-3"
-                        disabled
+                        disabled={!isAvailable || isBusy}
+                        onClick={() => handleAction(event)}
                       >
-                        <span className="text-left">{label}</span>
-                        <span className="shrink-0 text-[11px] font-normal text-ink-500">
-                          Coming in {eventBlocks[event.type]}
+                        <span className="text-left">
+                          {isPending ? "Working…" : label}
                         </span>
+                        {!isAvailable ? (
+                          <span className="shrink-0 text-[11px] font-normal text-ink-500">
+                            Coming in {eventBlocks[event.type]}
+                          </span>
+                        ) : null}
                       </Button>
                     </li>
                   );
@@ -555,9 +687,9 @@ function OrderDetailContent({ id }: { id: string }) {
             )}
 
             <p className="border-t border-line pt-3 text-xs leading-5 text-ink-500">
-              Buttons are disabled in Block 3. Actions will be wired in Blocks
-              4–7, and the server will re-check the state machine before
-              changing anything.
+              Block 4 enables send, accept, decline and cancel. Every action is
+              re-checked by the server against the state machine. Funding,
+              evidence and delivery arrive in Blocks 5–7.
             </p>
           </Card>
         </div>
