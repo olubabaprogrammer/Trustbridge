@@ -105,7 +105,16 @@ export type Order = {
 
 export type PaymentType = "funding" | "milestone_release" | "refund";
 
-export type PaymentStatus = "pending" | "completed" | "failed";
+export type PaymentStatus = "pending" | "succeeded" | "failed";
+
+export type PaymentEventStatus = "succeeded" | "failed";
+
+export type PaymentEvent = {
+  eventId: string;
+  paymentReference: string;
+  status: PaymentEventStatus;
+  amountKobo: number;
+};
 
 export type PaymentRecord = {
   id: string;
@@ -116,6 +125,7 @@ export type PaymentRecord = {
   currency: CurrencyCode;
   status: PaymentStatus;
   reference: string;
+  eventId: string | null;
   simulated: true;
   createdAt: string;
 };

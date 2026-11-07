@@ -1,8 +1,8 @@
 # TrustBridge — Progress
 
-**Current block:** Block 4 complete → next is **Block 5: Funding and evidence**.
-**Last updated:** 2026-11-07
-**Working branch:** `block-4-order-agreements` (Block 4; not pushed)
+**Current block:** Block 5 in progress → next is **Block 6: Approval and release**.
+**Last updated:** 2026-11-08
+**Working branch:** `block-5-funding-and-evidence` (Block 5; not pushed)
 
 ## Project summary
 
@@ -25,7 +25,7 @@ real money" label. One category for now: fashion orders.
       accounts, role-based layout, order list and detail pages.
 - [x] **Block 4 — Order agreement:** seller creates an order agreement with
       milestones; buyer accepts it.
-- [ ] **Block 5 — Funding and evidence:** simulated funding, status timeline,
+- [x] **Block 5 — Funding and evidence:** simulated funding, status timeline,
       milestone evidence submission.
 - [ ] **Block 6 — Approval and release:** milestone approval, delivery
       confirmation, simulated release of funds.
@@ -279,6 +279,35 @@ The first block where the app changes data.
 - Re-run all guards and ownership checks server-side on every action (already
   noted for later; Block 4 wired them).
 
+## Block 5 checklist
+
+- [x] Create `block-5-funding-and-evidence` from `main` after the Block 4 merge.
+- [x] Add simulated funding checkout flow: `POST /api/orders/[id]/fund`,
+      `POST /api/payments/events`, `GET /api/payments`, `GET /api/payments/[id]`,
+      checkout page and payment client functions.
+- [x] Process simulated payment events idempotently and move orders through the
+      `fund_order` state; failed payments keep the order awaiting funding.
+- [x] Add the order status timeline component and wire it into the detail page.
+- [x] Add milestone evidence submission (`submit_milestone`) with server-side
+      validation and store persistence; display the evidence disclaimer.
+
+## Block 5 — Funding and evidence
+
+- Simulated funding moves an accepted order to `in_progress` through the
+  `fund_order` state; failed payments keep the order `awaiting_funding`.
+- The status timeline shows Agreement → Funded → In progress → Delivered →
+  Completed, with clear Disputed and Cancelled states.
+- Sellers submit milestone evidence (note + optional http(s) link); the
+  submission moves the milestone to `submitted` and stores evidence.
+- Display copy: "Evidence is a claim by the seller, not proof."
+
+### MOVE TO BACKEND
+
+- Replace the mock store and `POST /api/dev/reset` with the real database in
+  Block 9.
+- Replace the simulated provider webhook handler with the real provider in
+  Block 10.
+
 ## Tech stack and decisions
 
 - **Framework:** Next.js 16.4.5, App Router, React 19.3, TypeScript 5.9 with
@@ -474,20 +503,28 @@ npm run build
 - Live walkthrough: seller created and sent a draft, buyer accepted it; illegal
   decline → `409`, invalid draft → `400` with field errors.
 
+## Verification recorded for Block 5
+
+- `npm run build` — passes; new routes `/api/orders/[id]/fund`,
+  `/api/payments/events` and `/api/orders/[id]/evidence` exist.
+- `npm run lint` — passes.
+- `npm test` — 109 tests pass (6 files; new payment-event and store suites).
+- `npx tsc --noEmit` — passes.
+
 ## Leftovers and notes for the next session
 
-- Nothing from Block 4 is unfinished.
-- Block 4 is on `block-4-order-agreements`; it is not pushed. Start Block 5 from
-  this branch unless the user asks to merge first.
+- Block 5 is on `block-5-funding-and-evidence`; it is not pushed. Start Block 6
+  from this branch unless the user asks to merge first.
 - Demo authentication is passwordless and temporary. Every demo-session and
   role check is marked `MOVE TO BACKEND`.
-- Order pages are read-only. Available actions are display-only and must be
-  wired to server-enforced mutations in Blocks 4–7.
-- Payment status is derived from order status; no `PaymentRecord` exists yet.
-  Audit timelines are seeded separately in `src/data/auditLogs.ts`.
+- Order actions are enforced through the demo state machine; the seller can
+  submit milestone evidence from the order detail page.
+- Payment records are created by simulated funding and processed through
+  idempotent payment events; audit timelines are seeded separately in
+  `src/data/auditLogs.ts`.
 - `cacheComponents` and `partialPrefetching` are unchanged. Keep `usePathname`
   and `useParams` inside `<Suspense>`.
 - Vitest is installed and available through `npm test`.
 - The starter `README.md` and unused starter SVGs are still present; the README
   will be replaced in Block 10.
-- Start Block 4 by reading this file.
+- Start Block 6 by reading this file.

@@ -1,19 +1,21 @@
 import { transition, type TransitionErrorCode } from "@/domain/orderStateMachine";
 import { getDemoUser } from "@/lib/demoSession";
 import { demoStore } from "@/server/store";
+import type { EvidenceItem } from "@/types";
 
 type ActionRouteContext = {
   params: Promise<{ id: string }>;
 };
 
-const block4Events = [
+const actionEvents = [
   "send_agreement",
   "accept_agreement",
   "decline_agreement",
   "cancel_order",
+  "submit_milestone",
 ] as const;
 
-type Block4Event = (typeof block4Events)[number];
+type ActionEvent = (typeof actionEvents)[number];
 
 const statusByErrorCode: Record<TransitionErrorCode, number> = {
   INVALID_TRANSITION: 409,
@@ -22,10 +24,10 @@ const statusByErrorCode: Record<TransitionErrorCode, number> = {
   GUARD_FAILED: 409,
 };
 
-function isBlock4Event(value: unknown): value is Block4Event {
+function isActionEvent(value: unknown): value is ActionEvent {
   return (
     typeof value === "string" &&
-    (block4Events as readonly string[]).includes(value)
+    (actionEvents as readonly string[]).includes(value)
   );
 }
 
@@ -67,14 +69,18 @@ export async function POST(
 
   const payload =
     typeof body === "object" && body !== null
-      ? (body as { type?: unknown; milestoneId?: unknown })
+      ? (body as {
+          type?: unknown;
+          milestoneId?: unknown;
+          evidence?: unknown;
+        })
       : {};
 
-  if (!isBlock4Event(payload.type)) {
+  if (!isActionEvent(payload.type)) {
     return Response.json(
       {
         error:
-          "That action is not available in Block 4. Use send, accept, decline or cancel.",
+          "That action is not available right now. Use send, accept, decline, cancel or submit milestone evidence.",
         code: "EVENT_NOT_AVAILABLE",
       },
       { status: 400 },
@@ -91,9 +97,71 @@ export async function POST(
     );
   }
 
+  const eventType = payload.type;
+  const milestoneId = payload.milestoneId ?? undefined;
+
+  let evidenceNote: string | null = null;
+  let evidenceUrl: string | null = null;
+
+  if (eventType === "submit_milestone") {
+    const evidence =
+      payload.evidence && typeof payload.evidence === "object"
+        ? (payload.evidence as { note?: unknown; url?: unknown })
+        : null;
+
+    const note = evidence?.note;
+
+    if (typeof note !== "string" || note.trim().length === 0) {
+      return Response.json(
+        {
+          error: "Milestone evidence requires a note before submitting.",
+          code: "VALIDATION_FAILED",
+          fieldErrors: { evidence: "Evidence note is required." },
+        },
+        { status: 400 },
+      );
+    }
+
+    if (note.trim().length > 2000) {
+      return Response.json(
+        {
+          error: "Milestone evidence note must be 2000 characters or fewer.",
+          code: "VALIDATION_FAILED",
+          fieldErrors: {
+            evidence: "Evidence note must be 2000 characters or fewer.",
+          },
+        },
+        { status: 400 },
+      );
+    }
+
+    const rawUrl = evidence?.url;
+
+    if (rawUrl !== undefined && rawUrl !== null) {
+      const normalizedUrl = typeof rawUrl === "string" ? rawUrl.trim() : "";
+
+      if (normalizedUrl.length === 0 || !/^https?:\/\/\S+$/.test(normalizedUrl)) {
+        return Response.json(
+          {
+            error: "Milestone evidence link must be a valid http(s) URL.",
+            code: "VALIDATION_FAILED",
+            fieldErrors: {
+              evidence: "Evidence link must be a valid http(s) URL.",
+            },
+          },
+          { status: 400 },
+        );
+      }
+
+      evidenceUrl = normalizedUrl;
+    }
+
+    evidenceNote = note.trim();
+  }
+
   const result = transition(
     order,
-    { type: payload.type, milestoneId: payload.milestoneId },
+    { type: eventType, milestoneId },
     { id: user.id, role: user.role },
     new Date().toISOString(),
   );
@@ -109,10 +177,33 @@ export async function POST(
     );
   }
 
+  let evidence: EvidenceItem | null = null;
+
+  if (eventType === "submit_milestone" && milestoneId) {
+    const milestone = order.agreement?.milestones.find(
+      (item) => item.id === milestoneId,
+    );
+
+    evidence = {
+      id: `evi_${milestoneId}_${Date.now()}`,
+      orderId: order.id,
+      milestoneId,
+      submittedBy: user.id,
+      type: "note",
+      title: milestone?.title ?? "Milestone",
+      description: evidenceNote ?? "",
+      url: evidenceUrl,
+      createdAt: new Date().toISOString(),
+    };
+
+    demoStore.createEvidence(evidence);
+  }
+
   demoStore.updateOrder(result.order);
 
   return Response.json({
     order: result.order,
     auditEntry: result.auditEntry,
+    evidence,
   });
 }
