@@ -1,9 +1,10 @@
 # TrustBridge — Progress
 
-**Current block:** Block 5 in progress → next is **Block 6: Approval and release**.
-**Last updated:** 2026-11-08
-**Working branch:** `fix/payments-routes-checkout` (bug fix on top of Block 5;
-not pushed)
+**Current block:** Block 5 complete (payment boundary check-up done) → next is
+**Block 6: Approval and release**.
+**Last updated:** 2026-11-07
+**Working branch:** `payment-boundary-refactor` (payment boundary refactor; not
+pushed)
 
 ## Project summary
 
@@ -29,7 +30,7 @@ real money" label. One category for now: fashion orders.
 - [x] **Block 5 — Funding and evidence:** simulated funding, status timeline,
       milestone evidence submission.
 - [ ] **Block 6 — Approval and release:** milestone approval, delivery
-      confirmation, simulated release of funds.
+      confirmation, simulated release of funds. **First task: payment ledger.**
 - [ ] **Block 7 — Disputes:** disputes and independent reviewer decisions.
 - [ ] **Block 8 — Trust profile:** seller track record, public trust profile,
       simulated verification badge.
@@ -322,8 +323,33 @@ The first block where the app changes data.
 
 - Replace the mock store and `POST /api/dev/reset` with the real database in
   Block 9.
-- Replace the simulated provider webhook handler with the real provider in
-  Block 10.
+- Replace the simulated provider implementation behind `PaymentProvider` with
+  the real escrow provider in Block 10.
+
+## Payment boundary contract
+
+**Standing rule:** From Block 6 onward, all payment logic goes through the
+payment boundary. Order logic never knows how money is held.
+
+The boundary lives in `src/server/payments/`:
+
+- `provider.ts` defines `PaymentProvider`; `simulatedProvider.ts` is the current
+  implementation; `config.ts` owns HMAC-SHA256 signing/verification and the
+  replay window; `webhook.ts` applies signed events.
+- **Implemented today:** create a funding payment and receive signed events. The
+  checkout simulates the provider through the server-only
+  `/api/payments/simulate` route.
+- **Still stubs, not working:** `releaseFunds` throws until Block 6; `refund`
+  throws until Block 7. Do not assume either is implemented.
+- Events carry `eventId`, `paymentReference`, `type`, `amountKobo`, `currency`,
+  `timestamp`, and an `x-payment-signature` header. The handler rejects
+  missing/wrong signatures and stale timestamps, then still checks reference,
+  amount, currency and duplicates.
+- `PAYMENT_WEBHOOK_SECRET` is required in production; development uses a logged
+  fallback. See `.env.example`.
+- The review that led to this boundary is `docs/PAYMENT-CHECKUP.md`.
+- **First task of Block 6: build the payment ledger** (held/released/refunded
+  amounts and idempotent records) before wiring release actions.
 
 ## Tech stack and decisions
 
@@ -604,9 +630,11 @@ npm run build
 
 ## Leftovers and notes for the next session
 
-- The payments/detail/evidence fixes are on `fix/payments-routes-checkout`;
-  they are not pushed. Start Block 6 from the merged state unless the user asks
-  to merge first.
+- The payment boundary refactor is on `payment-boundary-refactor`; it is not
+  pushed. Start Block 6 from the merged state unless the user asks to merge
+  first.
+- Payment release and refund are stubs behind `PaymentProvider`; Block 6 must
+  build the ledger and release path before either is usable.
 - Demo authentication is passwordless and temporary. Every demo-session and
   role check is marked `MOVE TO BACKEND`.
 - Order actions are enforced through the demo state machine; the seller can
