@@ -67,7 +67,8 @@ export async function handlePaymentEvent({
     typeof record.paymentReference !== "string" ||
     (record.type !== "funding.succeeded" &&
       record.type !== "funding.failed" &&
-      record.type !== "release.succeeded") ||
+      record.type !== "release.succeeded" &&
+      record.type !== "refund.succeeded") ||
     typeof record.amountKobo !== "number" ||
     typeof record.currency !== "string" ||
     typeof record.timestamp !== "string"
@@ -170,6 +171,37 @@ export async function handlePaymentEvent({
     return {
       status: 200,
       body: { processed: true, result: "released", order: outcome.order },
+    };
+  }
+
+  if (outcome.result === "refunded") {
+    const refundEntry: PaymentLedgerEntry = {
+      id: `led_${payment.reference}_refunded`,
+      paymentReference: payment.reference,
+      orderId: payment.orderId,
+      milestoneId: payment.milestoneId,
+      type: "refunded",
+      amountKobo: payment.amountKobo,
+      idempotencyKey: `refund:${payment.reference}`,
+      createdAt: event.timestamp,
+    };
+    const refundResult = paymentLedger.record({
+      entry: refundEntry,
+      payment,
+    });
+
+    if (!refundResult.ok) {
+      return {
+        status: statusByErrorCode[refundResult.code] ?? 400,
+        body: { error: refundResult.message, code: refundResult.code },
+      };
+    }
+
+    demoStore.updatePayment(payment);
+
+    return {
+      status: 200,
+      body: { processed: true, result: "refunded", order: outcome.order },
     };
   }
 

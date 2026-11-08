@@ -5,6 +5,7 @@ export type ProcessPaymentEventOutcome =
   | { ok: true; processed: boolean; result: "funded"; order: Order }
   | { ok: true; processed: boolean; result: "failed"; order: Order }
   | { ok: true; processed: boolean; result: "released"; order: Order }
+  | { ok: true; processed: boolean; result: "refunded"; order: Order }
   | {
       ok: true;
       processed: boolean;
@@ -95,6 +96,23 @@ export function processPaymentEvent(input: {
       ok: true,
       processed: true,
       result: "released",
+      order: input.order,
+    };
+  }
+
+  if (input.event.type === "refund.succeeded") {
+    if (input.payment.type !== "refund") {
+      return {
+        ok: false,
+        code: "PAYMENT_TYPE_MISMATCH",
+        message: "A refund event requires a refund payment.",
+      };
+    }
+
+    return {
+      ok: true,
+      processed: true,
+      result: "refunded",
       order: input.order,
     };
   }

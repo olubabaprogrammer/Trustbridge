@@ -150,7 +150,8 @@ export type PaymentEventStatus = "succeeded" | "failed";
 export type PaymentEventType =
   | "funding.succeeded"
   | "funding.failed"
-  | "release.succeeded";
+  | "release.succeeded"
+  | "refund.succeeded";
 
 export type PaymentEvent = {
   eventId: string;

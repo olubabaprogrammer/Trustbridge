@@ -50,6 +50,23 @@ export function createSimulatedReleaseEvent(payment: PaymentRecord): {
   return { rawBody, signature: signPaymentEvent(rawBody) };
 }
 
+export function createSimulatedRefundEvent(payment: PaymentRecord): {
+  rawBody: string;
+  signature: string;
+} {
+  const event: PaymentEvent = {
+    eventId: randomUUID(),
+    paymentReference: payment.reference,
+    type: "refund.succeeded",
+    amountKobo: payment.amountKobo,
+    currency: payment.currency,
+    timestamp: new Date().toISOString(),
+  };
+  const rawBody = JSON.stringify(event);
+
+  return { rawBody, signature: signPaymentEvent(rawBody) };
+}
+
 export const simulatedPaymentProvider: PaymentProvider = {
   async createFundingPayment(
     input: CreateFundingPaymentInput,
@@ -307,7 +324,39 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
 
+    const reference = `pay_refund_${dispute.id}`;
+    const existing = demoStore.getPaymentByReference(reference);
+
+    if (existing?.status === "succeeded") {
+      if (existing.amountKobo !== input.amountKobo) {
+        return {
+          ok: false,
+          code: "DISPUTE_AMOUNT_MISMATCH",
+          message: "This refund was already completed for a different amount.",
+        };
+      }
+
+      return { ok: true, duplicate: true, payment: existing };
+    }
+
     const order = demoStore.getOrder(dispute.orderId);
+    const fundingPayment = demoStore
+      .getPayments()
+      .find(
+        (payment) =>
+          payment.orderId === dispute.orderId &&
+          payment.type === "funding" &&
+          payment.status === "succeeded",
+      );
+
+    if (!fundingPayment) {
+      return {
+        ok: false,
+        code: "RELEASE_NOT_FUNDED",
+        message: `Order ${order?.reference ?? dispute.orderId} has no succeeded funding payment to refund.`,
+      };
+    }
+
     const heldKobo = paymentLedger.getSummary(dispute.orderId).heldKobo;
 
     if (input.amountKobo !== heldKobo) {
@@ -318,23 +367,52 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
 
-    const refundPayment: PaymentRecord = {
-      id: `pay_refund_${dispute.id}`,
-      orderId: dispute.orderId,
-      milestoneId: dispute.milestoneId,
-      type: "refund",
-      amountKobo: input.amountKobo,
-      currency: order?.currency ?? "NGN",
-      status: "pending",
-      reference: `pay_refund_${dispute.id}`,
-      eventId: null,
-      simulated: true,
-      createdAt: new Date().toISOString(),
-    };
+    const now = new Date().toISOString();
+    const refundPayment: PaymentRecord = existing
+      ? {
+          ...existing,
+          amountKobo: input.amountKobo,
+          currency: order?.currency ?? "NGN",
+          status: "pending",
+          eventId: null,
+          createdAt: now,
+        }
+      : {
+          id: reference,
+          orderId: dispute.orderId,
+          milestoneId: dispute.milestoneId,
+          type: "refund",
+          amountKobo: input.amountKobo,
+          currency: order?.currency ?? "NGN",
+          status: "pending",
+          reference,
+          eventId: null,
+          simulated: true,
+          createdAt: now,
+        };
+    const savedPayment = existing
+      ? demoStore.updatePayment(refundPayment)
+      : demoStore.createPayment(refundPayment);
+    const { rawBody, signature } = createSimulatedRefundEvent(savedPayment);
+    const eventResult = await handlePaymentEvent({ rawBody, signature });
 
-    const savedRefund = demoStore.createPayment(refundPayment);
+    if (eventResult.status !== 200) {
+      const body = eventResult.body as {
+        error?: string;
+        code?: string;
+      };
 
-    return { ok: true, duplicate: false, payment: savedRefund };
+      return {
+        ok: false,
+        code: "RELEASE_EVENT_REJECTED",
+        message: body.error ?? "The signed refund event was rejected.",
+      };
+    }
+
+    const savedAfterEvent =
+      demoStore.getPaymentByReference(reference) ?? savedPayment;
+
+    return { ok: true, duplicate: false, payment: savedAfterEvent };
   },
 
   async refund(): Promise<never> {
