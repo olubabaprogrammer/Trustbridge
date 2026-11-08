@@ -833,3 +833,98 @@ describe("dispute evidence route", () => {
     expect(body.error).toContain("already resolved");
   });
 });
+
+describe("dispute outcomes", () => {
+  it("stores seller_upheld when the reviewer releases to the seller", async () => {
+    markOrderDisputed("usr_buyer_chiamaka");
+    makeOpenDispute({
+      id: "dis_1003",
+      status: "under_review",
+      assignedReviewerId: "usr_reviewer_kemi",
+    });
+
+    const result = await decideDispute({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      action: "release",
+      amountKobo: 6_000_000,
+      explanation: "The seller delivered the agreed work.",
+      now: "2026-11-14T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(true);
+    const stored = demoStore.getDispute("dis_1003");
+    expect(stored?.outcome).toBe("seller_upheld");
+    expect(stored?.status).toBe("resolved_seller");
+    expect(stored?.decision?.outcome).toBe("seller_upheld");
+  });
+
+  it("stores buyer_upheld when the reviewer refunds the buyer", async () => {
+    markOrderDisputed("usr_buyer_chiamaka");
+    makeOpenDispute({
+      id: "dis_1003",
+      status: "under_review",
+      assignedReviewerId: "usr_reviewer_kemi",
+    });
+
+    const result = await decideDispute({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      action: "refund",
+      amountKobo: 6_000_000,
+      explanation: "The seller did not deliver the agreed work.",
+      now: "2026-11-14T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(true);
+    const stored = demoStore.getDispute("dis_1003");
+    expect(stored?.outcome).toBe("buyer_upheld");
+    expect(stored?.status).toBe("resolved_buyer");
+    expect(stored?.decision?.outcome).toBe("buyer_upheld");
+  });
+
+  it("stores split when the reviewer splits the held money", async () => {
+    markOrderDisputed("usr_buyer_chiamaka");
+    makeOpenDispute({
+      id: "dis_1003",
+      status: "under_review",
+      assignedReviewerId: "usr_reviewer_kemi",
+    });
+
+    const result = await decideDispute({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      action: "split",
+      amountKobo: 6_000_000,
+      releaseKobo: 3_000_000,
+      refundKobo: 3_000_000,
+      explanation: "Both sides share responsibility.",
+      now: "2026-11-14T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(true);
+    const stored = demoStore.getDispute("dis_1003");
+    expect(stored?.outcome).toBe("split");
+    expect(stored?.status).toBe("resolved_split");
+    expect(stored?.decision?.outcome).toBe("split");
+    expect(stored?.decision?.releaseKobo).toBe(3_000_000);
+    expect(stored?.decision?.refundKobo).toBe(3_000_000);
+  });
+
+  it("stores withdrawn when the opener withdraws the dispute", () => {
+    markOrderDisputed("usr_buyer_chiamaka");
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+
+    const result = withdrawDispute({
+      disputeId: "dis_1003",
+      actorId: "usr_buyer_chiamaka",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(true);
+    const stored = demoStore.getDispute("dis_1003");
+    expect(stored?.outcome).toBe("withdrawn");
+    expect(stored?.status).toBe("withdrawn");
+    expect(stored?.decision?.outcome).toBe("withdrawn");
+  });
+});
