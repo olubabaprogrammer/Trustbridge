@@ -118,6 +118,20 @@ export async function openDispute({
     return { ok: false, code: "ORDER_NOT_FOUND", message: "Order not found." };
   }
 
+  const existingDisputes = demoStore.getDisputesByOrderId(orderId);
+  const hasOpenDispute = existingDisputes.some(
+    (dispute) =>
+      dispute.status === "open" || dispute.status === "under_review",
+  );
+
+  if (hasOpenDispute) {
+    return {
+      ok: false,
+      code: "DISPUTE_ALREADY_OPEN",
+      message: `Cannot open a dispute on order ${order.reference}: an open dispute already exists. Withdraw it or wait for the reviewer's decision.`,
+    };
+  }
+
   const result = transition(
     order,
     { type: "open_dispute", reasonCategory, description },

@@ -20,6 +20,7 @@ vi.mock("@/server/store", async (importOriginal) => {
 });
 
 import { paymentProvider } from "@/server/payments";
+import { openDispute } from "@/server/disputes";
 import { getOrderPaymentLedger } from "@/server/payments";
 import { demoStore } from "@/server/store";
 
@@ -175,5 +176,41 @@ describe("dispute money freeze and decision path", () => {
 
     expect(ledger.summary.heldKobo).toBe(0);
     expect(ledger.summary.releasedKobo).toBe(9_500_000);
+  });
+});
+
+describe("dispute opening", () => {
+  it("rejects opening a second dispute while an open dispute exists", async () => {
+    makeOpenDispute();
+
+    const second = await openDispute({
+      orderId: "ord_1003",
+      actor: { id: "usr_buyer_chiamaka", role: "buyer" },
+      reasonCategory: "work_not_delivered",
+      description: "The seller did not deliver the agreed work.",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(second.ok).toBe(false);
+    if (!second.ok) {
+      expect(second.code).toBe("DISPUTE_ALREADY_OPEN");
+    }
+  });
+
+  it("treats an under review dispute as open for the next dispute", async () => {
+    makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_kemi" });
+
+    const second = await openDispute({
+      orderId: "ord_1003",
+      actor: { id: "usr_buyer_chiamaka", role: "buyer" },
+      reasonCategory: "work_not_delivered",
+      description: "The seller did not deliver the agreed work.",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(second.ok).toBe(false);
+    if (!second.ok) {
+      expect(second.code).toBe("DISPUTE_ALREADY_OPEN");
+    }
   });
 });
