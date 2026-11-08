@@ -20,8 +20,9 @@ vi.mock("@/server/store", async (importOriginal) => {
 });
 
 import { paymentProvider } from "@/server/payments";
-import { openDispute, withdrawDispute } from "@/server/disputes";
+import { decideDispute, openDispute, takeDisputeCase, withdrawDispute } from "@/server/disputes";
 import { POST as openDisputeRoute } from "@/app/api/orders/[id]/disputes/route";
+import { POST as takeDisputeRoute } from "@/app/api/disputes/[id]/take/route";
 import { getOrderPaymentLedger } from "@/server/payments";
 import { demoStore } from "@/server/store";
 
@@ -459,5 +460,108 @@ describe("dispute limits, actors and withdrawal", () => {
     if (!result.ok) {
       expect(result.code).toBe("INVALID_TRANSITION");
     }
+  });
+});
+
+describe("taking a dispute case", () => {
+  it("lets a reviewer who is not a party take an open dispute and assigns them", () => {
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+
+    const result = takeDisputeCase({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(demoStore.getDispute("dis_1003")?.status).toBe("under_review");
+    expect(demoStore.getDispute("dis_1003")?.assignedReviewerId).toBe(
+      "usr_reviewer_kemi",
+    );
+    expect(
+      demoStore
+        .getOrder("ord_1003")
+        ?.auditLog?.some((entry) => entry.event === "take_dispute_case"),
+    ).toBe(true);
+  });
+
+  it("rejects a second reviewer taking a case that is already under review", () => {
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+    takeDisputeCase({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    const second = takeDisputeCase({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_tunde",
+      now: "2026-11-07T12:05:00.000Z",
+    });
+
+    expect(second.ok).toBe(false);
+    if (!second.ok) {
+      expect(second.code).toBe("DISPUTE_NOT_OPEN");
+    }
+  });
+
+  it("rejects a reviewer who is not assigned from deciding the case", async () => {
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+    takeDisputeCase({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    const result = await decideDispute({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_tunde",
+      action: "refund",
+      amountKobo: 6_000_000,
+      explanation: "Second reviewer decision attempt.",
+      now: "2026-11-07T12:05:00.000Z",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("DISPUTE_REVIEWER_MISMATCH");
+    }
+  });
+
+  it("rejects a buyer taking a dispute case at the route", async () => {
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+
+    const response = await takeDisputeRoute(
+      new Request("http://localhost/api/disputes/dis_1003/take", {
+        method: "POST",
+      }),
+      { params: Promise.resolve({ id: "dis_1003" }) },
+    );
+
+    expect(response.status).toBe(403);
+    const body = (await response.json()) as { code: string };
+    expect(body.code).toBe("NOT_ALLOWED_FOR_ROLE");
+  });
+
+  it("lets a reviewer take a dispute case at the route", async () => {
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+    auth.getDemoUser.mockResolvedValue({
+      id: "usr_reviewer_kemi",
+      role: "reviewer",
+      businessId: null,
+      createdAt: "2026-11-06T12:00:00.000Z",
+    });
+
+    const response = await takeDisputeRoute(
+      new Request("http://localhost/api/disputes/dis_1003/take", {
+        method: "POST",
+      }),
+      { params: Promise.resolve({ id: "dis_1003" }) },
+    );
+
+    expect(response.status).toBe(200);
+    expect(demoStore.getDispute("dis_1003")?.assignedReviewerId).toBe(
+      "usr_reviewer_kemi",
+    );
   });
 });

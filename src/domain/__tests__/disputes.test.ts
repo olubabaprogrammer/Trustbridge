@@ -384,6 +384,29 @@ describe("dispute state machine rules", () => {
     }
   });
 
+  it("only allows a reviewer to take a dispute case", () => {
+    const buyerAttempt = transition(
+      fullyApprovedDisputedOrder(),
+      { type: "take_dispute_case" },
+      buyer,
+      NOW,
+    );
+
+    expect(buyerAttempt.ok).toBe(false);
+    if (!buyerAttempt.ok) {
+      expect(buyerAttempt.error.code).toBe("NOT_ALLOWED_FOR_ROLE");
+    }
+
+    const reviewerAttempt = transition(
+      fullyApprovedDisputedOrder(),
+      { type: "take_dispute_case" },
+      reviewer,
+      NOW,
+    );
+
+    expect(reviewerAttempt.ok).toBe(true);
+  });
+
   it("releases the held money and completes the order", () => {
     const decided = transition(
       fullyApprovedDisputedOrder(),
