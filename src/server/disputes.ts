@@ -740,6 +740,15 @@ export function withdrawDispute({
     return { ok: false, code: "DISPUTE_NOT_FOUND", message: "Dispute not found." };
   }
 
+  if (dispute.pendingDecision) {
+    return {
+      ok: false,
+      code: "DISPUTE_DECISION_IN_PROGRESS",
+      message:
+        "A decision for this dispute is already in progress, so it cannot be withdrawn. Finish the decision instead.",
+    };
+  }
+
   const order = demoStore.getOrder(dispute.orderId);
 
   if (!order) {
