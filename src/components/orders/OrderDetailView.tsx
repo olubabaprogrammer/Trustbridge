@@ -5,7 +5,11 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import { applyOrderAction, getEvidenceByOrderId, getOrder } from "@/api/orders";
-import { createOrderPayment, getPaymentsByOrderId } from "@/api/payments";
+import {
+  createOrderPayment,
+  getOrderLedger,
+  getPaymentsByOrderId,
+} from "@/api/payments";
 import { getUsers } from "@/api/users";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
@@ -31,7 +35,9 @@ import type {
   Order,
   OrderEvent,
   OrderEventType,
+  OrderPaymentLedger,
   OrderStatus,
+  PaymentLedgerEntryType,
   PaymentRecord,
   User,
   UserRole,
@@ -102,6 +108,8 @@ const enabledActionTypes = new Set<OrderEventType>([
   "submit_milestone",
   "approve_milestone",
   "request_milestone_changes",
+  "mark_delivered",
+  "confirm_delivery",
 ]);
 
 const actionSuccessMessages: Partial<Record<OrderEventType, string>> = {
@@ -114,6 +122,10 @@ const actionSuccessMessages: Partial<Record<OrderEventType, string>> = {
   approve_milestone:
     "Milestone approved. The simulated release for this milestone is complete.",
   request_milestone_changes: "Change request sent to the seller.",
+  mark_delivered:
+    "Order marked delivered. The buyer can now confirm delivery.",
+  confirm_delivery:
+    "Delivery confirmed. The order is complete and any remaining held balance was released.",
 };
 
 function actionVariant(type: OrderEventType): ButtonVariant {
@@ -121,7 +133,9 @@ function actionVariant(type: OrderEventType): ButtonVariant {
     type === "send_agreement" ||
     type === "accept_agreement" ||
     type === "submit_milestone" ||
-    type === "approve_milestone"
+    type === "approve_milestone" ||
+    type === "mark_delivered" ||
+    type === "confirm_delivery"
   ) {
     return "primary";
   }
@@ -139,22 +153,22 @@ const paymentStatusLabels: Record<string, string> = {
   failed: "Failed",
 };
 
-const eventBlocks: Record<OrderEventType, string> = {
-  send_agreement: "Block 4",
-  accept_agreement: "Block 4",
-  decline_agreement: "Block 4",
-  fund_order: "Block 5",
-  start_milestone: "Block 5",
-  submit_milestone: "Block 5",
-  request_milestone_changes: "Block 6",
-  approve_milestone: "Block 6",
-  mark_delivered: "Gate 2",
-  confirm_delivery: "Gate 2",
-  open_dispute: "Block 7",
-  resolve_dispute_release: "Block 7",
-  resolve_dispute_refund: "Block 7",
-  cancel_order: "Block 4",
+const ledgerTypeLabels: Record<PaymentLedgerEntryType, string> = {
+  funded: "Funded",
+  released: "Released",
+  refunded: "Refunded",
 };
+
+const eventAvailabilityLabels: Partial<Record<OrderEventType, string>> = {
+  start_milestone: "Not enabled yet",
+  open_dispute: "Coming in Block 7",
+  resolve_dispute_release: "Coming in Block 7",
+  resolve_dispute_refund: "Coming in Block 7",
+};
+
+function eventAvailabilityLabel(type: OrderEventType): string {
+  return eventAvailabilityLabels[type] ?? "Coming later";
+}
 
 function getDeadline(order: Order): string | null {
   if (order.agreement?.deliveryDeadline) {
@@ -244,6 +258,8 @@ function OrderDetailContent({ id }: { id: string }) {
   const [pendingActionKey, setPendingActionKey] = useState<string | null>(null);
   const [orderPayment, setOrderPayment] = useState<PaymentRecord | null>(null);
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
+  const [ledger, setLedger] = useState<OrderPaymentLedger | null>(null);
+  const [ledgerError, setLedgerError] = useState<string | null>(null);
   const [relatedReloadToken, setRelatedReloadToken] = useState(0);
   const [fundSubmitting, setFundSubmitting] = useState(false);
   const [fundError, setFundError] = useState<string | null>(null);
@@ -307,7 +323,8 @@ function OrderDetailContent({ id }: { id: string }) {
       getUsers(),
       getPaymentsByOrderId(id),
       getEvidenceByOrderId(id),
-    ]).then(([usersResult, paymentsResult, evidenceResult]) => {
+      getOrderLedger(id),
+    ]).then(([usersResult, paymentsResult, evidenceResult, ledgerResult]) => {
       if (cancelled) {
         return;
       }
@@ -335,6 +352,22 @@ function OrderDetailContent({ id }: { id: string }) {
       if (evidenceResult.status === "fulfilled") {
         setEvidence(evidenceResult.value);
       }
+
+      if (ledgerResult.status === "fulfilled") {
+        setLedger(ledgerResult.value);
+        setLedgerError(null);
+      } else {
+        if (
+          ledgerResult.reason instanceof ApiError &&
+          ledgerResult.reason.status === 401
+        ) {
+          router.replace("/demo-login");
+          return;
+        }
+
+        setLedger(null);
+        setLedgerError("Couldn't load the payment ledger, try again.");
+      }
     });
 
     return () => {
@@ -350,6 +383,7 @@ function OrderDetailContent({ id }: { id: string }) {
 
   function handlePaymentsRetry() {
     setPaymentsError(null);
+    setLedgerError(null);
     setRelatedReloadToken((token) => token + 1);
   }
 
@@ -374,6 +408,13 @@ function OrderDetailContent({ id }: { id: string }) {
         variant: "success",
         text: actionSuccessMessages[event.type] ?? "Action completed.",
       });
+
+      if (
+        event.type === "approve_milestone" ||
+        event.type === "confirm_delivery"
+      ) {
+        setRelatedReloadToken((token) => token + 1);
+      }
     } catch (error: unknown) {
       if (error instanceof ApiError) {
         if (error.status === 401) {
@@ -791,6 +832,11 @@ function OrderDetailContent({ id }: { id: string }) {
                     milestone.id,
                   );
                   const latestChangeRequest = changeRequests.at(-1);
+                  const milestoneRelease = ledger?.entries.find(
+                    (entry) =>
+                      entry.type === "released" &&
+                      entry.milestoneId === milestone.id,
+                  );
                   const canReviewMilestone =
                     user.role === "buyer" &&
                     order.buyerId === user.id &&
@@ -848,6 +894,31 @@ function OrderDetailContent({ id }: { id: string }) {
                         </dd>
                       </div>
                     </dl>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                      <span className="text-xs text-ink-500">Release</span>
+                      {ledger ? (
+                        milestoneRelease ? (
+                          <>
+                            <Badge variant="success">
+                              Released{" "}
+                              {formatCurrency(
+                                milestoneRelease.amountKobo,
+                                order.currency,
+                              )}
+                            </Badge>
+                            <span className="text-xs text-ink-500">
+                              {formatDateTime(milestoneRelease.createdAt)}
+                            </span>
+                          </>
+                        ) : (
+                          <Badge variant="neutral">Not released</Badge>
+                        )
+                      ) : (
+                        <span className="text-xs text-ink-500">
+                          Release status unavailable.
+                        </span>
+                      )}
+                    </div>
                     {latestChangeRequest ? (
                       <Alert variant="warning" className="mt-3 space-y-1">
                         <p className="font-semibold text-ink-900">
@@ -1113,6 +1184,126 @@ function OrderDetailContent({ id }: { id: string }) {
             </p>
           </Card>
 
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-ink-900">
+                Payment ledger
+              </h2>
+              <Badge variant="warning">Simulated</Badge>
+            </div>
+
+            {ledgerError ? (
+              <div
+                className="space-y-2 rounded-lg border border-danger-600/20 bg-danger-50 px-3 py-2"
+                role="alert"
+              >
+                <p className="text-xs font-medium text-danger-700">
+                  {ledgerError}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handlePaymentsRetry}
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : null}
+
+            {ledger ? (
+              <>
+                <dl className="grid grid-cols-2 gap-3">
+                  <div>
+                    <dt className="text-xs text-ink-500">Held</dt>
+                    <dd className="mt-0.5 text-sm font-semibold text-ink-900">
+                      {formatCurrency(ledger.summary.heldKobo, order.currency)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-ink-500">Released</dt>
+                    <dd className="mt-0.5 text-sm font-semibold text-ink-900">
+                      {formatCurrency(
+                        ledger.summary.releasedKobo,
+                        order.currency,
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-ink-500">Refunded</dt>
+                    <dd className="mt-0.5 text-sm font-semibold text-ink-900">
+                      {formatCurrency(
+                        ledger.summary.refundedKobo,
+                        order.currency,
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-ink-500">Funded</dt>
+                    <dd className="mt-0.5 text-sm font-semibold text-ink-900">
+                      {formatCurrency(ledger.summary.fundedKobo, order.currency)}
+                    </dd>
+                  </div>
+                </dl>
+
+                {ledger.entries.length === 0 ? (
+                  <p className="text-sm text-ink-700">
+                    No ledger entries yet. Funding will add the first entry.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[28rem] text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-line text-xs text-ink-500">
+                          <th className="pb-2 pr-3 font-medium">Date</th>
+                          <th className="pb-2 pr-3 font-medium">Type</th>
+                          <th className="pb-2 pr-3 font-medium">Milestone</th>
+                          <th className="pb-2 text-right font-medium">
+                            Amount
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ledger.entries.map((entry) => (
+                          <tr
+                            key={entry.id}
+                            className="border-b border-line last:border-0"
+                          >
+                            <td className="py-2 pr-3 text-xs text-ink-500">
+                              {formatDateTime(entry.createdAt)}
+                            </td>
+                            <td className="py-2 pr-3 font-medium text-ink-900">
+                              {ledgerTypeLabels[entry.type]}
+                            </td>
+                            <td className="py-2 pr-3 text-ink-700">
+                              {entry.milestoneId
+                                ? getMilestoneTitle(order, entry.milestoneId) ??
+                                  entry.milestoneId
+                                : "Order balance"}
+                            </td>
+                            <td className="py-2 text-right font-medium text-ink-900">
+                              {formatCurrency(
+                                entry.amountKobo,
+                                order.currency,
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            ) : !ledgerError ? (
+              <p className="text-sm text-ink-700" role="status">
+                Loading ledger…
+              </p>
+            ) : null}
+
+            <p className="rounded-lg border border-warning-600/20 bg-warning-50 px-3 py-2 text-xs font-medium text-warning-700">
+              Simulated payment, no real money.
+            </p>
+          </Card>
+
           <Card className="space-y-3">
             <div>
               <h2 className="text-lg font-semibold text-ink-900">
@@ -1171,7 +1362,7 @@ function OrderDetailContent({ id }: { id: string }) {
                         </span>
                         {!isAvailable ? (
                           <span className="shrink-0 text-[11px] font-normal text-ink-500">
-                            Coming in {eventBlocks[event.type]}
+                            {eventAvailabilityLabel(event.type)}
                           </span>
                         ) : null}
                       </Button>
@@ -1182,9 +1373,9 @@ function OrderDetailContent({ id }: { id: string }) {
             )}
 
             <p className="border-t border-line pt-3 text-xs leading-5 text-ink-500">
-              Gate 1 enables milestone approval, simulated release and change
-              requests. Every action is re-checked by the server against the
-              state machine. Delivery and completion arrive in Gate 2.
+              Milestone approval, change requests, delivery and completion are
+              enabled. Every action is re-checked by the server against the
+              state machine. Disputes arrive in Block 7.
             </p>
           </Card>
         </div>

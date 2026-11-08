@@ -122,6 +122,19 @@ export type PaymentLedgerEntry = {
   createdAt: string;
 };
 
+export type PaymentLedgerSummary = {
+  fundedKobo: number;
+  releasedKobo: number;
+  refundedKobo: number;
+  heldKobo: number;
+};
+
+export type OrderPaymentLedger = {
+  orderId: string;
+  summary: PaymentLedgerSummary;
+  entries: PaymentLedgerEntry[];
+};
+
 export type PaymentEventStatus = "succeeded" | "failed";
 
 export type PaymentEventType =

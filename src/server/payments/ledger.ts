@@ -2,16 +2,12 @@ import { demoStore, type DemoStore } from "@/server/store";
 import type {
   PaymentLedgerEntry,
   PaymentLedgerEntryType,
+  PaymentLedgerSummary,
   PaymentRecord,
   PaymentType,
 } from "@/types";
 
-export type PaymentLedgerSummary = {
-  fundedKobo: number;
-  releasedKobo: number;
-  refundedKobo: number;
-  heldKobo: number;
-};
+export type { PaymentLedgerSummary } from "@/types";
 
 export type LedgerErrorCode =
   | "LEDGER_INVALID_AMOUNT"

@@ -1,5 +1,10 @@
 import { fetchJson, postJson } from "@/api/client";
-import type { Order, PaymentRecord, PaymentEventStatus } from "@/types";
+import type {
+  Order,
+  OrderPaymentLedger,
+  PaymentRecord,
+  PaymentEventStatus,
+} from "@/types";
 
 export type PaymentEventResponse = {
   processed: boolean;
@@ -17,6 +22,14 @@ export async function getPaymentsByOrderId(
 
 export async function getPayment(id: string): Promise<PaymentRecord> {
   return fetchJson<PaymentRecord>(`/api/payments/${encodeURIComponent(id)}`);
+}
+
+export async function getOrderLedger(
+  orderId: string,
+): Promise<OrderPaymentLedger> {
+  return fetchJson<OrderPaymentLedger>(
+    `/api/payments/ledger?orderId=${encodeURIComponent(orderId)}`,
+  );
 }
 
 export async function createOrderPayment(orderId: string): Promise<PaymentRecord> {

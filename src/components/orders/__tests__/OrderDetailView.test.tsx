@@ -73,6 +73,7 @@ vi.mock("@/api/orders", async (importOriginal) => {
 
 const paymentMocks = vi.hoisted(() => ({
   getPaymentsByOrderId: vi.fn(),
+  getOrderLedger: vi.fn(),
 }));
 
 vi.mock("@/api/payments", async (importOriginal) => {
@@ -80,6 +81,7 @@ vi.mock("@/api/payments", async (importOriginal) => {
   return {
     ...actual,
     getPaymentsByOrderId: paymentMocks.getPaymentsByOrderId,
+    getOrderLedger: paymentMocks.getOrderLedger,
   };
 });
 
@@ -115,6 +117,16 @@ beforeEach(() => {
   orderMocks.getOrder.mockResolvedValue(order);
   orderMocks.getEvidenceByOrderId.mockResolvedValue([]);
   paymentMocks.getPaymentsByOrderId.mockResolvedValue([]);
+  paymentMocks.getOrderLedger.mockResolvedValue({
+    orderId: "ord_1003",
+    summary: {
+      fundedKobo: 0,
+      releasedKobo: 0,
+      refundedKobo: 0,
+      heldKobo: 0,
+    },
+    entries: [],
+  });
 });
 
 afterEach(() => {
@@ -247,6 +259,104 @@ describe("order detail secondary data", () => {
     expect(
       screen.getAllByRole("button", { name: "Request changes" }).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("shows ledger totals, per-milestone releases and the ledger table", async () => {
+    paymentMocks.getOrderLedger.mockResolvedValue({
+      orderId: "ord_1003",
+      summary: {
+        fundedKobo: 9_500_000,
+        releasedKobo: 3_500_000,
+        refundedKobo: 0,
+        heldKobo: 6_000_000,
+      },
+      entries: [
+        {
+          id: "led_seed_1003_funding",
+          paymentReference: "pay_seed_1003_funding",
+          orderId: "ord_1003",
+          milestoneId: null,
+          type: "funded",
+          amountKobo: 9_500_000,
+          idempotencyKey: "funding:pay_seed_1003_funding",
+          createdAt: "2026-10-12T09:00:00.000Z",
+        },
+        {
+          id: "led_seed_1003_ms_1003_1",
+          paymentReference: "pay_seed_1003_ms_1003_1",
+          orderId: "ord_1003",
+          milestoneId: "ms_1003_1",
+          type: "released",
+          amountKobo: 3_500_000,
+          idempotencyKey: "release:ord_1003:ms_1003_1",
+          createdAt: "2026-10-24T09:10:00.000Z",
+        },
+      ],
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("Ankara Two-Piece")).toBeTruthy();
+    expect(screen.getByText("Payment ledger")).toBeTruthy();
+    expect(screen.getAllByText("₦60,000").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("₦35,000").length).toBeGreaterThan(0);
+    expect(screen.getByText("Order balance")).toBeTruthy();
+    expect(screen.getByText(/Released\s+₦35,000/)).toBeTruthy();
+    expect(screen.getByText("Not released")).toBeTruthy();
+  });
+
+  it("enables mark delivered for the seller when all milestones are approved", async () => {
+    if (!order?.agreement) {
+      throw new Error("Expected the seeded order.");
+    }
+
+    orderMocks.getOrder.mockResolvedValue({
+      ...order,
+      status: "in_progress",
+      agreement: {
+        ...order.agreement,
+        milestones: order.agreement.milestones.map((milestone) => ({
+          ...milestone,
+          status: "approved",
+          approvedAt: "2026-11-06T12:00:00.000Z",
+        })),
+      },
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("Ankara Two-Piece")).toBeTruthy();
+    const button = screen.getByRole("button", { name: /Mark delivered/ });
+
+    expect(button.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("enables confirm delivery for the buyer when the order is awaiting delivery", async () => {
+    if (!order?.agreement) {
+      throw new Error("Expected the seeded order.");
+    }
+
+    authMocks.getSession.mockResolvedValue(buyer);
+    orderMocks.getOrder.mockResolvedValue({
+      ...order,
+      status: "awaiting_delivery",
+      agreement: {
+        ...order.agreement,
+        milestones: order.agreement.milestones.map((milestone) => ({
+          ...milestone,
+          status: "approved",
+          approvedAt: "2026-11-06T12:00:00.000Z",
+        })),
+      },
+    });
+    userMocks.getUsers.mockResolvedValue([seller, buyer]);
+
+    renderDetail();
+
+    expect(await screen.findByText("Ankara Two-Piece")).toBeTruthy();
+    const button = screen.getByRole("button", { name: /Confirm delivery/ });
+
+    expect(button.hasAttribute("disabled")).toBe(false);
   });
 
   it("retries payments without reloading the order", async () => {

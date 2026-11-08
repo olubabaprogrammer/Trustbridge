@@ -1,8 +1,7 @@
 # TrustBridge — Progress
 
-**Current block:** Block 6 in progress (Gate 1 complete: milestone approval,
-simulated release and change requests) → next is **Gate 2: delivery,
-completion, ledger UI and proof**.
+**Current block:** Block 6 complete (approval, change requests, delivery,
+completion, ledger UI and proof) → next is **Block 7: disputes**.
 **Last updated:** 2026-11-08
 **Working branch:** `block-6-approval-and-release` (not pushed)
 
@@ -29,8 +28,8 @@ real money" label. One category for now: fashion orders.
       milestones; buyer accepts it.
 - [x] **Block 5 — Funding and evidence:** simulated funding, status timeline,
       milestone evidence submission.
-- [ ] **Block 6 — Approval and release:** milestone approval, delivery
-      confirmation, simulated release of funds. **First task: payment ledger.**
+- [x] **Block 6 — Approval and release:** milestone approval, change requests,
+      delivery confirmation, simulated release of funds, ledger UI and proof.
 - [ ] **Block 7 — Disputes:** disputes and independent reviewer decisions.
 - [ ] **Block 8 — Trust profile:** seller track record, public trust profile,
       simulated verification badge.
@@ -370,7 +369,26 @@ The boundary lives in `src/server/payments/`:
   change request prominently, and the change-request count.
 - Instrumentation fix committed separately.
 
-### Before a real provider
+## Block 6 Gate 2 — delivery, completion and ledger UI
+
+- Seller can mark a fully approved order delivered; buyer can then confirm
+  delivery, which moves the order to `completed`.
+- Confirming delivery asks the payment boundary for the remaining held balance.
+  If it is above zero, it releases through `paymentProvider.releaseFunds` before
+  saving completion. If it is zero, no release is needed.
+- `GET /api/payments/ledger?orderId=…` returns the derived summary and ledger
+  entries with 401/400/404/403 checks.
+- The order page shows held, released, refunded and funded amounts, per-milestone
+  release status, and a ledger table. The simulated-payment label stays.
+- Approval, change requests, mark delivered and confirm delivery are enabled.
+  Disputes stay disabled with “Coming in Block 7”.
+- Completion is retry-safe: if the remaining release succeeds but saving fails,
+  retrying finds held at zero and completes without releasing twice.
+- Proof: the full journey and every break-it case run through real route
+  handlers in `src/server/__tests__/block6Journey.test.ts`; delivery and remaining
+  balance are covered in `src/server/__tests__/deliveryCompletion.test.ts`.
+
+## Before a real provider
 
 1. `/api/payments/simulate` imports the simulated event creators directly and is
    available in production. A real provider must remove it or make it work only
@@ -660,6 +678,46 @@ npm run build
   a claim by the seller, not proof.” The buyer gets `200`; an unrelated seller
   gets `403`.
 
+## Verification recorded for Block 6
+
+- `npm test` — 21 test files, 210 tests pass.
+- `npm run lint` — passes.
+- `npx tsc --noEmit` — passes.
+- `npm run build` — passes with no warnings; `/api/payments/ledger` exists.
+- Production start without `PAYMENT_WEBHOOK_SECRET` — prints the required-secret
+  message and exits `1`.
+
+Full journey through real route handlers
+(`src/server/__tests__/block6Journey.test.ts`):
+
+1. Seller created a draft and sent the agreement — `201`, then `200`.
+2. Buyer accepted — `200`, order `awaiting_funding`.
+3. Buyer funded through `/api/orders/[id]/fund` and simulated success —
+   `201`, then `200`, order `in_progress`.
+4. Seller submitted evidence for milestone 1 — `200`.
+5. Buyer approved milestone 1 — `200`; one release entry.
+6. The same submit/approve pair passed for milestone 2 — `200`; second release.
+7. Seller marked delivered — `200`, order `awaiting_delivery`.
+8. Buyer confirmed delivery — `200`, order `completed`.
+9. Ledger: funded ₦1,000, released ₦1,000, refunded ₦0, held ₦0; three entries.
+
+Break-it results:
+
+- Approve before evidence — `409 GUARD_FAILED` / `MILESTONE_WRONG_STATUS`.
+- Approve as the seller — `403 NOT_ALLOWED_FOR_ROLE`.
+- Approve twice — first `200`, second `409 GUARD_FAILED` /
+  `MILESTONE_WRONG_STATUS`; one release.
+- Release twice — second signed release event returned `200` but wrote no second
+  ledger entry.
+- Confirm delivery before all milestones approved — `409 INVALID_TRANSITION`
+  from `in_progress`; the awaiting-delivery with unapproved milestones case also
+  returns `GUARD_FAILED` / `MILESTONES_NOT_APPROVED`.
+- Unrelated buyer approving — `403 ACTOR_NOT_PARTY`.
+- Forged release event — `401 INVALID_SIGNATURE`, no ledger entry.
+
+No Block 6 deliverable is missing. Remaining-balance release is covered with a
+fully approved `awaiting_delivery` order that still has held funds.
+
 ## Lessons learned
 
 - All automated tests passed while the app was unusable in a browser. The API
@@ -676,21 +734,22 @@ npm run build
 
 ## Leftovers and notes for the next session
 
-- The payment boundary refactor is on `payment-boundary-refactor`; it is not
-  pushed. Start Block 6 from the merged state unless the user asks to merge
-  first.
-- Payment release and refund are stubs behind `PaymentProvider`; Block 6 must
-  build the ledger and release path before either is usable.
+- Block 6 is complete on `block-6-approval-and-release`; it is not pushed. Merge
+  it into `main` only when asked.
+- `refund` is still a stub behind `PaymentProvider`; Block 7 must implement
+  refunds and disputes. Disputes are disabled in the UI.
+- The request-changes limit counts append-only audit entries. Evidence history
+  and all ledger entries are append-only.
+- Payment release, remaining-balance release and the ledger are implemented.
+  Replacing the simulated provider still has the pre-real-provider gaps listed
+  above.
 - Demo authentication is passwordless and temporary. Every demo-session and
   role check is marked `MOVE TO BACKEND`.
-- Order actions are enforced through the demo state machine; the seller can
-  submit milestone evidence from the order detail page.
-- Payment records are created by simulated funding and processed through
-  idempotent payment events; audit timelines are seeded separately in
-  `src/data/auditLogs.ts`.
+- Order actions are enforced through the demo state machine; approval, change
+  requests, delivery and completion are server-enforced.
 - `cacheComponents` and `partialPrefetching` are unchanged. Keep `usePathname`
   and `useParams` inside `<Suspense>`.
 - Vitest is installed and available through `npm test`.
 - The starter `README.md` and unused starter SVGs are still present; the README
   will be replaced in Block 10.
-- Start Block 6 by reading this file.
+- Start Block 7 by reading this file.

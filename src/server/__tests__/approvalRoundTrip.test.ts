@@ -232,6 +232,39 @@ describe("milestone changes and approval", () => {
     ).toBe("submitted");
   });
 
+  it("releases only once when two approvals are sent at the same time", async () => {
+    auth.getDemoUser.mockResolvedValue(buyer);
+
+    const [first, second] = await Promise.all([
+      performAction({ type: "approve_milestone", milestoneId }),
+      performAction({ type: "approve_milestone", milestoneId }),
+    ]);
+
+    expect([first.status, second.status]).toEqual(
+      expect.arrayContaining([200]),
+    );
+    expect(first.status === 200 || first.status === 409).toBe(true);
+    expect(second.status === 200 || second.status === 409).toBe(true);
+    expect(releasedEntries()).toHaveLength(1);
+    expect(
+      demoStore
+        .getPayments()
+        .filter(
+          (payment) =>
+            payment.orderId === orderId &&
+            payment.milestoneId === milestoneId &&
+            payment.type === "milestone_release",
+        ),
+    ).toHaveLength(1);
+    expect(
+      demoStore
+        .getOrder(orderId)
+        ?.agreement?.milestones.find(
+          (milestone) => milestone.id === milestoneId,
+        )?.status,
+    ).toBe("approved");
+  });
+
   it("retries approval without releasing twice when the first save fails", async () => {
     auth.getDemoUser.mockResolvedValue(buyer);
 

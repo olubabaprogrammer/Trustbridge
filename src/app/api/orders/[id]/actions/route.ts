@@ -2,6 +2,7 @@ import { transition, type TransitionErrorCode } from "@/domain/orderStateMachine
 import { formatCurrency } from "@/lib/format";
 import { getDemoUser } from "@/lib/demoSession";
 import {
+  getOrderPaymentLedger,
   paymentProvider,
   type ReleaseFundsErrorCode,
 } from "@/server/payments";
@@ -20,6 +21,8 @@ const actionEvents = [
   "submit_milestone",
   "approve_milestone",
   "request_milestone_changes",
+  "mark_delivered",
+  "confirm_delivery",
 ] as const;
 
 type ActionEvent = (typeof actionEvents)[number];
@@ -98,7 +101,7 @@ export async function POST(
     return Response.json(
       {
         error:
-          "That action is not available right now. Use send, accept, decline, cancel, submit evidence, approve or request changes.",
+          "That action is not available right now. Use send, accept, decline, cancel, submit evidence, approve, request changes, mark delivered or confirm delivery.",
         code: "EVENT_NOT_AVAILABLE",
       },
       { status: 400 },
@@ -292,6 +295,52 @@ export async function POST(
             order.currency,
           )} release for "${milestone.title}" succeeded, but the approval could not be saved. Retry "Approve milestone"; the retry will not release the money twice.`,
           code: "APPROVAL_SAVE_FAILED",
+        },
+        { status: 500 },
+      );
+    }
+  }
+
+  if (eventType === "confirm_delivery") {
+    const remainingHeldKobo = getOrderPaymentLedger(order.id).summary.heldKobo;
+
+    if (remainingHeldKobo > 0) {
+      const release = await paymentProvider.releaseFunds({
+        orderId: order.id,
+        milestoneId: null,
+        amountKobo: remainingHeldKobo,
+      });
+
+      if (!release.ok) {
+        return Response.json(
+          {
+            error: `Could not release the remaining ${formatCurrency(
+              remainingHeldKobo,
+              order.currency,
+            )} for order ${order.reference}. ${release.message} The order is still awaiting delivery confirmation, so it was not completed. Fix the cause and retry.`,
+            code: release.code,
+          },
+          { status: releaseStatusByErrorCode[release.code] },
+        );
+      }
+    }
+
+    try {
+      const savedOrder = demoStore.updateOrder(result.order);
+
+      return Response.json({
+        order: savedOrder,
+        auditEntry: result.auditEntry,
+        evidence,
+      });
+    } catch {
+      return Response.json(
+        {
+          error: `The remaining ${formatCurrency(
+            remainingHeldKobo,
+            order.currency,
+          )} release for order ${order.reference} succeeded, but completion could not be saved. Retry "Confirm delivery"; the retry will not release the money twice.`,
+          code: "COMPLETION_SAVE_FAILED",
         },
         { status: 500 },
       );
