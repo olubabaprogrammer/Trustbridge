@@ -4,6 +4,7 @@ import type { Order, PaymentEvent, PaymentRecord } from "@/types";
 export type ProcessPaymentEventOutcome =
   | { ok: true; processed: boolean; result: "funded"; order: Order }
   | { ok: true; processed: boolean; result: "failed"; order: Order }
+  | { ok: true; processed: boolean; result: "released"; order: Order }
   | {
       ok: true;
       processed: boolean;
@@ -58,6 +59,54 @@ export function processPaymentEvent(input: {
     };
   }
 
+  if (input.event.type === "release.succeeded") {
+    if (input.payment.type !== "milestone_release") {
+      return {
+        ok: false,
+        code: "PAYMENT_TYPE_MISMATCH",
+        message: "A release event requires a milestone release payment.",
+      };
+    }
+
+    if (input.payment.milestoneId) {
+      const milestone = input.order.agreement?.milestones.find(
+        (item) => item.id === input.payment?.milestoneId,
+      );
+
+      if (!milestone) {
+        return {
+          ok: false,
+          code: "MILESTONE_NOT_FOUND",
+          message: "The milestone for this release does not exist.",
+        };
+      }
+
+      if (milestone.amountKobo !== input.event.amountKobo) {
+        return {
+          ok: false,
+          code: "RELEASE_AMOUNT_MISMATCH",
+          message:
+            "A milestone release must equal that milestone's agreed amount.",
+        };
+      }
+    }
+
+    return {
+      ok: true,
+      processed: true,
+      result: "released",
+      order: input.order,
+    };
+  }
+
+  if (input.payment.type !== "funding") {
+    return {
+      ok: false,
+      code: "PAYMENT_TYPE_MISMATCH",
+      message: "A funding event requires a funding payment.",
+    };
+  }
+
   if (input.event.type === "funding.failed") {
     return { ok: true, processed: true, result: "failed", order: input.order };
   }
@@ -67,7 +116,12 @@ export function processPaymentEvent(input: {
     role: "buyer",
   };
 
-  const result = transition(input.order, { type: "fund_order" }, actor, new Date().toISOString());
+  const result = transition(
+    input.order,
+    { type: "fund_order" },
+    actor,
+    new Date().toISOString(),
+  );
 
   if (!result.ok) {
     return { ok: false, code: result.error.code, message: result.error.message };

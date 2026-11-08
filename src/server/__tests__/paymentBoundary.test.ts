@@ -14,6 +14,8 @@ const providerSpecificPatterns = [
   /@\/server\/payments\/simulatedProvider/,
   /@\/server\/payments\/webhook/,
   /@\/server\/payments\/config/,
+  /@\/server\/payments\/ledger/,
+  /@\/server\/payments\/paymentEvents/,
   /@\/server\/paymentWebhook/,
   /node:crypto/,
 ];

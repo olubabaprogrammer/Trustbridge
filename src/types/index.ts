@@ -107,9 +107,25 @@ export type PaymentType = "funding" | "milestone_release" | "refund";
 
 export type PaymentStatus = "pending" | "succeeded" | "failed";
 
+export type PaymentLedgerEntryType = "funded" | "released" | "refunded";
+
+export type PaymentLedgerEntry = {
+  id: string;
+  paymentReference: string;
+  orderId: string;
+  milestoneId: string | null;
+  type: PaymentLedgerEntryType;
+  amountKobo: number;
+  idempotencyKey: string;
+  createdAt: string;
+};
+
 export type PaymentEventStatus = "succeeded" | "failed";
 
-export type PaymentEventType = "funding.succeeded" | "funding.failed";
+export type PaymentEventType =
+  | "funding.succeeded"
+  | "funding.failed"
+  | "release.succeeded";
 
 export type PaymentEvent = {
   eventId: string;

@@ -25,16 +25,6 @@ describe("payment provider interface", () => {
     expect(payment.type).toBe("funding");
   });
 
-  it("has release stubs that are not implemented until Block 6", async () => {
-    await expect(
-      paymentProvider.releaseFunds({
-        paymentId: "pay_1",
-        orderId: "ord_test",
-        amountKobo: 100_000,
-      }),
-    ).rejects.toThrow("Block 6");
-  });
-
   it("has refund stubs that are not implemented until Block 7", async () => {
     await expect(
       paymentProvider.refund({

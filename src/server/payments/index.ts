@@ -9,5 +9,7 @@ export type {
   PaymentEventResult,
   PaymentProvider,
   RefundInput,
+  ReleaseFundsErrorCode,
   ReleaseFundsInput,
+  ReleaseFundsResult,
 } from "./provider";

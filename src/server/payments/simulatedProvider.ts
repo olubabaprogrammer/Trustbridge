@@ -2,11 +2,14 @@ import { randomUUID } from "node:crypto";
 import { demoStore } from "@/server/store";
 import type { PaymentEvent, PaymentEventStatus, PaymentRecord } from "@/types";
 import { signPaymentEvent } from "./config";
+import { paymentLedger } from "./ledger";
 import type {
   CreateFundingPaymentInput,
   PaymentEventDelivery,
   PaymentEventResult,
   PaymentProvider,
+  ReleaseFundsInput,
+  ReleaseFundsResult,
 } from "./provider";
 import { handlePaymentEvent } from "./webhook";
 
@@ -18,6 +21,23 @@ export function createSimulatedFundingEvent(
     eventId: randomUUID(),
     paymentReference: payment.reference,
     type: status === "succeeded" ? "funding.succeeded" : "funding.failed",
+    amountKobo: payment.amountKobo,
+    currency: payment.currency,
+    timestamp: new Date().toISOString(),
+  };
+  const rawBody = JSON.stringify(event);
+
+  return { rawBody, signature: signPaymentEvent(rawBody) };
+}
+
+export function createSimulatedReleaseEvent(payment: PaymentRecord): {
+  rawBody: string;
+  signature: string;
+} {
+  const event: PaymentEvent = {
+    eventId: randomUUID(),
+    paymentReference: payment.reference,
+    type: "release.succeeded",
     amountKobo: payment.amountKobo,
     currency: payment.currency,
     timestamp: new Date().toISOString(),
@@ -56,8 +76,141 @@ export const simulatedPaymentProvider: PaymentProvider = {
     return handlePaymentEvent(input);
   },
 
-  async releaseFunds(): Promise<never> {
-    throw new Error("releaseFunds is not implemented until Block 6.");
+  async releaseFunds(
+    input: ReleaseFundsInput,
+  ): Promise<ReleaseFundsResult> {
+    const order = demoStore.getOrder(input.orderId);
+
+    if (!order) {
+      return {
+        ok: false,
+        code: "ORDER_NOT_FOUND",
+        message: "The order for this release does not exist.",
+      };
+    }
+
+    if (!Number.isSafeInteger(input.amountKobo) || input.amountKobo <= 0) {
+      return {
+        ok: false,
+        code: "RELEASE_INVALID_AMOUNT",
+        message: "Release amounts must be positive whole kobo.",
+      };
+    }
+
+    const milestoneId = input.milestoneId ?? null;
+
+    if (milestoneId) {
+      const milestone = order.agreement?.milestones.find(
+        (item) => item.id === milestoneId,
+      );
+
+      if (!milestone) {
+        return {
+          ok: false,
+          code: "RELEASE_MILESTONE_NOT_FOUND",
+          message: `Milestone "${milestoneId}" is not on order ${order.reference}.`,
+        };
+      }
+
+      if (milestone.amountKobo !== input.amountKobo) {
+        return {
+          ok: false,
+          code: "RELEASE_AMOUNT_MISMATCH",
+          message: `Milestone "${milestone.title}" releases ${milestone.amountKobo} kobo, not ${input.amountKobo}.`,
+        };
+      }
+    }
+
+    const reference = milestoneId
+      ? `pay_release_${order.id}_${milestoneId}`
+      : `pay_release_${order.id}_remaining`;
+    const existing = demoStore.getPaymentByReference(reference);
+
+    if (existing?.status === "succeeded") {
+      if (existing.amountKobo !== input.amountKobo) {
+        return {
+          ok: false,
+          code: "RELEASE_AMOUNT_MISMATCH",
+          message: "This release was already completed for a different amount.",
+        };
+      }
+
+      return { ok: true, duplicate: true, payment: existing };
+    }
+
+    const fundingPayment = demoStore
+      .getPayments()
+      .find(
+        (payment) =>
+          payment.orderId === order.id &&
+          payment.type === "funding" &&
+          payment.status === "succeeded",
+      );
+
+    if (!fundingPayment) {
+      return {
+        ok: false,
+        code: "RELEASE_NOT_FUNDED",
+        message: `Order ${order.reference} has no succeeded funding payment to release.`,
+      };
+    }
+
+    const summary = paymentLedger.getSummary(order.id);
+
+    if (summary.heldKobo < input.amountKobo) {
+      return {
+        ok: false,
+        code: "RELEASE_EXCEEDS_HELD",
+        message: `Order ${order.reference} holds ${summary.heldKobo} kobo, which is less than the ${input.amountKobo} kobo release.`,
+      };
+    }
+
+    const now = new Date().toISOString();
+    const payment: PaymentRecord = existing
+      ? {
+          ...existing,
+          amountKobo: input.amountKobo,
+          currency: order.currency,
+          status: "pending",
+          eventId: null,
+          createdAt: now,
+        }
+      : {
+          id: reference,
+          orderId: order.id,
+          milestoneId,
+          type: "milestone_release",
+          amountKobo: input.amountKobo,
+          currency: order.currency,
+          status: "pending",
+          reference,
+          eventId: null,
+          simulated: true,
+          createdAt: now,
+        };
+    const savedPayment = existing
+      ? demoStore.updatePayment(payment)
+      : demoStore.createPayment(payment);
+    const { rawBody, signature } = createSimulatedReleaseEvent(savedPayment);
+    const eventResult = await handlePaymentEvent({ rawBody, signature });
+
+    if (eventResult.status !== 200) {
+      const body = eventResult.body as {
+        error?: string;
+        code?: string;
+      };
+
+      return {
+        ok: false,
+        code: "RELEASE_EVENT_REJECTED",
+        message: body.error ?? "The signed release event was rejected.",
+      };
+    }
+
+    const savedAfterEvent =
+      demoStore.getPaymentByReference(reference) ?? savedPayment;
+
+    return { ok: true, duplicate: false, payment: savedAfterEvent };
   },
 
   async refund(): Promise<never> {

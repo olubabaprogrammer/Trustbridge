@@ -1,7 +1,8 @@
-import { processPaymentEvent } from "@/server/paymentEvents";
 import { demoStore } from "@/server/store";
-import type { PaymentEvent } from "@/types";
+import type { PaymentEvent, PaymentLedgerEntry } from "@/types";
 import { isPaymentEventFresh, verifyPaymentEventSignature } from "./config";
+import { paymentLedger } from "./ledger";
+import { processPaymentEvent } from "./paymentEvents";
 import type { PaymentEventResult } from "./provider";
 
 const statusByErrorCode: Record<string, number> = {
@@ -9,10 +10,19 @@ const statusByErrorCode: Record<string, number> = {
   ORDER_NOT_FOUND: 404,
   PAYMENT_AMOUNT_MISMATCH: 400,
   PAYMENT_CURRENCY_MISMATCH: 400,
+  PAYMENT_TYPE_MISMATCH: 400,
+  MILESTONE_NOT_FOUND: 404,
+  RELEASE_AMOUNT_MISMATCH: 400,
   INVALID_TRANSITION: 409,
   NOT_ALLOWED_FOR_ROLE: 403,
   ACTOR_NOT_PARTY: 403,
   GUARD_FAILED: 409,
+  LEDGER_INVALID_AMOUNT: 400,
+  LEDGER_IDEMPOTENCY_CONFLICT: 409,
+  LEDGER_PAYMENT_NOT_FOUND: 404,
+  LEDGER_PAYMENT_NOT_SUCCEEDED: 409,
+  LEDGER_PAYMENT_MISMATCH: 400,
+  LEDGER_EXCEEDS_FUNDED: 409,
 };
 
 function invalidRequest(error: string): PaymentEventResult {
@@ -56,7 +66,8 @@ export async function handlePaymentEvent({
     typeof record.eventId !== "string" ||
     typeof record.paymentReference !== "string" ||
     (record.type !== "funding.succeeded" &&
-      record.type !== "funding.failed") ||
+      record.type !== "funding.failed" &&
+      record.type !== "release.succeeded") ||
     typeof record.amountKobo !== "number" ||
     typeof record.currency !== "string" ||
     typeof record.timestamp !== "string"
@@ -105,20 +116,86 @@ export async function handlePaymentEvent({
     };
   }
 
-  if (payment) {
-    payment.eventId = event.eventId;
-    payment.status =
-      event.type === "funding.succeeded" ? "succeeded" : "failed";
-    demoStore.updatePayment(payment);
-  }
-
   if (outcome.result === "failed") {
+    if (payment) {
+      payment.eventId = event.eventId;
+      payment.status = "failed";
+      demoStore.updatePayment(payment);
+    }
+
     return {
       status: 200,
       body: { processed: true, result: "failed", order: outcome.order },
     };
   }
 
+  if (!payment) {
+    return {
+      status: 404,
+      body: {
+        error: "No payment exists for this reference.",
+        code: "PAYMENT_NOT_FOUND",
+      },
+    };
+  }
+
+  payment.eventId = event.eventId;
+  payment.status = "succeeded";
+
+  if (outcome.result === "released") {
+    const releaseEntry: PaymentLedgerEntry = {
+      id: `led_${payment.reference}_released`,
+      paymentReference: payment.reference,
+      orderId: payment.orderId,
+      milestoneId: payment.milestoneId,
+      type: "released",
+      amountKobo: payment.amountKobo,
+      idempotencyKey: `release:${payment.orderId}:${payment.milestoneId ?? "order"}`,
+      createdAt: event.timestamp,
+    };
+    const releaseResult = paymentLedger.record({
+      entry: releaseEntry,
+      payment,
+    });
+
+    if (!releaseResult.ok) {
+      return {
+        status: statusByErrorCode[releaseResult.code] ?? 400,
+        body: { error: releaseResult.message, code: releaseResult.code },
+      };
+    }
+
+    demoStore.updatePayment(payment);
+
+    return {
+      status: 200,
+      body: { processed: true, result: "released", order: outcome.order },
+    };
+  }
+
+  const ledgerEntry: PaymentLedgerEntry = {
+    id: `led_${payment.reference}_funded`,
+    paymentReference: payment.reference,
+    orderId: payment.orderId,
+    milestoneId: payment.milestoneId,
+    type: "funded",
+    amountKobo: payment.amountKobo,
+    idempotencyKey: `funding:${payment.reference}`,
+    createdAt: event.timestamp,
+  };
+  const ledgerResult = paymentLedger.record({
+    entry: ledgerEntry,
+    payment,
+  });
+
+  if (!ledgerResult.ok) {
+    return {
+      status: statusByErrorCode[ledgerResult.code] ?? 400,
+      body: { error: ledgerResult.message, code: ledgerResult.code },
+    };
+  }
+
+  demoStore.updatePayment(payment);
   demoStore.updateOrder(outcome.order);
 
   return {

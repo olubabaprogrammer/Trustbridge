@@ -7,11 +7,23 @@ export type CreateFundingPaymentInput = {
 };
 
 export type ReleaseFundsInput = {
-  paymentId: string;
   orderId: string;
   milestoneId?: string | null;
   amountKobo: number;
 };
+
+export type ReleaseFundsErrorCode =
+  | "ORDER_NOT_FOUND"
+  | "RELEASE_INVALID_AMOUNT"
+  | "RELEASE_MILESTONE_NOT_FOUND"
+  | "RELEASE_AMOUNT_MISMATCH"
+  | "RELEASE_NOT_FUNDED"
+  | "RELEASE_EXCEEDS_HELD"
+  | "RELEASE_EVENT_REJECTED";
+
+export type ReleaseFundsResult =
+  | { ok: true; duplicate: boolean; payment: PaymentRecord }
+  | { ok: false; code: ReleaseFundsErrorCode; message: string };
 
 export type RefundInput = {
   paymentId: string;
@@ -35,6 +47,6 @@ export type PaymentEventResult = {
 export interface PaymentProvider {
   createFundingPayment(input: CreateFundingPaymentInput): Promise<PaymentRecord>;
   receiveEvent(input: PaymentEventDelivery): Promise<PaymentEventResult>;
-  releaseFunds(input: ReleaseFundsInput): Promise<never>;
+  releaseFunds(input: ReleaseFundsInput): Promise<ReleaseFundsResult>;
   refund(input: RefundInput): Promise<never>;
 }
