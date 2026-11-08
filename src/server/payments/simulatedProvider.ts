@@ -501,6 +501,8 @@ export const simulatedPaymentProvider: PaymentProvider = {
   },
 
   async refund(): Promise<never> {
-    throw new Error("refund is not implemented until Block 7.");
+    throw new Error(
+      "Arbitrary refunds are not allowed. Use refundDispute with a valid reviewer decision.",
+    );
   },
 };
