@@ -32,6 +32,7 @@ import { POST as openDisputeRoute } from "@/app/api/orders/[id]/disputes/route";
 import { POST as takeDisputeRoute } from "@/app/api/disputes/[id]/take/route";
 import { POST as disputeEvidenceRoute } from "@/app/api/disputes/[id]/evidence/route";
 import { getOrderPaymentLedger } from "@/server/payments";
+import { summarizeLedgerEntries } from "@/server/payments/ledger";
 import { demoStore } from "@/server/store";
 
 const TEST_SECRET = "test-payment-webhook-secret";
@@ -926,5 +927,53 @@ describe("dispute outcomes", () => {
     expect(stored?.outcome).toBe("withdrawn");
     expect(stored?.status).toBe("withdrawn");
     expect(stored?.decision?.outcome).toBe("withdrawn");
+  });
+});
+
+describe("seeded disputes", () => {
+  it("keeps every seeded dispute's ledger balanced and non-negative", () => {
+    const disputes = demoStore.getDisputes();
+
+    expect(disputes.length).toBeGreaterThanOrEqual(2);
+
+    for (const dispute of disputes) {
+      const entries = demoStore
+        .getLedgerEntries()
+        .filter((entry) => entry.orderId === dispute.orderId);
+      const summary = summarizeLedgerEntries(entries);
+
+      expect(
+        summary.fundedKobo - summary.releasedKobo - summary.refundedKobo,
+      ).toBe(summary.heldKobo);
+      expect(summary.heldKobo).toBeGreaterThanOrEqual(0);
+
+      const heldAtOpening = summarizeLedgerEntries(
+        entries.filter((entry) => entry.createdAt < dispute.createdAt),
+      ).heldKobo;
+
+      expect(heldAtOpening).toBe(dispute.heldAtOpeningKobo);
+    }
+  });
+
+  it("keeps the ord_1006 seed order, milestones and dispute consistent", () => {
+    const order = demoStore.getOrder("ord_1006");
+    const dispute = demoStore
+      .getDisputes()
+      .find((item) => item.orderId === "ord_1006");
+    const ledger = getOrderPaymentLedger("ord_1006");
+
+    expect(order?.status).toBe("cancelled");
+    expect(
+      order?.agreement?.milestones.map((milestone) => milestone.status),
+    ).toEqual(["approved", "closed_by_dispute"]);
+    expect(dispute?.status).toBe("resolved_buyer");
+    expect(dispute?.outcome).toBe("buyer_upheld");
+    expect(dispute?.heldAtOpeningKobo).toBe(4_500_000);
+    expect(ledger.summary).toEqual({
+      fundedKobo: 7_500_000,
+      releasedKobo: 3_000_000,
+      refundedKobo: 4_500_000,
+      heldKobo: 0,
+    });
   });
 });
