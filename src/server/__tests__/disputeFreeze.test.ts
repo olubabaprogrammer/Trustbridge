@@ -31,6 +31,7 @@ import {
 import { POST as openDisputeRoute } from "@/app/api/orders/[id]/disputes/route";
 import { POST as takeDisputeRoute } from "@/app/api/disputes/[id]/take/route";
 import { POST as disputeEvidenceRoute } from "@/app/api/disputes/[id]/evidence/route";
+import { transition } from "@/domain/orderStateMachine";
 import { getOrderPaymentLedger } from "@/server/payments";
 import { summarizeLedgerEntries } from "@/server/payments/ledger";
 import { demoStore } from "@/server/store";
@@ -975,5 +976,177 @@ describe("seeded disputes", () => {
       refundedKobo: 4_500_000,
       heldKobo: 0,
     });
+  });
+});
+
+describe("approval and dispute races", () => {
+  it("lets the approval finish first and freezes only the remaining held amount", async () => {
+    demoStore.createOrder({
+      id: "ord_race",
+      reference: "TB-RACE-2001",
+      buyerId: "usr_buyer_chiamaka",
+      sellerId: "usr_seller_amara",
+      businessId: "biz_amara",
+      title: "Race order",
+      description: "Approval and dispute race.",
+      quantity: 1,
+      totalAmountKobo: 6_000_000,
+      currency: "NGN",
+      status: "in_progress",
+      createdAt: "2026-11-01T00:00:00.000Z",
+      updatedAt: "2026-11-01T00:00:00.000Z",
+      agreement: {
+        id: "agr_race",
+        orderId: "ord_race",
+        acceptanceCriteria: "Criteria for the race order.",
+        cancellationTerms: "Cancel before funding.",
+        refundTerms: "Unapproved milestones are refunded.",
+        deliveryDeadline: "2026-12-31T23:59:59.999Z",
+        createdBySellerAt: "2026-10-01T00:00:00.000Z",
+        acceptedByBuyerAt: "2026-10-02T00:00:00.000Z",
+        milestones: [
+          {
+            id: "ms_race_a",
+            agreementId: "agr_race",
+            orderId: "ord_race",
+            position: 1,
+            title: "Milestone A",
+            description: "First milestone.",
+            amountKobo: 2_000_000,
+            dueDate: "2026-11-10T00:00:00.000Z",
+            status: "approved",
+            submittedAt: "2026-11-01T10:00:00.000Z",
+            approvedAt: "2026-11-02T10:00:00.000Z",
+          },
+          {
+            id: "ms_race_b",
+            agreementId: "agr_race",
+            orderId: "ord_race",
+            position: 2,
+            title: "Milestone B",
+            description: "Second milestone.",
+            amountKobo: 2_000_000,
+            dueDate: "2026-11-15T00:00:00.000Z",
+            status: "submitted",
+            submittedAt: "2026-11-05T10:00:00.000Z",
+            approvedAt: null,
+          },
+          {
+            id: "ms_race_c",
+            agreementId: "agr_race",
+            orderId: "ord_race",
+            position: 3,
+            title: "Milestone C",
+            description: "Third milestone.",
+            amountKobo: 2_000_000,
+            dueDate: "2026-11-20T00:00:00.000Z",
+            status: "pending",
+            submittedAt: null,
+            approvedAt: null,
+          },
+        ],
+      },
+    });
+
+    demoStore.createPayment({
+      id: "pay_race_funding",
+      orderId: "ord_race",
+      milestoneId: null,
+      type: "funding",
+      amountKobo: 6_000_000,
+      currency: "NGN",
+      status: "succeeded",
+      reference: "pay_race_funding",
+      eventId: "evt_race_funding",
+      simulated: true,
+      createdAt: "2026-11-01T00:00:00.000Z",
+    });
+    demoStore.appendLedgerEntry({
+      id: "led_race_funding",
+      paymentReference: "pay_race_funding",
+      orderId: "ord_race",
+      milestoneId: null,
+      type: "funded",
+      amountKobo: 6_000_000,
+      idempotencyKey: "funding:pay_race_funding",
+      createdAt: "2026-11-01T00:00:00.000Z",
+    });
+    demoStore.appendLedgerEntry({
+      id: "led_race_ms_a",
+      paymentReference: "pay_race_ms_a",
+      orderId: "ord_race",
+      milestoneId: "ms_race_a",
+      type: "released",
+      amountKobo: 2_000_000,
+      idempotencyKey: "release:ord_race:ms_race_a",
+      createdAt: "2026-11-02T10:00:00.000Z",
+    });
+
+    const order = demoStore.getOrder("ord_race");
+
+    if (!order) {
+      throw new Error("ord_race is missing");
+    }
+
+    const approved = transition(
+      order,
+      { type: "approve_milestone", milestoneId: "ms_race_b" },
+      { id: "usr_buyer_chiamaka", role: "buyer" },
+      "2026-11-06T10:00:00.000Z",
+    );
+
+    if (!approved.ok) {
+      throw new Error(approved.error.message);
+    }
+
+    demoStore.updateOrder(approved.order);
+
+    const release = await paymentProvider.releaseFunds({
+      orderId: "ord_race",
+      milestoneId: "ms_race_b",
+      amountKobo: 2_000_000,
+    });
+
+    expect(release.ok).toBe(true);
+
+    const opened = await openDispute({
+      orderId: "ord_race",
+      actor: { id: "usr_buyer_chiamaka", role: "buyer" },
+      reasonCategory: "work_not_delivered",
+      description: "The remaining work was not delivered.",
+      now: "2026-11-06T12:00:00.000Z",
+    });
+
+    expect(opened.ok).toBe(true);
+
+    const ledger = getOrderPaymentLedger("ord_race");
+    expect(ledger.summary.releasedKobo).toBe(4_000_000);
+    expect(ledger.summary.heldKobo).toBe(2_000_000);
+
+    if (opened.ok) {
+      expect(opened.dispute.heldAtOpeningKobo).toBe(2_000_000);
+      expect(ledger.summary.heldKobo).toBe(opened.dispute.heldAtOpeningKobo);
+    }
+  });
+
+  it("refuses the release when the dispute arrives first", async () => {
+    makeOpenDispute();
+
+    const releasedBefore = getOrderPaymentLedger("ord_1003").summary.releasedKobo;
+
+    const release = await paymentProvider.releaseFunds({
+      orderId: "ord_1003",
+      milestoneId: "ms_1003_2",
+      amountKobo: 6_000_000,
+    });
+
+    expect(release.ok).toBe(false);
+    if (!release.ok) {
+      expect(release.code).toBe("DISPUTE_OPEN");
+    }
+
+    const ledger = getOrderPaymentLedger("ord_1003");
+    expect(ledger.summary.releasedKobo).toBe(releasedBefore);
+    expect(ledger.summary.heldKobo).toBe(6_000_000);
   });
 });
