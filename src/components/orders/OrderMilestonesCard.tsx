@@ -1,0 +1,336 @@
+import type { Dispatch, SetStateAction } from "react";
+import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
+import { MilestoneStatusBadge } from "@/components/ui/MilestoneStatusBadge";
+import { Textarea } from "@/components/ui/Textarea";
+import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
+import type {
+  EvidenceItem,
+  Order,
+  OrderEvent,
+  OrderPaymentLedger,
+  User,
+} from "@/types";
+import {
+  getChangeRequests,
+  getEvidenceForMilestone,
+} from "@/components/orders/orderDetailHelpers";
+
+export function OrderMilestonesCard({
+  order,
+  user,
+  evidence,
+  ledger,
+  userNames,
+  evidenceDrafts,
+  changeRequestDrafts,
+  pendingActionKey,
+  canSubmitEvidence,
+  setEvidenceDrafts,
+  setChangeRequestDrafts,
+  handleAction,
+  handleRequestChanges,
+  handleSubmitMilestone,
+}: {
+  order: Order;
+  user: User;
+  evidence: EvidenceItem[];
+  ledger: OrderPaymentLedger | null;
+  userNames: Map<string, string>;
+  evidenceDrafts: Record<string, { note: string; url: string }>;
+  changeRequestDrafts: Record<string, string>;
+  pendingActionKey: string | null;
+  canSubmitEvidence: boolean;
+  setEvidenceDrafts: Dispatch<
+    SetStateAction<Record<string, { note: string; url: string }>>
+  >;
+  setChangeRequestDrafts: Dispatch<SetStateAction<Record<string, string>>>;
+  handleAction: (event: OrderEvent) => Promise<void>;
+  handleRequestChanges: (milestoneId: string) => Promise<void>;
+  handleSubmitMilestone: (milestoneId: string) => Promise<void>;
+}) {
+  const milestones = order.agreement?.milestones ?? [];
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-ink-900">
+          Milestones
+        </h2>
+        <Badge variant="neutral">{milestones.length}</Badge>
+      </div>
+
+      {milestones.length === 0 ? (
+        <p className="text-sm text-ink-700">No milestones yet.</p>
+      ) : (
+        <ol className="space-y-4">
+          {milestones.map((milestone) => {
+            const milestoneEvidence = getEvidenceForMilestone(
+              evidence,
+              milestone.id,
+            );
+            const changeRequests = getChangeRequests(
+              order,
+              milestone.id,
+            );
+            const latestChangeRequest = changeRequests.at(-1);
+            const milestoneRelease = ledger?.entries.find(
+              (entry) =>
+                entry.type === "released" &&
+                entry.milestoneId === milestone.id,
+            );
+            const canReviewMilestone =
+              user.role === "buyer" &&
+              order.buyerId === user.id &&
+              order.status === "in_progress" &&
+              milestone.status === "submitted";
+
+            return (
+              <li
+                key={milestone.id}
+                className="rounded-lg border border-line p-4"
+              >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-medium text-ink-500">
+                    Milestone {milestone.position}
+                  </p>
+                  <h3 className="mt-0.5 text-sm font-semibold text-ink-900">
+                    {milestone.title}
+                  </h3>
+                </div>
+                <MilestoneStatusBadge status={milestone.status} />
+              </div>
+              {milestone.description ? (
+                <p className="mt-2 text-sm leading-6 text-ink-700">
+                  {milestone.description}
+                </p>
+              ) : null}
+              <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm sm:grid-cols-4">
+                <div>
+                  <dt className="text-xs text-ink-500">Amount</dt>
+                  <dd className="mt-0.5 font-medium text-ink-900">
+                    {formatCurrency(milestone.amountKobo, order.currency)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-500">Due</dt>
+                  <dd className="mt-0.5 text-ink-700">
+                    {formatDate(milestone.dueDate)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-500">Submitted</dt>
+                  <dd className="mt-0.5 text-ink-700">
+                    {milestone.submittedAt
+                      ? formatDate(milestone.submittedAt)
+                      : "Not yet"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-500">Approved</dt>
+                  <dd className="mt-0.5 text-ink-700">
+                    {milestone.approvedAt
+                      ? formatDate(milestone.approvedAt)
+                      : "Not yet"}
+                  </dd>
+                </div>
+              </dl>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-xs text-ink-500">Release</span>
+                {ledger ? (
+                  milestoneRelease ? (
+                    <>
+                      <Badge variant="success">
+                        Released{" "}
+                        {formatCurrency(
+                          milestoneRelease.amountKobo,
+                          order.currency,
+                        )}
+                      </Badge>
+                      <span className="text-xs text-ink-500">
+                        {formatDateTime(milestoneRelease.createdAt)}
+                      </span>
+                    </>
+                  ) : (
+                    <Badge variant="neutral">Not released</Badge>
+                  )
+                ) : (
+                  <span className="text-xs text-ink-500">
+                    Release status unavailable.
+                  </span>
+                )}
+              </div>
+              {latestChangeRequest ? (
+                <Alert variant="warning" className="mt-3 space-y-1">
+                  <p className="font-semibold text-ink-900">
+                    Changes requested for &quot;{milestone.title}&quot;
+                  </p>
+                  <p className="font-normal text-ink-700">
+                    &quot;{latestChangeRequest.reason}&quot;
+                  </p>
+                  <p className="text-xs font-normal text-ink-600">
+                    {userNames.get(latestChangeRequest.actorId) ??
+                      "Buyer"}{" "}
+                    · {formatDateTime(latestChangeRequest.createdAt)} ·
+                    Change request {changeRequests.length} of 3
+                  </p>
+                </Alert>
+              ) : null}
+              {milestoneEvidence.length > 0 ? (
+                <div className="mt-3 space-y-2 rounded-lg border border-line p-3">
+                  <p className="text-xs font-medium text-ink-500">
+                    Evidence
+                  </p>
+                  <ol className="space-y-3">
+                    {milestoneEvidence.map((item, index) => (
+                      <li
+                        key={item.id}
+                        className="rounded-md border border-line bg-canvas/40 p-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-ink-700">
+                            Submission {index + 1}
+                          </p>
+                          <p className="text-xs text-ink-500">
+                            {formatDateTime(item.createdAt)}
+                          </p>
+                        </div>
+                        <p className="mt-1 text-sm leading-6 text-ink-700">
+                          {item.description}
+                        </p>
+                        {item.url ? (
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-1 inline-block text-sm font-medium text-brand-600 hover:text-brand-700"
+                          >
+                            {item.url}
+                          </a>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="text-xs leading-5 text-ink-500">
+                    Evidence is a claim by the seller, not proof.
+                  </p>
+                </div>
+              ) : milestone.status === "submitted" ? (
+                <div className="mt-3 space-y-2 rounded-lg border border-line p-3">
+                  <p className="text-xs font-medium text-ink-500">
+                    Evidence
+                  </p>
+                  <p className="text-sm text-ink-700">
+                    Evidence submitted for this milestone.
+                  </p>
+                  <p className="text-xs leading-5 text-ink-500">
+                    Evidence is a claim by the seller, not proof.
+                  </p>
+                </div>
+              ) : null}
+              {canReviewMilestone ? (
+                <div className="mt-3 space-y-2 rounded-lg border border-line p-3">
+                  <p className="text-xs font-medium text-ink-500">
+                    Buyer review
+                  </p>
+                  <Textarea
+                    label="Reason for changes"
+                    hint="Required only if you request changes. 1–2000 characters."
+                    value={changeRequestDrafts[milestone.id] ?? ""}
+                    onChange={(event) =>
+                      setChangeRequestDrafts((current) => ({
+                        ...current,
+                        [milestone.id]: event.target.value,
+                      }))
+                    }
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() =>
+                        void handleAction({
+                          type: "approve_milestone",
+                          milestoneId: milestone.id,
+                        })
+                      }
+                      disabled={pendingActionKey !== null}
+                    >
+                      {pendingActionKey ===
+                      `approve_milestone:${milestone.id}`
+                        ? "Approving…"
+                        : "Approve milestone"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleRequestChanges(milestone.id)}
+                      disabled={pendingActionKey !== null}
+                    >
+                      {pendingActionKey ===
+                      `request_milestone_changes:${milestone.id}`
+                        ? "Requesting…"
+                        : "Request changes"}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              {canSubmitEvidence &&
+              (milestone.status === "pending" ||
+                milestone.status === "in_progress") ? (
+                <div className="mt-3 space-y-2 rounded-lg border border-line p-3">
+                  <p className="text-xs font-medium text-ink-500">
+                    Submit evidence
+                  </p>
+                  <Textarea
+                    label="Evidence note"
+                    hint="Required. Describe the delivered work."
+                    value={evidenceDrafts[milestone.id]?.note ?? ""}
+                    onChange={(event) =>
+                      setEvidenceDrafts((current) => ({
+                        ...current,
+                        [milestone.id]: {
+                          note: event.target.value,
+                          url: current[milestone.id]?.url ?? "",
+                        },
+                      }))
+                    }
+                  />
+                  <Input
+                    label="Evidence link"
+                    hint="Optional. A link such as a photo or document."
+                    value={evidenceDrafts[milestone.id]?.url ?? ""}
+                    onChange={(event) =>
+                      setEvidenceDrafts((current) => ({
+                        ...current,
+                        [milestone.id]: {
+                          note: current[milestone.id]?.note ?? "",
+                          url: event.target.value,
+                        },
+                      }))
+                    }
+                  />
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleSubmitMilestone(milestone.id)}
+                    disabled={pendingActionKey !== null}
+                  >
+                    {pendingActionKey === milestone.id
+                      ? "Submitting…"
+                      : "Submit milestone"}
+                  </Button>
+                </div>
+              ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </Card>
+  );
+}
