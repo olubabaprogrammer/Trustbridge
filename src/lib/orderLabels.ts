@@ -41,6 +41,7 @@ export const orderEventLabels: Record<OrderEventType, string> = {
   fund_order: "Fund order (simulated)",
   start_milestone: "Start milestone",
   submit_milestone: "Submit milestone",
+  request_milestone_changes: "Request changes",
   approve_milestone: "Approve milestone",
   mark_delivered: "Mark delivered",
   confirm_delivery: "Confirm delivery",

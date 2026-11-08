@@ -168,6 +168,36 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.action).toBe("milestone.approved");
   });
 
+  it("requests changes for a submitted milestone and returns it to in progress", () => {
+    const order = orderInState("in_progress", ["submitted"]);
+    const result = expectSuccess(
+      transition(
+        order,
+        {
+          type: "request_milestone_changes",
+          milestoneId: "ms_1",
+          reason: "The hem is unfinished.",
+        },
+        buyerActor,
+        NOW,
+      ),
+    );
+
+    expect(result.order.status).toBe("in_progress");
+    expect(result.order.agreement?.milestones[0]?.status).toBe("in_progress");
+    expect(result.order.agreement?.milestones[0]?.submittedAt).toBeNull();
+    expect(result.order.agreement?.milestones[0]?.approvedAt).toBeNull();
+    expect(result.auditEntry).toMatchObject({
+      action: "milestone.changes_requested",
+      event: "request_milestone_changes",
+      milestoneId: "ms_1",
+      fromStatus: "in_progress",
+      toStatus: "in_progress",
+      reason: "The hem is unfinished.",
+    });
+    expect(result.auditEntry.description).toContain("The hem is unfinished.");
+  });
+
   it("marks a fully approved order as delivered", () => {
     const order = orderInState("in_progress", ["approved", "approved"]);
     const result = expectSuccess(
@@ -372,6 +402,57 @@ describe("role and ownership checks", () => {
         order,
         { type: "submit_milestone", milestoneId: "ms_1" },
         buyerActor,
+        NOW,
+      ),
+    );
+
+    expect(error.code).toBe("NOT_ALLOWED_FOR_ROLE");
+  });
+
+  it("rejects a seller requesting milestone changes", () => {
+    const error = expectFailure(
+      transition(
+        orderInState("in_progress", ["submitted"]),
+        {
+          type: "request_milestone_changes",
+          milestoneId: "ms_1",
+          reason: "Seller request.",
+        },
+        sellerActor,
+        NOW,
+      ),
+    );
+
+    expect(error.code).toBe("NOT_ALLOWED_FOR_ROLE");
+  });
+
+  it("rejects an unrelated buyer requesting milestone changes", () => {
+    const error = expectFailure(
+      transition(
+        orderInState("in_progress", ["submitted"]),
+        {
+          type: "request_milestone_changes",
+          milestoneId: "ms_1",
+          reason: "Unrelated buyer request.",
+        },
+        actorWithRole("usr_other_buyer", "buyer"),
+        NOW,
+      ),
+    );
+
+    expect(error.code).toBe("ACTOR_NOT_PARTY");
+  });
+
+  it("rejects a reviewer requesting milestone changes", () => {
+    const error = expectFailure(
+      transition(
+        orderInState("in_progress", ["submitted"]),
+        {
+          type: "request_milestone_changes",
+          milestoneId: "ms_1",
+          reason: "Reviewer request.",
+        },
+        reviewerActor,
         NOW,
       ),
     );
@@ -624,6 +705,23 @@ describe("guards", () => {
       guard: "MILESTONE_WRONG_STATUS",
     });
 
+    const changesError = expectFailure(
+      transition(
+        orderInState("in_progress", ["pending"]),
+        {
+          type: "request_milestone_changes",
+          milestoneId: "ms_1",
+          reason: "Not submitted yet.",
+        },
+        buyerActor,
+        NOW,
+      ),
+    );
+    expect(changesError).toMatchObject({
+      code: "GUARD_FAILED",
+      guard: "MILESTONE_WRONG_STATUS",
+    });
+
     const disputeError = expectFailure(
       transition(
         orderInState("in_progress", ["approved"]),
@@ -649,6 +747,90 @@ describe("guards", () => {
       code: "GUARD_FAILED",
       guard: "MILESTONE_WRONG_STATUS",
     });
+  });
+
+  it("requires a written reason for a change request", () => {
+    const order = orderInState("in_progress", ["submitted"]);
+    const missing = expectFailure(
+      transition(
+        order,
+        { type: "request_milestone_changes", milestoneId: "ms_1" },
+        buyerActor,
+        NOW,
+      ),
+    );
+
+    expect(missing).toMatchObject({
+      code: "GUARD_FAILED",
+      guard: "CHANGES_REASON_REQUIRED",
+    });
+
+    const tooLong = expectFailure(
+      transition(
+        order,
+        {
+          type: "request_milestone_changes",
+          milestoneId: "ms_1",
+          reason: "x".repeat(2001),
+        },
+        buyerActor,
+        NOW,
+      ),
+    );
+
+    expect(tooLong).toMatchObject({
+      code: "GUARD_FAILED",
+      guard: "CHANGES_REASON_TOO_LONG",
+    });
+  });
+
+  it("limits a milestone to three change requests counted from the audit log", () => {
+    const baseOrder = orderInState("in_progress", ["submitted"]);
+    const requestEntry = (index: number) =>
+      makeAuditEntry({
+        id: `aud_request_${index}`,
+        actorId: buyerActor.id,
+        actorRole: "buyer",
+        action: "milestone.changes_requested",
+        event: "request_milestone_changes",
+        description: `Change request ${index}`,
+        milestoneId: "ms_1",
+        fromStatus: "in_progress",
+        toStatus: "in_progress",
+        createdAt: `2026-11-0${index}T00:00:00.000Z`,
+      });
+
+    const allowed = transition(
+      { ...baseOrder, auditLog: [requestEntry(1), requestEntry(2)] },
+      {
+        type: "request_milestone_changes",
+        milestoneId: "ms_1",
+        reason: "Third request.",
+      },
+      buyerActor,
+      NOW,
+    );
+
+    expectSuccess(allowed);
+
+    const rejected = expectFailure(
+      transition(
+        { ...baseOrder, auditLog: [requestEntry(1), requestEntry(2), requestEntry(3)] },
+        {
+          type: "request_milestone_changes",
+          milestoneId: "ms_1",
+          reason: "Fourth request.",
+        },
+        buyerActor,
+        NOW,
+      ),
+    );
+
+    expect(rejected).toMatchObject({
+      code: "GUARD_FAILED",
+      guard: "CHANGES_LIMIT_REACHED",
+    });
+    expect(rejected.message).toContain("Approve it, or open a dispute in Block 7.");
   });
 
   it("rejects delivery while milestones are not all approved", () => {

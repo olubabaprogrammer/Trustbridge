@@ -94,11 +94,14 @@ const paymentStatuses: Record<
   },
 };
 
-const block4ActionTypes = new Set<OrderEventType>([
+const enabledActionTypes = new Set<OrderEventType>([
   "send_agreement",
   "accept_agreement",
   "decline_agreement",
   "cancel_order",
+  "submit_milestone",
+  "approve_milestone",
+  "request_milestone_changes",
 ]);
 
 const actionSuccessMessages: Partial<Record<OrderEventType, string>> = {
@@ -108,14 +111,18 @@ const actionSuccessMessages: Partial<Record<OrderEventType, string>> = {
   decline_agreement: "Agreement declined. The order is cancelled.",
   cancel_order: "Order cancelled.",
   submit_milestone: "Milestone submitted with evidence.",
+  approve_milestone:
+    "Milestone approved. The simulated release for this milestone is complete.",
+  request_milestone_changes: "Change request sent to the seller.",
 };
 
 function actionVariant(type: OrderEventType): ButtonVariant {
-  if (type === "send_agreement" || type === "accept_agreement") {
-    return "primary";
-  }
-
-  if (type === "submit_milestone") {
+  if (
+    type === "send_agreement" ||
+    type === "accept_agreement" ||
+    type === "submit_milestone" ||
+    type === "approve_milestone"
+  ) {
     return "primary";
   }
 
@@ -139,9 +146,10 @@ const eventBlocks: Record<OrderEventType, string> = {
   fund_order: "Block 5",
   start_milestone: "Block 5",
   submit_milestone: "Block 5",
+  request_milestone_changes: "Block 6",
   approve_milestone: "Block 6",
-  mark_delivered: "Block 6",
-  confirm_delivery: "Block 6",
+  mark_delivered: "Gate 2",
+  confirm_delivery: "Gate 2",
   open_dispute: "Block 7",
   resolve_dispute_release: "Block 7",
   resolve_dispute_refund: "Block 7",
@@ -181,11 +189,34 @@ function getMilestoneTitle(
   );
 }
 
-function findEvidence(
+function getEvidenceForMilestone(
   evidence: EvidenceItem[],
   milestoneId: string,
-): EvidenceItem | undefined {
-  return evidence.find((item) => item.milestoneId === milestoneId);
+): EvidenceItem[] {
+  return evidence
+    .filter((item) => item.milestoneId === milestoneId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+type ChangeRequest = {
+  reason: string;
+  actorId: string;
+  createdAt: string;
+};
+
+function getChangeRequests(order: Order, milestoneId: string): ChangeRequest[] {
+  return [...(order.auditLog ?? [])]
+    .filter(
+      (entry) =>
+        entry.event === "request_milestone_changes" &&
+        entry.milestoneId === milestoneId,
+    )
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((entry) => ({
+      reason: entry.reason ?? entry.description,
+      actorId: entry.actorId,
+      createdAt: entry.createdAt,
+    }));
 }
 
 export function OrderDetailView() {
@@ -219,6 +250,9 @@ function OrderDetailContent({ id }: { id: string }) {
   const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
   const [evidenceDrafts, setEvidenceDrafts] = useState<
     Record<string, { note: string; url: string }>
+  >({});
+  const [changeRequestDrafts, setChangeRequestDrafts] = useState<
+    Record<string, string>
   >({});
 
   useEffect(() => {
@@ -332,6 +366,7 @@ function OrderDetailContent({ id }: { id: string }) {
       const response = await applyOrderAction(order.id, {
         type: event.type,
         milestoneId: event.milestoneId,
+        reason: event.reason,
       });
 
       setOrder(response.order);
@@ -522,6 +557,70 @@ function OrderDetailContent({ id }: { id: string }) {
     }
   }
 
+  async function handleRequestChanges(milestoneId: string) {
+    if (!order) {
+      return;
+    }
+
+    const title = getMilestoneTitle(order, milestoneId) ?? "this milestone";
+    const reason = (changeRequestDrafts[milestoneId] ?? "").trim();
+
+    if (reason.length === 0) {
+      setActionMessage({
+        variant: "error",
+        text: `Add a reason before requesting changes to "${title}". The reason must be 1–2000 characters.`,
+      });
+      return;
+    }
+
+    if (reason.length > 2000) {
+      setActionMessage({
+        variant: "error",
+        text: `Shorten the reason for "${title}" to 2000 characters or fewer; this one is ${reason.length}.`,
+      });
+      return;
+    }
+
+    setPendingActionKey(`request_milestone_changes:${milestoneId}`);
+    setActionMessage(null);
+
+    try {
+      const response = await applyOrderAction(order.id, {
+        type: "request_milestone_changes",
+        milestoneId,
+        reason,
+      });
+
+      setOrder(response.order);
+      setChangeRequestDrafts((current) => {
+        const next = { ...current };
+        delete next[milestoneId];
+        return next;
+      });
+      setActionMessage({
+        variant: "success",
+        text:
+          actionSuccessMessages.request_milestone_changes ??
+          "Change request sent to the seller.",
+      });
+    } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 401) {
+        router.replace("/demo-login");
+        return;
+      }
+
+      setActionMessage({
+        variant: "error",
+        text:
+          error instanceof ApiError
+            ? error.message
+            : "Could not request changes. Please try again.",
+      });
+    } finally {
+      setPendingActionKey(null);
+    }
+  }
+
   const userNames = new Map(users.map((item) => [item.id, item.fullName]));
   const milestones = order.agreement?.milestones ?? [];
   const buyerName = userNames.get(order.buyerId) ?? "Unknown buyer";
@@ -682,11 +781,27 @@ function OrderDetailContent({ id }: { id: string }) {
               <p className="text-sm text-ink-700">No milestones yet.</p>
             ) : (
               <ol className="space-y-4">
-                {milestones.map((milestone) => (
-                  <li
-                    key={milestone.id}
-                    className="rounded-lg border border-line p-4"
-                  >
+                {milestones.map((milestone) => {
+                  const milestoneEvidence = getEvidenceForMilestone(
+                    evidence,
+                    milestone.id,
+                  );
+                  const changeRequests = getChangeRequests(
+                    order,
+                    milestone.id,
+                  );
+                  const latestChangeRequest = changeRequests.at(-1);
+                  const canReviewMilestone =
+                    user.role === "buyer" &&
+                    order.buyerId === user.id &&
+                    order.status === "in_progress" &&
+                    milestone.status === "submitted";
+
+                  return (
+                    <li
+                      key={milestone.id}
+                      className="rounded-lg border border-line p-4"
+                    >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="text-xs font-medium text-ink-500">
@@ -733,35 +848,119 @@ function OrderDetailContent({ id }: { id: string }) {
                         </dd>
                       </div>
                     </dl>
-                    {milestone.status === "submitted" ? (
+                    {latestChangeRequest ? (
+                      <Alert variant="warning" className="mt-3 space-y-1">
+                        <p className="font-semibold text-ink-900">
+                          Changes requested for &quot;{milestone.title}&quot;
+                        </p>
+                        <p className="font-normal text-ink-700">
+                          &quot;{latestChangeRequest.reason}&quot;
+                        </p>
+                        <p className="text-xs font-normal text-ink-600">
+                          {userNames.get(latestChangeRequest.actorId) ??
+                            "Buyer"}{" "}
+                          · {formatDateTime(latestChangeRequest.createdAt)} ·
+                          Change request {changeRequests.length} of 3
+                        </p>
+                      </Alert>
+                    ) : null}
+                    {milestoneEvidence.length > 0 ? (
                       <div className="mt-3 space-y-2 rounded-lg border border-line p-3">
                         <p className="text-xs font-medium text-ink-500">
                           Evidence
                         </p>
-                        {findEvidence(evidence, milestone.id) ? (
-                          <>
-                            <p className="text-sm leading-6 text-ink-700">
-                              {findEvidence(evidence, milestone.id)?.description}
-                            </p>
-                            {findEvidence(evidence, milestone.id)?.url ? (
-                              <a
-                                href={findEvidence(evidence, milestone.id)?.url ?? undefined}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-sm font-medium text-brand-600 hover:text-brand-700"
-                              >
-                                {findEvidence(evidence, milestone.id)?.url}
-                              </a>
-                            ) : null}
-                          </>
-                        ) : (
-                          <p className="text-sm text-ink-700">
-                            Evidence submitted for this milestone.
-                          </p>
-                        )}
+                        <ol className="space-y-3">
+                          {milestoneEvidence.map((item, index) => (
+                            <li
+                              key={item.id}
+                              className="rounded-md border border-line bg-canvas/40 p-2"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs font-semibold text-ink-700">
+                                  Submission {index + 1}
+                                </p>
+                                <p className="text-xs text-ink-500">
+                                  {formatDateTime(item.createdAt)}
+                                </p>
+                              </div>
+                              <p className="mt-1 text-sm leading-6 text-ink-700">
+                                {item.description}
+                              </p>
+                              {item.url ? (
+                                <a
+                                  href={item.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="mt-1 inline-block text-sm font-medium text-brand-600 hover:text-brand-700"
+                                >
+                                  {item.url}
+                                </a>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ol>
                         <p className="text-xs leading-5 text-ink-500">
                           Evidence is a claim by the seller, not proof.
                         </p>
+                      </div>
+                    ) : milestone.status === "submitted" ? (
+                      <div className="mt-3 space-y-2 rounded-lg border border-line p-3">
+                        <p className="text-xs font-medium text-ink-500">
+                          Evidence
+                        </p>
+                        <p className="text-sm text-ink-700">
+                          Evidence submitted for this milestone.
+                        </p>
+                        <p className="text-xs leading-5 text-ink-500">
+                          Evidence is a claim by the seller, not proof.
+                        </p>
+                      </div>
+                    ) : null}
+                    {canReviewMilestone ? (
+                      <div className="mt-3 space-y-2 rounded-lg border border-line p-3">
+                        <p className="text-xs font-medium text-ink-500">
+                          Buyer review
+                        </p>
+                        <Textarea
+                          label="Reason for changes"
+                          hint="Required only if you request changes. 1–2000 characters."
+                          value={changeRequestDrafts[milestone.id] ?? ""}
+                          onChange={(event) =>
+                            setChangeRequestDrafts((current) => ({
+                              ...current,
+                              [milestone.id]: event.target.value,
+                            }))
+                          }
+                        />
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() =>
+                              void handleAction({
+                                type: "approve_milestone",
+                                milestoneId: milestone.id,
+                              })
+                            }
+                            disabled={pendingActionKey !== null}
+                          >
+                            {pendingActionKey ===
+                            `approve_milestone:${milestone.id}`
+                              ? "Approving…"
+                              : "Approve milestone"}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleRequestChanges(milestone.id)}
+                            disabled={pendingActionKey !== null}
+                          >
+                            {pendingActionKey ===
+                            `request_milestone_changes:${milestone.id}`
+                              ? "Requesting…"
+                              : "Request changes"}
+                          </Button>
+                        </div>
                       </div>
                     ) : null}
                     {canSubmitEvidence &&
@@ -811,8 +1010,9 @@ function OrderDetailContent({ id }: { id: string }) {
                         </Button>
                       </div>
                     ) : null}
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ol>
             )}
           </Card>
@@ -932,9 +1132,7 @@ function OrderDetailContent({ id }: { id: string }) {
               <ul className="space-y-2">
                 {availableEvents.map((event) => {
                   const eventKey = `${event.type}:${event.milestoneId ?? "order"}`;
-                  const isAvailable =
-                    block4ActionTypes.has(event.type) ||
-                    event.type === "submit_milestone";
+                  const isAvailable = enabledActionTypes.has(event.type);
                   const isPending = pendingActionKey === eventKey;
                   const isBusy = pendingActionKey !== null;
                   const milestoneTitle = getMilestoneTitle(
@@ -960,6 +1158,11 @@ function OrderDetailContent({ id }: { id: string }) {
                             return;
                           }
 
+                          if (event.type === "request_milestone_changes") {
+                            handleRequestChanges(event.milestoneId ?? "");
+                            return;
+                          }
+
                           void handleAction(event);
                         }}
                       >
@@ -979,10 +1182,9 @@ function OrderDetailContent({ id }: { id: string }) {
             )}
 
             <p className="border-t border-line pt-3 text-xs leading-5 text-ink-500">
-              Block 4 enables send, accept, decline and cancel; Block 5 enables
-              milestone evidence submission. Every action is re-checked by the
-              server against the state machine. Funding and delivery arrive in
-              later blocks.
+              Gate 1 enables milestone approval, simulated release and change
+              requests. Every action is re-checked by the server against the
+              state machine. Delivery and completion arrive in Gate 2.
             </p>
           </Card>
         </div>

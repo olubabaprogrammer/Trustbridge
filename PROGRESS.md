@@ -1,10 +1,10 @@
 # TrustBridge — Progress
 
-**Current block:** Block 5 complete (payment boundary check-up done) → next is
-**Block 6: Approval and release**.
-**Last updated:** 2026-11-07
-**Working branch:** `ux/order-form-messages` (order-form validation messages;
-not pushed)
+**Current block:** Block 6 in progress (Gate 1 complete: milestone approval,
+simulated release and change requests) → next is **Gate 2: delivery,
+completion, ledger UI and proof**.
+**Last updated:** 2026-11-08
+**Working branch:** `block-6-approval-and-release` (not pushed)
 
 ## Project summary
 
@@ -340,20 +340,62 @@ The boundary lives in `src/server/payments/`:
 - `provider.ts` defines `PaymentProvider`; `simulatedProvider.ts` is the current
   implementation; `config.ts` owns HMAC-SHA256 signing/verification and the
   replay window; `webhook.ts` applies signed events.
-- **Implemented today:** create a funding payment and receive signed events. The
-  checkout simulates the provider through the server-only
-  `/api/payments/simulate` route.
-- **Still stubs, not working:** `releaseFunds` throws until Block 6; `refund`
-  throws until Block 7. Do not assume either is implemented.
+- **Implemented today:** create a funding payment, receive signed events, write
+  the append-only ledger, and release milestone funds. The checkout simulates
+  the provider through the server-only `/api/payments/simulate` route.
+- **Still a stub, not working:** `refund` throws until Block 7.
 - Events carry `eventId`, `paymentReference`, `type`, `amountKobo`, `currency`,
   `timestamp`, and an `x-payment-signature` header. The handler rejects
   missing/wrong signatures and stale timestamps, then still checks reference,
   amount, currency and duplicates.
 - `PAYMENT_WEBHOOK_SECRET` is required in production; development uses a logged
-  fallback. See `.env.example`.
+  fallback. `next start` exits with code 1 if the secret is missing. See
+  `.env.example`.
+- The payment config is dynamically imported by `instrumentation.ts` after the
+  Edge/build guards, so the Edge instrumentation bundle no longer loads
+  `node:crypto` or `process.exit`; the build warnings are gone.
 - The review that led to this boundary is `docs/PAYMENT-CHECKUP.md`.
-- **First task of Block 6: build the payment ledger** (held/released/refunded
-  amounts and idempotent records) before wiring release actions.
+
+## Block 6 Gate 1 — approval and change requests
+
+- Buyer can request changes on a submitted milestone with a written reason
+  (1–2000 characters). The order stays `in_progress`; the milestone returns to
+  `in_progress`; evidence history stays.
+- A milestone allows three change requests, counted from append-only audit
+  entries. The fourth is rejected with `CHANGES_LIMIT_REACHED`.
+- Buyer approval runs the state machine, requests release through
+  `paymentProvider.releaseFunds`, and saves the approval only after release
+  succeeds. A failed save is retried idempotently without a second release.
+- The detail page shows every evidence submission oldest first, the latest
+  change request prominently, and the change-request count.
+- Instrumentation fix committed separately.
+
+### Before a real provider
+
+1. `/api/payments/simulate` imports the simulated event creators directly and is
+   available in production. A real provider must remove it or make it work only
+   when the configured provider is simulated (Block 10).
+2. `paymentProvider` is hardcoded to `simulatedPaymentProvider`; replacing it is
+   a deliberate one-line swap, not runtime provider selection.
+3. `webhook.ts`, `ledger.ts` and `simulatedProvider.ts` import `demoStore`
+   directly. Ledger and provider logic are isolated, but storage is not
+   abstracted until Block 9.
+4. Internal event names (`funding.succeeded`, `release.succeeded`) and the
+   HTTP-shaped event result need an adapter mapping a real provider's events to
+   this contract.
+5. `releaseFunds` currently assumes synchronous completion. In a real provider,
+   release may be pending and resolved later by webhook; approval must tolerate
+   a pending release and must not save approval prematurely.
+6. `PaymentRecord.simulated`, seeded payments and the checkout simulation UI are
+   demo-only. Demo and seed payments are simulated-only.
+7. The checkout UI calls `/api/payments/simulate`; a real provider would use a
+   hosted checkout.
+8. In a real provider, release may be pending. Approval must not assume the
+   ledger entry exists immediately after `releaseFunds` returns.
+9. **Block 10:** the simulation route must only work when the provider is
+   simulated.
+10. Demo and seed payments are simulated-only; do not treat them as real
+    payment records when a real provider is added.
 
 ## Tech stack and decisions
 

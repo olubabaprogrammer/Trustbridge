@@ -10,6 +10,7 @@ import type {
 export type OrderActionRequest = {
   type: OrderEventType;
   milestoneId?: string;
+  reason?: string;
   evidence?: { note: string; url?: string };
 };
 

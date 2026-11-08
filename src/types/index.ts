@@ -44,6 +44,7 @@ export type OrderEventType =
   | "fund_order"
   | "start_milestone"
   | "submit_milestone"
+  | "request_milestone_changes"
   | "approve_milestone"
   | "mark_delivered"
   | "confirm_delivery"
@@ -55,6 +56,7 @@ export type OrderEventType =
 export type OrderEvent = {
   type: OrderEventType;
   milestoneId?: string;
+  reason?: string;
 };
 
 export type CurrencyCode = "NGN";
@@ -194,6 +196,7 @@ export type AuditAction =
   | "payment.funded"
   | "milestone.started"
   | "milestone.submitted"
+  | "milestone.changes_requested"
   | "milestone.approved"
   | "delivery.marked"
   | "delivery.confirmed"
@@ -213,6 +216,7 @@ export type AuditLogEntry = {
   milestoneId: string | null;
   fromStatus: OrderStatus | null;
   toStatus: OrderStatus | null;
+  reason?: string;
   createdAt: string;
 };
 

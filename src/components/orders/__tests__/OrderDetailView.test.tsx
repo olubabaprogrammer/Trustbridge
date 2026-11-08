@@ -11,7 +11,12 @@ import { ApiError } from "@/api/client";
 import { OrderDetailView } from "@/components/orders/OrderDetailView";
 import { CurrentUserProvider } from "@/components/providers/CurrentUserProvider";
 import { orders } from "@/data/orders";
-import type { User } from "@/types";
+import { formatDateTime } from "@/lib/format";
+import type {
+  EvidenceItem,
+  Order,
+  User,
+} from "@/types";
 
 const router = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -91,6 +96,15 @@ const seller: User = {
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
+const buyer: User = {
+  id: "usr_buyer_chiamaka",
+  fullName: "Chiamaka Eze",
+  email: "chiamaka.eze@example.com",
+  role: "buyer",
+  businessId: null,
+  createdAt: "2026-01-14T14:20:00.000Z",
+};
+
 const order = orders.find((item) => item.id === "ord_1003");
 
 beforeEach(() => {
@@ -140,6 +154,99 @@ describe("order detail secondary data", () => {
 
     expect(await screen.findByText("Ankara Two-Piece")).toBeTruthy();
     expect(screen.queryByText("Order not found")).toBeNull();
+  });
+
+  it("shows every submission, dates and the latest change request", async () => {
+    if (!order) {
+      throw new Error("Expected the seeded order.");
+    }
+
+    const evidence: EvidenceItem[] = [
+      {
+        id: "evi_1003_2_1",
+        orderId: "ord_1003",
+        milestoneId: "ms_1003_2",
+        submittedBy: seller.id,
+        type: "note",
+        title: "Sewing and finishing",
+        description: "Evidence A",
+        url: null,
+        createdAt: "2026-11-05T09:00:00.000Z",
+      },
+      {
+        id: "evi_1003_2_2",
+        orderId: "ord_1003",
+        milestoneId: "ms_1003_2",
+        submittedBy: seller.id,
+        type: "note",
+        title: "Sewing and finishing",
+        description: "Evidence B",
+        url: null,
+        createdAt: "2026-11-06T09:00:00.000Z",
+      },
+    ];
+    const orderWithChanges: Order = {
+      ...order,
+      auditLog: [
+        {
+          id: "aud_request_1",
+          orderId: "ord_1003",
+          actorId: buyer.id,
+          actorRole: "buyer",
+          action: "milestone.changes_requested",
+          event: "request_milestone_changes",
+          description:
+            'Buyer requested changes to milestone "Sewing and finishing": The hem is unfinished.',
+          milestoneId: "ms_1003_2",
+          fromStatus: "in_progress",
+          toStatus: "in_progress",
+          reason: "The hem is unfinished.",
+          createdAt: "2026-11-06T12:00:00.000Z",
+        },
+      ],
+    };
+
+    orderMocks.getOrder.mockResolvedValue(orderWithChanges);
+    orderMocks.getEvidenceByOrderId.mockResolvedValue(evidence);
+    userMocks.getUsers.mockResolvedValue([seller, buyer]);
+
+    renderDetail();
+
+    expect(await screen.findByText("Ankara Two-Piece")).toBeTruthy();
+    expect(screen.getByText("Submission 1")).toBeTruthy();
+    expect(screen.getByText("Submission 2")).toBeTruthy();
+    expect(screen.getByText("Evidence A")).toBeTruthy();
+    expect(screen.getByText("Evidence B")).toBeTruthy();
+    expect(screen.getByText(formatDateTime(evidence[0].createdAt))).toBeTruthy();
+    expect(screen.getByText(formatDateTime(evidence[1].createdAt))).toBeTruthy();
+    expect(
+      screen.getByText(/Changes requested for "Sewing and finishing"/),
+    ).toBeTruthy();
+    expect(screen.getByText(/"The hem is unfinished\."/)).toBeTruthy();
+    expect(screen.getAllByText(/Chiamaka Eze/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Change request 1 of 3/)).toBeTruthy();
+  });
+
+  it("shows the buyer review controls for a submitted milestone", async () => {
+    if (!order) {
+      throw new Error("Expected the seeded order.");
+    }
+
+    authMocks.getSession.mockResolvedValue(buyer);
+    orderMocks.getOrder.mockResolvedValue(order);
+    userMocks.getUsers.mockResolvedValue([seller, buyer]);
+
+    renderDetail();
+
+    expect(await screen.findByText("Ankara Two-Piece")).toBeTruthy();
+    expect(screen.getByText("Buyer review")).toBeTruthy();
+    expect(screen.getByLabelText(/Reason for changes/)).toBeTruthy();
+    expect(
+      screen.getAllByRole("button", { name: "Approve milestone" }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("button", { name: "Request changes" }).length,
+    ).toBeGreaterThan(0);
   });
 
   it("retries payments without reloading the order", async () => {
