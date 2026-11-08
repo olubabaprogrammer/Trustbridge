@@ -53,6 +53,19 @@ export async function POST(
     );
   }
 
+  const existingPendingPayment = demoStore
+    .getPayments()
+    .find(
+      (payment) =>
+        payment.orderId === order.id &&
+        payment.type === "funding" &&
+        payment.status === "pending",
+    );
+
+  if (existingPendingPayment) {
+    return Response.json(existingPendingPayment, { status: 200 });
+  }
+
   const savedPayment = await paymentProvider.createFundingPayment({
     orderId: order.id,
     amountKobo: order.totalAmountKobo,

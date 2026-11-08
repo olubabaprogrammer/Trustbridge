@@ -272,4 +272,30 @@ describe("POST /api/orders/[id]/fund", () => {
     expect(body.amountKobo).toBe(order1002.totalAmountKobo);
     expect(body.payment).toBeUndefined();
   });
+
+  it("reuses an existing pending funding payment instead of creating another", async () => {
+    mocks.getDemoUser.mockResolvedValue({
+      ...buyer,
+      id: order1002.buyerId,
+    });
+    mocks.store.getOrder.mockReturnValue(order1002);
+    const pendingPayment: PaymentRecord = {
+      ...payment1002,
+      id: "pay_pending_1002",
+      reference: "pay_ref_pending_1002",
+      status: "pending",
+      eventId: null,
+    };
+    mocks.store.getPayments.mockReturnValue([pendingPayment]);
+    mocks.store.createPayment.mockImplementation(
+      (payment: PaymentRecord) => payment,
+    );
+
+    const response = await call(order1002.id);
+    const body = (await response.json()) as PaymentRecord;
+
+    expect(response.status).toBe(200);
+    expect(body.id).toBe(pendingPayment.id);
+    expect(mocks.store.createPayment).not.toHaveBeenCalled();
+  });
 });
