@@ -134,9 +134,6 @@ export const eventAvailabilityLabels: Partial<
   Record<OrderEventType, string>
 > = {
   start_milestone: "Not enabled yet",
-  open_dispute: "Coming in Block 7",
-  resolve_dispute_release: "Coming in Block 7",
-  resolve_dispute_refund: "Coming in Block 7",
 };
 
 export function eventAvailabilityLabel(type: OrderEventType): string {

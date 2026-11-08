@@ -98,8 +98,8 @@ export function OrderAvailableActionsCard({
 
       <p className="border-t border-line pt-3 text-xs leading-5 text-ink-500">
         Milestone approval, change requests, delivery and completion are
-        enabled. Every action is re-checked by the server against the
-        state machine. Disputes arrive in Block 7.
+        enabled. Every action is re-checked by the server against the state
+        machine. Dispute actions live in the dispute section.
       </p>
     </Card>
   );

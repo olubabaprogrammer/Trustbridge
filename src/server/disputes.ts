@@ -3,6 +3,7 @@ import { getOrderPaymentLedger, paymentProvider } from "@/server/payments";
 import { transition, type TransitionActor } from "@/domain/orderStateMachine";
 import { canViewOrder } from "@/server/orderAccess";
 import { formatDate } from "@/lib/format";
+import { DISPUTE_EVIDENCE_DISCLAIMER } from "@/lib/disputeText";
 import type {
   Dispute,
   DisputeDecision,
@@ -16,8 +17,7 @@ import type {
 
 export const DISPUTE_RESPONSE_WINDOW_DAYS = 7;
 
-export const DISPUTE_EVIDENCE_DISCLAIMER =
-  "Evidence is a claim by the person who submitted it, not proof.";
+export { DISPUTE_EVIDENCE_DISCLAIMER };
 
 export function getDispute(id: string): Dispute | null {
   return demoStore.getDispute(id);

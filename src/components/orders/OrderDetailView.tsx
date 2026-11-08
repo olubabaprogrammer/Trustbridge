@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
+import { getOrderDisputes } from "@/api/disputes";
 import { applyOrderAction, getEvidenceByOrderId, getOrder } from "@/api/orders";
 import {
   createOrderPayment,
@@ -28,6 +29,7 @@ import {
   OrderDetailNotFound,
 } from "@/components/orders/OrderDetailStates";
 import { OrderLedgerCard } from "@/components/orders/OrderLedgerCard";
+import { OrderDisputeSection } from "@/components/orders/OrderDisputeSection";
 import { OrderMilestonesCard } from "@/components/orders/OrderMilestonesCard";
 import { OrderPaymentCard } from "@/components/orders/OrderPaymentCard";
 import { OrderSummaryCard } from "@/components/orders/OrderSummaryCard";
@@ -38,13 +40,24 @@ import {
 import type { LoadState } from "@/components/orders/orderDetailHelpers";
 import { getAvailableEvents } from "@/domain/availableEvents";
 import type {
+  Dispute,
   EvidenceItem,
   Order,
   OrderEvent,
+  OrderEventType,
   OrderPaymentLedger,
   PaymentRecord,
   User,
 } from "@/types";
+
+const disputeEventTypes = new Set<OrderEventType>([
+  "open_dispute",
+  "take_dispute_case",
+  "resolve_dispute_release",
+  "resolve_dispute_refund",
+  "resolve_dispute_split",
+  "withdraw_dispute",
+]);
 
 export function OrderDetailView() {
   const params = useParams<{ id: string }>();
@@ -83,6 +96,9 @@ function OrderDetailContent({ id }: { id: string }) {
   const [changeRequestDrafts, setChangeRequestDrafts] = useState<
     Record<string, string>
   >({});
+  const [disputes, setDisputes] = useState<Dispute[]>([]);
+  const [disputesError, setDisputesError] = useState<string | null>(null);
+  const [disputeReloadToken, setDisputeReloadToken] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -188,6 +204,39 @@ function OrderDetailContent({ id }: { id: string }) {
     };
   }, [id, relatedReloadToken, router]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    getOrderDisputes(id)
+      .then((data) => {
+        if (cancelled) {
+          return;
+        }
+
+        setDisputes(data);
+        setDisputesError(null);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) {
+          return;
+        }
+
+        if (error instanceof ApiError && error.status === 401) {
+          router.replace("/demo-login");
+          return;
+        }
+
+        setDisputes([]);
+        setDisputesError(
+          error instanceof Error ? error.message : "Disputes failed to load.",
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, disputeReloadToken, router]);
+
   function handleRetry() {
     setLoadState("loading");
     setErrorMessage(null);
@@ -198,6 +247,11 @@ function OrderDetailContent({ id }: { id: string }) {
     setPaymentsError(null);
     setLedgerError(null);
     setRelatedReloadToken((token) => token + 1);
+  }
+
+  function handleDisputesChanged() {
+    setDisputeReloadToken((token) => token + 1);
+    setReloadToken((token) => token + 1);
   }
 
   async function handleAction(event: OrderEvent) {
@@ -421,7 +475,7 @@ function OrderDetailContent({ id }: { id: string }) {
   const availableEvents = getAvailableEvents(order, {
     id: user.id,
     role: user.role,
-  });
+  }).filter((event) => !disputeEventTypes.has(event.type));
   const canEdit =
     user.role === "seller" &&
     order.sellerId === user.id &&
@@ -482,6 +536,15 @@ function OrderDetailContent({ id }: { id: string }) {
             order={order}
             buyerName={buyerName}
             sellerName={sellerName}
+          />
+
+          <OrderDisputeSection
+            order={order}
+            user={user}
+            userNames={userNames}
+            disputes={disputes}
+            disputesError={disputesError}
+            onChanged={handleDisputesChanged}
           />
 
           <OrderStatusTimeline status={order.status} />

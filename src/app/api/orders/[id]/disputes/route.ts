@@ -1,10 +1,43 @@
 import { getDemoUser } from "@/lib/demoSession";
-import { openDispute } from "@/server/disputes";
+import { isDisputeVisible, openDispute } from "@/server/disputes";
 import { demoStore } from "@/server/store";
 
 type OrderRouteContext = {
   params: Promise<{ id: string }>;
 };
+
+export async function GET(
+  _request: Request,
+  context: OrderRouteContext,
+) {
+  const user = await getDemoUser();
+
+  if (!user) {
+    return Response.json(
+      { error: "Choose a demo user first.", code: "UNAUTHENTICATED" },
+      { status: 401 },
+    );
+  }
+
+  const { id } = await context.params;
+  const order = demoStore.getOrder(id);
+
+  if (!order) {
+    return Response.json(
+      { error: "Order not found.", code: "ORDER_NOT_FOUND" },
+      { status: 404 },
+    );
+  }
+
+  if (!isDisputeVisible(id, user)) {
+    return Response.json(
+      { error: "You do not have access to this order's disputes.", code: "FORBIDDEN" },
+      { status: 403 },
+    );
+  }
+
+  return Response.json(demoStore.getDisputesByOrderId(id), { status: 200 });
+}
 
 const reasonCategories = [
   "work_not_delivered",
