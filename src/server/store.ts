@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { auditLogsByOrderId } from "@/data/auditLogs";
+import { disputes as seedDisputes } from "@/data/disputes";
 import { orders as seedOrders } from "@/data/orders";
 import {
   paymentLedger as seedPaymentLedger,
@@ -9,6 +10,7 @@ import {
 } from "@/data/payments";
 import { users as seedUsers } from "@/data/users";
 import type {
+  Dispute,
   EvidenceItem,
   Order,
   PaymentLedgerEntry,
@@ -21,7 +23,7 @@ import type {
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "db.json");
-const STORE_VERSION = 4;
+const STORE_VERSION = 5;
 
 export type DemoStoreData = {
   version: number;
@@ -30,6 +32,7 @@ export type DemoStoreData = {
   payments: PaymentRecord[];
   ledger: PaymentLedgerEntry[];
   evidence: EvidenceItem[];
+  disputes: Dispute[];
 };
 
 export type DemoStore = {
@@ -50,6 +53,11 @@ export type DemoStore = {
   getEvidenceByOrderId: (orderId: string) => EvidenceItem[];
   getEvidenceByMilestoneId: (milestoneId: string) => EvidenceItem[];
   createEvidence: (evidence: EvidenceItem) => EvidenceItem;
+  getDisputes: () => Dispute[];
+  getDispute: (id: string) => Dispute | null;
+  getDisputesByOrderId: (orderId: string) => Dispute[];
+  createDispute: (dispute: Dispute) => Dispute;
+  updateDispute: (dispute: Dispute) => Dispute;
   reset: () => void;
   getFilePath: () => string;
 };
@@ -69,6 +77,7 @@ export function buildSeedData(): DemoStoreData {
     payments: clone(seedPayments),
     ledger: clone(seedPaymentLedger),
     evidence: [],
+    disputes: clone(seedDisputes),
   };
 }
 
@@ -85,7 +94,8 @@ function isStoreData(value: unknown): value is DemoStoreData {
     Array.isArray(data.orders) &&
     Array.isArray(data.payments) &&
     Array.isArray(data.ledger) &&
-    Array.isArray(data.evidence)
+    Array.isArray(data.evidence) &&
+    Array.isArray(data.disputes)
   );
 }
 
@@ -201,6 +211,36 @@ export function createDemoStore(filePath: string = DATA_FILE): DemoStore {
           .filter((item) => item.milestoneId === milestoneId)
           .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
       ),
+    getDisputes: () => clone(data.disputes),
+    getDispute: (id) => {
+      const dispute = data.disputes.find((item) => item.id === id);
+
+      return dispute ? clone(dispute) : null;
+    },
+    getDisputesByOrderId: (orderId) =>
+      clone(
+        data.disputes
+          .filter((item) => item.orderId === orderId)
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+      ),
+    createDispute: (dispute) => {
+      data.disputes.push(clone(dispute));
+      persist();
+
+      return clone(dispute);
+    },
+    updateDispute: (dispute) => {
+      const index = data.disputes.findIndex((item) => item.id === dispute.id);
+
+      if (index === -1) {
+        throw new Error(`Cannot update unknown dispute "${dispute.id}".`);
+      }
+
+      data.disputes[index] = clone(dispute);
+      persist();
+
+      return clone(dispute);
+    },
     createEvidence: (evidence) => {
       data.evidence.push(clone(evidence));
       persist();

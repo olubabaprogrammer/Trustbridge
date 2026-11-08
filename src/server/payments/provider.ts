@@ -19,7 +19,8 @@ export type ReleaseFundsErrorCode =
   | "RELEASE_AMOUNT_MISMATCH"
   | "RELEASE_NOT_FUNDED"
   | "RELEASE_EXCEEDS_HELD"
-  | "RELEASE_EVENT_REJECTED";
+  | "RELEASE_EVENT_REJECTED"
+  | "DISPUTE_OPEN";
 
 export type ReleaseFundsResult =
   | { ok: true; duplicate: boolean; payment: PaymentRecord }
@@ -29,6 +30,29 @@ export type RefundInput = {
   paymentId: string;
   orderId: string;
   milestoneId?: string | null;
+  amountKobo: number;
+  reason: string;
+};
+
+export type DisputeErrorCode =
+  | "DISPUTE_NOT_FOUND"
+  | "DISPUTE_NOT_UNDER_REVIEW"
+  | "DISPUTE_REVIEWER_MISMATCH"
+  | "DISPUTE_AMOUNT_MISMATCH";
+
+export type DisputeDecisionResult =
+  | { ok: true; duplicate: boolean; payment: PaymentRecord }
+  | { ok: false; code: DisputeErrorCode | ReleaseFundsErrorCode; message: string };
+
+export type ReleaseDisputeFundsInput = {
+  disputeId: string;
+  reviewerId: string;
+  amountKobo: number;
+};
+
+export type RefundDisputeInput = {
+  disputeId: string;
+  reviewerId: string;
   amountKobo: number;
   reason: string;
 };
@@ -49,4 +73,6 @@ export interface PaymentProvider {
   receiveEvent(input: PaymentEventDelivery): Promise<PaymentEventResult>;
   releaseFunds(input: ReleaseFundsInput): Promise<ReleaseFundsResult>;
   refund(input: RefundInput): Promise<never>;
+  releaseDisputeFunds(input: ReleaseDisputeFundsInput): Promise<DisputeDecisionResult>;
+  refundDispute(input: RefundDisputeInput): Promise<DisputeDecisionResult>;
 }

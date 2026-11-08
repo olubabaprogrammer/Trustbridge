@@ -32,6 +32,7 @@ export const milestoneStatusLabels: Record<MilestoneStatus, string> = {
   submitted: "Submitted",
   approved: "Approved",
   disputed: "Disputed",
+  closed_by_dispute: "Closed by dispute",
 };
 
 export const orderEventLabels: Record<OrderEventType, string> = {
@@ -46,7 +47,10 @@ export const orderEventLabels: Record<OrderEventType, string> = {
   mark_delivered: "Mark delivered",
   confirm_delivery: "Confirm delivery",
   open_dispute: "Open dispute",
+  take_dispute_case: "Take dispute case",
   resolve_dispute_release: "Resolve dispute: release to seller",
   resolve_dispute_refund: "Resolve dispute: refund buyer",
+  resolve_dispute_split: "Resolve dispute: split",
+  withdraw_dispute: "Withdraw dispute",
   cancel_order: "Cancel order",
 };

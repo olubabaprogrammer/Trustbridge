@@ -65,7 +65,7 @@ describe("demo store", () => {
 
   it("seeds users, orders and audit logs", () => {
     expect(store.getUsers()).toHaveLength(5);
-    expect(store.getOrders()).toHaveLength(5);
+    expect(store.getOrders()).toHaveLength(6);
     expect(store.getOrder("ord_1001")?.auditLog?.length).toBeGreaterThan(0);
     expect(fs.existsSync(filePath)).toBe(true);
   });
@@ -87,17 +87,17 @@ describe("demo store", () => {
       NOW,
     );
 
-    expect(order.id).toBe("ord_1006");
-    expect(order.reference).toBe("TB-2026-1006");
+    expect(order.id).toBe("ord_1007");
+    expect(order.reference).toBe("TB-2026-1007");
     expect(order.status).toBe("draft");
-    expect(order.agreement?.milestones[0]?.id).toBe("ms_1006_1");
+    expect(order.agreement?.milestones[0]?.id).toBe("ms_1007_1");
     expect(order.auditLog?.[0]?.action).toBe("order.created");
 
     store.createOrder(order);
 
     expect(store.getOrder(order.id)?.title).toBe("Test agreement");
     expect(createDemoStore(filePath).getOrder(order.id)?.reference).toBe(
-      "TB-2026-1006",
+      "TB-2026-1007",
     );
   });
 
@@ -191,7 +191,7 @@ describe("demo store", () => {
     expect(first.appended).toBe(true);
     expect(second.appended).toBe(false);
     expect(second.entry.id).toBe("led_test_1");
-    expect(store.getLedgerEntries()).toHaveLength(8);
+    expect(store.getLedgerEntries()).toHaveLength(11);
     expect(
       createDemoStore(filePath).getLedgerEntries().filter(
         (item) => item.idempotencyKey === entry.idempotencyKey,
@@ -241,13 +241,13 @@ describe("demo store", () => {
     store.createOrder(
       makeOrder({ id: "ord_1009", reference: "TB-2026-1009" }),
     );
-    expect(store.getOrders()).toHaveLength(6);
+    expect(store.getOrders()).toHaveLength(7);
 
     store.reset();
 
-    expect(store.getOrders()).toHaveLength(5);
+    expect(store.getOrders()).toHaveLength(6);
     expect(store.getOrder("ord_1009")).toBeNull();
-    expect(createDemoStore(filePath).getOrders()).toHaveLength(5);
+    expect(createDemoStore(filePath).getOrders()).toHaveLength(6);
   });
 
   it("reseeds a file with a stale version", () => {
@@ -260,7 +260,7 @@ describe("demo store", () => {
     const reloaded = createDemoStore(filePath);
 
     expect(reloaded.getUsers()).toHaveLength(5);
-    expect(reloaded.getOrders()).toHaveLength(5);
+    expect(reloaded.getOrders()).toHaveLength(6);
   });
 
   it("reseeds a version 3 file that predates the ledger", () => {
@@ -279,7 +279,7 @@ describe("demo store", () => {
     const reloaded = createDemoStore(filePath);
 
     expect(reloaded.getUsers()).toHaveLength(5);
-    expect(reloaded.getLedgerEntries()).toHaveLength(7);
+    expect(reloaded.getLedgerEntries()).toHaveLength(10);
   });
 
   it("reseeds a malformed file", () => {
@@ -287,6 +287,6 @@ describe("demo store", () => {
 
     const reloaded = createDemoStore(filePath);
 
-    expect(reloaded.getOrders()).toHaveLength(5);
+    expect(reloaded.getOrders()).toHaveLength(6);
   });
 });

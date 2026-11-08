@@ -223,25 +223,56 @@ describe("legal order transitions", () => {
     const result = expectSuccess(
       transition(
         order,
-        { type: "open_dispute", milestoneId: "ms_1" },
+        {
+          type: "open_dispute",
+          milestoneId: "ms_1",
+          reasonCategory: "work_not_delivered",
+          description: "The seller never delivered the work.",
+        },
         buyerActor,
         NOW,
       ),
     );
 
     expect(result.order.status).toBe("disputed");
-    expect(result.order.agreement?.milestones[0]?.status).toBe("disputed");
+    expect(result.order.agreement?.milestones[0]?.status).toBe("submitted");
     expect(result.auditEntry.action).toBe("dispute.opened");
     expect(result.auditEntry.milestoneId).toBe("ms_1");
   });
 
   it("opens a whole-order dispute from awaiting delivery", () => {
-    const order = orderInState("awaiting_delivery", ["approved"]);
+    const order = makeOrder({
+      status: "awaiting_delivery",
+      totalAmountKobo: 100_000,
+      agreement: makeAgreement({
+        milestones: [
+          makeMilestone({
+            id: "ms_1",
+            position: 1,
+            title: "Fabric sourcing",
+            amountKobo: 60_000,
+            status: "approved",
+            submittedAt: "2026-10-05T00:00:00.000Z",
+            approvedAt: "2026-10-06T00:00:00.000Z",
+          }),
+        ],
+      }),
+    });
     const result = expectSuccess(
-      transition(order, { type: "open_dispute" }, buyerActor, NOW),
+      transition(
+        order,
+        {
+          type: "open_dispute",
+          reasonCategory: "buyer_unresponsive",
+          description: "The buyer never responded to the delivery.",
+        },
+        buyerActor,
+        NOW,
+      ),
     );
 
     expect(result.order.status).toBe("disputed");
+    expect(result.order.agreement?.milestones[0]?.status).toBe("approved");
     expect(result.auditEntry.milestoneId).toBeNull();
   });
 
@@ -257,8 +288,8 @@ describe("legal order transitions", () => {
     );
 
     expect(result.order.status).toBe("completed");
-    expect(result.order.agreement?.milestones[1]?.status).toBe("approved");
-    expect(result.order.agreement?.milestones[1]?.approvedAt).toBe(NOW);
+    expect(result.order.agreement?.milestones[1]?.status).toBe("closed_by_dispute");
+    expect(result.order.agreement?.milestones[0]?.status).toBe("approved");
     expect(result.auditEntry.action).toBe("dispute.resolved");
   });
 
@@ -273,9 +304,9 @@ describe("legal order transitions", () => {
       ),
     );
 
-    expect(result.order.status).toBe("in_progress");
-    expect(result.order.agreement?.milestones[0]?.status).toBe("approved");
-    expect(result.order.agreement?.milestones[1]?.status).toBe("pending");
+    expect(result.order.status).toBe("completed");
+    expect(result.order.agreement?.milestones[0]?.status).toBe("closed_by_dispute");
+    expect(result.order.agreement?.milestones[1]?.status).toBe("closed_by_dispute");
   });
 
   it("resolves a whole-order dispute to the seller", () => {
@@ -299,6 +330,7 @@ describe("legal order transitions", () => {
     );
 
     expect(result.order.status).toBe("cancelled");
+    expect(result.order.agreement?.milestones[0]?.status).toBe("closed_by_dispute");
     expect(result.auditEntry.action).toBe("dispute.resolved");
   });
 
@@ -725,28 +757,21 @@ describe("guards", () => {
     const disputeError = expectFailure(
       transition(
         orderInState("in_progress", ["approved"]),
-        { type: "open_dispute", milestoneId: "ms_1" },
+        {
+          type: "open_dispute",
+          milestoneId: "ms_1",
+          reasonCategory: "",
+          description: "A reason category is required before anything else.",
+        },
         buyerActor,
         NOW,
       ),
     );
     expect(disputeError).toMatchObject({
       code: "GUARD_FAILED",
-      guard: "MILESTONE_WRONG_STATUS",
+      guard: "DISPUTE_REASON_REQUIRED",
     });
 
-    const releaseError = expectFailure(
-      transition(
-        orderInState("disputed", ["submitted"]),
-        { type: "resolve_dispute_release", milestoneId: "ms_1" },
-        reviewerActor,
-        NOW,
-      ),
-    );
-    expect(releaseError).toMatchObject({
-      code: "GUARD_FAILED",
-      guard: "MILESTONE_WRONG_STATUS",
-    });
   });
 
   it("requires a written reason for a change request", () => {
@@ -860,18 +885,6 @@ describe("guards", () => {
       guard: "MILESTONES_NOT_APPROVED",
     });
 
-    const releaseError = expectFailure(
-      transition(
-        orderInState("disputed", ["approved", "pending"]),
-        { type: "resolve_dispute_release" },
-        reviewerActor,
-        NOW,
-      ),
-    );
-    expect(releaseError).toMatchObject({
-      code: "GUARD_FAILED",
-      guard: "MILESTONES_NOT_APPROVED",
-    });
   });
 });
 

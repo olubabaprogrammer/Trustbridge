@@ -5,11 +5,14 @@ import { signPaymentEvent } from "./config";
 import { paymentLedger } from "./ledger";
 import type {
   CreateFundingPaymentInput,
+  DisputeDecisionResult,
   PaymentEventDelivery,
   PaymentEventResult,
   PaymentProvider,
+  ReleaseDisputeFundsInput,
   ReleaseFundsInput,
   ReleaseFundsResult,
+  RefundDisputeInput,
 } from "./provider";
 import { handlePaymentEvent } from "./webhook";
 
@@ -86,6 +89,18 @@ export const simulatedPaymentProvider: PaymentProvider = {
         ok: false,
         code: "ORDER_NOT_FOUND",
         message: "The order for this release does not exist.",
+      };
+    }
+
+    const openDispute = demoStore
+      .getDisputesByOrderId(input.orderId)
+      .find((dispute) => dispute.status === "open");
+
+    if (openDispute) {
+      return {
+        ok: false,
+        code: "DISPUTE_OPEN",
+        message: `Order ${order.reference} has an open dispute, so held funds cannot be released. A reviewer must decide the dispute first.`,
       };
     }
 
@@ -211,6 +226,122 @@ export const simulatedPaymentProvider: PaymentProvider = {
       demoStore.getPaymentByReference(reference) ?? savedPayment;
 
     return { ok: true, duplicate: false, payment: savedAfterEvent };
+  },
+
+  async releaseDisputeFunds(
+    input: ReleaseDisputeFundsInput,
+  ): Promise<DisputeDecisionResult> {
+    const dispute = demoStore.getDispute(input.disputeId);
+
+    if (!dispute) {
+      return {
+        ok: false,
+        code: "DISPUTE_NOT_FOUND",
+        message: `Dispute "${input.disputeId}" was not found.`,
+      };
+    }
+
+    if (dispute.status !== "under_review") {
+      return {
+        ok: false,
+        code: "DISPUTE_NOT_UNDER_REVIEW",
+        message: `Dispute "${input.disputeId}" is not under review, so a reviewer decision cannot be made yet.`,
+      };
+    }
+
+    if (dispute.assignedReviewerId !== input.reviewerId) {
+      return {
+        ok: false,
+        code: "DISPUTE_REVIEWER_MISMATCH",
+        message: `Dispute "${input.disputeId}" is assigned to reviewer ${dispute.assignedReviewerId}, not to reviewer ${input.reviewerId}.`,
+      };
+    }
+
+    const order = demoStore.getOrder(dispute.orderId);
+    const approvedKobo = (order?.agreement?.milestones ?? [])
+      .filter((milestone) => milestone.status === "approved")
+      .reduce((total, milestone) => total + milestone.amountKobo, 0);
+    const heldKobo = (order?.totalAmountKobo ?? 0) - approvedKobo;
+
+    if (input.amountKobo !== heldKobo) {
+      return {
+        ok: false,
+        code: "DISPUTE_AMOUNT_MISMATCH",
+        message: `Dispute "${input.disputeId}" holds ${heldKobo}, not ${input.amountKobo}.`,
+      };
+    }
+
+    const release = await simulatedPaymentProvider.releaseFunds({
+      orderId: dispute.orderId,
+      milestoneId: null,
+      amountKobo: input.amountKobo,
+    });
+
+    if (!release.ok) {
+      return { ok: false, code: release.code, message: release.message };
+    }
+
+    return { ok: true, duplicate: release.duplicate, payment: release.payment };
+  },
+
+  async refundDispute(input: RefundDisputeInput): Promise<DisputeDecisionResult> {
+    const dispute = demoStore.getDispute(input.disputeId);
+
+    if (!dispute) {
+      return {
+        ok: false,
+        code: "DISPUTE_NOT_FOUND",
+        message: `Dispute "${input.disputeId}" was not found.`,
+      };
+    }
+
+    if (dispute.status !== "under_review") {
+      return {
+        ok: false,
+        code: "DISPUTE_NOT_UNDER_REVIEW",
+        message: `Dispute "${input.disputeId}" is not under review, so a refund decision cannot be made yet.`,
+      };
+    }
+
+    if (dispute.assignedReviewerId !== input.reviewerId) {
+      return {
+        ok: false,
+        code: "DISPUTE_REVIEWER_MISMATCH",
+        message: `Dispute "${input.disputeId}" is assigned to reviewer ${dispute.assignedReviewerId}, not to reviewer ${input.reviewerId}.`,
+      };
+    }
+
+    const order = demoStore.getOrder(dispute.orderId);
+    const approvedKobo = (order?.agreement?.milestones ?? [])
+      .filter((milestone) => milestone.status === "approved")
+      .reduce((total, milestone) => total + milestone.amountKobo, 0);
+    const heldKobo = (order?.totalAmountKobo ?? 0) - approvedKobo;
+
+    if (input.amountKobo !== heldKobo) {
+      return {
+        ok: false,
+        code: "DISPUTE_AMOUNT_MISMATCH",
+        message: `Dispute "${input.disputeId}" holds ${heldKobo}, not ${input.amountKobo}.`,
+      };
+    }
+
+    const refundPayment: PaymentRecord = {
+      id: `pay_refund_${dispute.id}`,
+      orderId: dispute.orderId,
+      milestoneId: dispute.milestoneId,
+      type: "refund",
+      amountKobo: input.amountKobo,
+      currency: order?.currency ?? "NGN",
+      status: "pending",
+      reference: `pay_refund_${dispute.id}`,
+      eventId: null,
+      simulated: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    const savedRefund = demoStore.createPayment(refundPayment);
+
+    return { ok: true, duplicate: false, payment: savedRefund };
   },
 
   async refund(): Promise<never> {

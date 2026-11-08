@@ -1,0 +1,179 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Dispute } from "@/types";
+
+const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+
+vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+
+vi.mock("@/server/store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/server/store")>();
+  const { randomUUID } = await import("node:crypto");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const filePath = path.join(tmpdir(), `trustbridge-dispute-${randomUUID()}.json`);
+
+  return {
+    ...actual,
+    demoStore: actual.createDemoStore(filePath),
+  };
+});
+
+import { paymentProvider } from "@/server/payments";
+import { getOrderPaymentLedger } from "@/server/payments";
+import { demoStore } from "@/server/store";
+
+const TEST_SECRET = "test-payment-webhook-secret";
+
+beforeEach(() => {
+  vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
+  demoStore.reset();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+function makeOpenDispute(overrides: Partial<Dispute> = {}): Dispute {
+  const dispute: Dispute = {
+    id: "dis_1003",
+    orderId: "ord_1003",
+    milestoneId: null,
+    raisedBy: "usr_buyer_chiamaka",
+    assignedReviewerId: null,
+    reasonCategory: "work_not_delivered",
+    description: "The seller did not deliver the agreed work.",
+    status: "open",
+    responseDeadlineAt: "2026-11-13T12:00:00.000Z",
+    heldAtOpeningKobo: 6_000_000,
+    evidence: [],
+    decision: null,
+    outcome: null,
+    createdAt: "2026-11-06T12:00:00.000Z",
+    resolvedAt: null,
+    ...overrides,
+  };
+
+  demoStore.createDispute(dispute);
+
+  return dispute;
+}
+
+describe("dispute money freeze and decision path", () => {
+  it("refuses an ordinary release while the order has an open dispute", async () => {
+    makeOpenDispute();
+
+    const result = await paymentProvider.releaseFunds({
+      orderId: "ord_1003",
+      milestoneId: "ms_1003_2",
+      amountKobo: 6_000_000,
+    });
+
+    expect(result.ok).toBe(false);
+
+    if (!result.ok) {
+      expect(result.code).toBe("DISPUTE_OPEN");
+    }
+  });
+
+  it("rejects a release decision without a valid dispute reference", async () => {
+    const result = await paymentProvider.releaseDisputeFunds({
+      disputeId: "dis_missing",
+      reviewerId: "usr_reviewer_kemi",
+      amountKobo: 6_000_000,
+    });
+
+    expect(result.ok).toBe(false);
+
+    if (!result.ok) {
+      expect(result.code).toBe("DISPUTE_NOT_FOUND");
+    }
+  });
+
+  it("rejects a refund decision without a valid dispute reference", async () => {
+    const result = await paymentProvider.refundDispute({
+      disputeId: "dis_missing",
+      reviewerId: "usr_reviewer_kemi",
+      amountKobo: 6_000_000,
+      reason: "Buyer did not receive the goods.",
+    });
+
+    expect(result.ok).toBe(false);
+
+    if (!result.ok) {
+      expect(result.code).toBe("DISPUTE_NOT_FOUND");
+    }
+  });
+
+  it("rejects a decision for a dispute that is not under review", async () => {
+    makeOpenDispute();
+
+    const result = await paymentProvider.releaseDisputeFunds({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      amountKobo: 6_000_000,
+    });
+
+    expect(result.ok).toBe(false);
+
+    if (!result.ok) {
+      expect(result.code).toBe("DISPUTE_NOT_UNDER_REVIEW");
+    }
+  });
+
+  it("rejects a decision from the wrong reviewer", async () => {
+    makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_tunde" });
+
+    const result = await paymentProvider.releaseDisputeFunds({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      amountKobo: 6_000_000,
+    });
+
+    expect(result.ok).toBe(false);
+
+    if (!result.ok) {
+      expect(result.code).toBe("DISPUTE_REVIEWER_MISMATCH");
+    }
+  });
+
+  it("rejects a decision when the amount does not equal the held balance", async () => {
+    makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_kemi" });
+
+    const result = await paymentProvider.refundDispute({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      amountKobo: 5_000_000,
+      reason: "Buyer did not receive the goods.",
+    });
+
+    expect(result.ok).toBe(false);
+
+    if (!result.ok) {
+      expect(result.code).toBe("DISPUTE_AMOUNT_MISMATCH");
+    }
+  });
+
+  it("releases through the dispute decision path when the dispute is under review", async () => {
+    makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_kemi" });
+
+    const result = await paymentProvider.releaseDisputeFunds({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      amountKobo: 6_000_000,
+    });
+
+    expect(result.ok).toBe(true);
+
+    if (result.ok) {
+      expect(result.duplicate).toBe(false);
+      expect(result.payment.type).toBe("milestone_release");
+      expect(result.payment.status).toBe("succeeded");
+    }
+
+    const ledger = getOrderPaymentLedger("ord_1003");
+
+    expect(ledger.summary.heldKobo).toBe(0);
+    expect(ledger.summary.releasedKobo).toBe(9_500_000);
+  });
+});
