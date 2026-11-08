@@ -20,7 +20,7 @@ vi.mock("@/server/store", async (importOriginal) => {
 });
 
 import { paymentProvider } from "@/server/payments";
-import { decideDispute, openDispute, takeDisputeCase, withdrawDispute } from "@/server/disputes";
+import { decideDispute, openDispute, submitDisputeEvidence, takeDisputeCase, withdrawDispute } from "@/server/disputes";
 import { POST as openDisputeRoute } from "@/app/api/orders/[id]/disputes/route";
 import { POST as takeDisputeRoute } from "@/app/api/disputes/[id]/take/route";
 import { getOrderPaymentLedger } from "@/server/payments";
@@ -563,5 +563,119 @@ describe("taking a dispute case", () => {
     expect(demoStore.getDispute("dis_1003")?.assignedReviewerId).toBe(
       "usr_reviewer_kemi",
     );
+  });
+});
+
+describe("responder rule", () => {
+  it("rejects a decision before the responder's evidence and before the deadline", async () => {
+    markOrderDisputed("usr_buyer_chiamaka");
+    makeOpenDispute({
+      id: "dis_1003",
+      status: "under_review",
+      assignedReviewerId: "usr_reviewer_kemi",
+    });
+
+    const result = await decideDispute({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      action: "refund",
+      amountKobo: 6_000_000,
+      explanation: "Too early to decide.",
+      now: "2026-11-08T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("DISPUTE_RESPONSE_DEADLINE_PENDING");
+      expect(result.message).toContain("response deadline");
+    }
+  });
+
+  it("does not unlock a decision when the opener submits their own evidence", async () => {
+    markOrderDisputed("usr_buyer_chiamaka");
+    makeOpenDispute({
+      id: "dis_1003",
+      status: "under_review",
+      assignedReviewerId: "usr_reviewer_kemi",
+    });
+    submitDisputeEvidence({
+      disputeId: "dis_1003",
+      actor: { id: "usr_buyer_chiamaka", role: "buyer" },
+      description: "The opener's own account of events.",
+      url: null,
+      now: "2026-11-08T10:00:00.000Z",
+    });
+
+    const result = await decideDispute({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      action: "refund",
+      amountKobo: 6_000_000,
+      explanation: "Only the opener has said anything.",
+      now: "2026-11-08T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("DISPUTE_RESPONSE_DEADLINE_PENDING");
+    }
+  });
+
+  it("allows a decision after the responder submits evidence", async () => {
+    markOrderDisputed("usr_buyer_chiamaka");
+    makeOpenDispute({
+      id: "dis_1003",
+      status: "under_review",
+      assignedReviewerId: "usr_reviewer_kemi",
+    });
+    submitDisputeEvidence({
+      disputeId: "dis_1003",
+      actor: { id: "usr_seller_amara", role: "seller" },
+      description: "Here is my side of the story.",
+      url: null,
+      now: "2026-11-08T10:00:00.000Z",
+    });
+
+    const result = await decideDispute({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      action: "refund",
+      amountKobo: 6_000_000,
+      explanation: "Both sides have now been heard.",
+      now: "2026-11-08T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.dispute.status).toBe("resolved_buyer");
+      expect(result.dispute.outcome).toBe("buyer_upheld");
+      expect(result.order.status).toBe("cancelled");
+    }
+  });
+
+  it("allows a decision after the seven day deadline with an injected clock", async () => {
+    markOrderDisputed("usr_buyer_chiamaka");
+    makeOpenDispute({
+      id: "dis_1003",
+      status: "under_review",
+      assignedReviewerId: "usr_reviewer_kemi",
+      responseDeadlineAt: "2026-11-13T12:00:00.000Z",
+    });
+
+    const result = await decideDispute({
+      disputeId: "dis_1003",
+      reviewerId: "usr_reviewer_kemi",
+      action: "release",
+      amountKobo: 6_000_000,
+      explanation: "The responder never replied within seven days.",
+      now: "2026-11-14T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.dispute.status).toBe("resolved_seller");
+      expect(result.dispute.outcome).toBe("seller_upheld");
+      expect(result.order.status).toBe("completed");
+    }
   });
 });
