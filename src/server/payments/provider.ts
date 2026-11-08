@@ -42,7 +42,8 @@ export type DisputeErrorCode =
   | "DISPUTE_NOT_FOUND"
   | "DISPUTE_NOT_UNDER_REVIEW"
   | "DISPUTE_REVIEWER_MISMATCH"
-  | "DISPUTE_AMOUNT_MISMATCH";
+  | "DISPUTE_AMOUNT_MISMATCH"
+  | "DISPUTE_PARTIAL_NOT_ALLOWED";
 
 export type DisputeDecisionResult =
   | { ok: true; duplicate: boolean; payment: PaymentRecord }

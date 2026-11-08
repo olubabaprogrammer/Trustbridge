@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { demoStore } from "@/server/store";
-import type { PaymentEvent, PaymentEventStatus, PaymentRecord } from "@/types";
+import type {
+  Dispute,
+  PaymentEvent,
+  PaymentEventStatus,
+  PaymentRecord,
+} from "@/types";
 import { signPaymentEvent } from "./config";
 import { paymentLedger } from "./ledger";
 import type {
@@ -48,6 +53,42 @@ export function createSimulatedReleaseEvent(payment: PaymentRecord): {
   const rawBody = JSON.stringify(event);
 
   return { rawBody, signature: signPaymentEvent(rawBody) };
+}
+
+function matchesStoredDecisionLeg(
+  dispute: Dispute,
+  kind: "release" | "refund",
+  input: {
+    amountKobo: number;
+    reference?: string;
+    idempotencyKey?: string;
+  },
+): boolean {
+  const progress = dispute.pendingDecision;
+
+  if (!progress) {
+    return false;
+  }
+
+  const leg = kind === "release" ? progress.releaseLeg : progress.refundLeg;
+
+  if (!leg) {
+    return false;
+  }
+
+  return (
+    leg.amountKobo === input.amountKobo &&
+    leg.reference === input.reference &&
+    leg.idempotencyKey === input.idempotencyKey
+  );
+}
+
+function partialDecisionError(kind: "release" | "refund"): DisputeDecisionResult {
+  return {
+    ok: false,
+    code: "DISPUTE_PARTIAL_NOT_ALLOWED",
+    message: `A partial ${kind} is only allowed for the reviewer decision that is already in progress, with its stored amount and reference.`,
+  };
 }
 
 export function createSimulatedRefundEvent(payment: PaymentRecord): {
@@ -278,6 +319,13 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
 
+    if (
+      input.allowPartial &&
+      !matchesStoredDecisionLeg(dispute, "release", input)
+    ) {
+      return partialDecisionError("release");
+    }
+
     const reference =
       input.reference ?? `pay_release_${dispute.orderId}_remaining`;
     const existing = demoStore.getPaymentByReference(reference);
@@ -347,6 +395,13 @@ export const simulatedPaymentProvider: PaymentProvider = {
         code: "DISPUTE_REVIEWER_MISMATCH",
         message: `Dispute "${input.disputeId}" is assigned to reviewer ${dispute.assignedReviewerId}, not to reviewer ${input.reviewerId}.`,
       };
+    }
+
+    if (
+      input.allowPartial &&
+      !matchesStoredDecisionLeg(dispute, "refund", input)
+    ) {
+      return partialDecisionError("refund");
     }
 
     const reference = input.reference ?? `pay_refund_${dispute.id}`;
