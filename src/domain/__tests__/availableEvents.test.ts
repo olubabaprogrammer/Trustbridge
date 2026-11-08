@@ -111,6 +111,7 @@ describe("getAvailableEvents", () => {
 
     expect(eventNames(order, buyerActor)).toEqual([
       "approve_milestone:ms_1",
+      "request_milestone_changes:ms_1",
       "open_dispute",
       "open_dispute:ms_1",
     ]);

@@ -34,7 +34,10 @@ export type GuardCode =
   | "MILESTONE_REQUIRED"
   | "MILESTONE_NOT_FOUND"
   | "MILESTONE_WRONG_STATUS"
-  | "MILESTONES_NOT_APPROVED";
+  | "MILESTONES_NOT_APPROVED"
+  | "CHANGES_REASON_REQUIRED"
+  | "CHANGES_REASON_TOO_LONG"
+  | "CHANGES_LIMIT_REACHED";
 
 export type TransitionError = {
   code: TransitionErrorCode;
@@ -61,6 +64,7 @@ const allowedRoles: Record<OrderEventType, readonly UserRole[]> = {
   fund_order: ["buyer"],
   start_milestone: ["seller"],
   submit_milestone: ["seller"],
+  request_milestone_changes: ["buyer"],
   approve_milestone: ["buyer"],
   mark_delivered: ["seller"],
   confirm_delivery: ["buyer"],
@@ -77,6 +81,7 @@ const allowedFromStates: Record<OrderEventType, readonly OrderStatus[]> = {
   fund_order: ["awaiting_funding"],
   start_milestone: ["in_progress"],
   submit_milestone: ["in_progress"],
+  request_milestone_changes: ["in_progress"],
   approve_milestone: ["in_progress"],
   mark_delivered: ["in_progress"],
   confirm_delivery: ["awaiting_delivery"],
@@ -262,6 +267,7 @@ function succeed(
   action: AuditAction,
   description: string,
   milestoneId: string | null = event.milestoneId ?? null,
+  reason: string | null = null,
 ): TransitionResult {
   const auditEntry: AuditLogEntry = {
     id: `aud_${originalOrder.id}_${originalOrder.status}_${event.type}_${milestoneId ?? "order"}_${now}`,
@@ -274,6 +280,7 @@ function succeed(
     milestoneId,
     fromStatus: originalOrder.status,
     toStatus: updatedOrder.status,
+    ...(reason ? { reason } : {}),
     createdAt: now,
   };
 
@@ -506,6 +513,77 @@ export function transition(
         "milestone.submitted",
         `Seller submitted milestone "${check.milestone.title}".`,
         check.milestone.id,
+      );
+    }
+
+    case "request_milestone_changes": {
+      const check = requireMilestone(order, event);
+      if ("error" in check) {
+        return fail(check.error);
+      }
+
+      if (check.milestone.status !== "submitted") {
+        return fail(
+          guardError(
+            "MILESTONE_WRONG_STATUS",
+            `Milestone "${check.milestone.title}" must be submitted to request changes.`,
+          ),
+        );
+      }
+
+      const reason = event.reason?.trim() ?? "";
+
+      if (reason.length === 0) {
+        return fail(
+          guardError(
+            "CHANGES_REASON_REQUIRED",
+            `A written reason is required to request changes to milestone "${check.milestone.title}".`,
+          ),
+        );
+      }
+
+      if (reason.length > 2000) {
+        return fail(
+          guardError(
+            "CHANGES_REASON_TOO_LONG",
+            `The reason for milestone "${check.milestone.title}" must be 2000 characters or fewer; this one is ${reason.length}.`,
+          ),
+        );
+      }
+
+      const changesUsed = (order.auditLog ?? []).filter(
+        (entry) =>
+          entry.event === "request_milestone_changes" &&
+          entry.milestoneId === check.milestone.id,
+      ).length;
+
+      if (changesUsed >= 3) {
+        return fail(
+          guardError(
+            "CHANGES_LIMIT_REACHED",
+            `"${check.milestone.title}" has already used all 3 change requests. Approve it, or open a dispute in Block 7.`,
+          ),
+        );
+      }
+
+      const updatedOrder = withMilestoneUpdate(
+        order,
+        check.agreement,
+        check.milestone,
+        { status: "in_progress", submittedAt: null, approvedAt: null },
+        now,
+      );
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "milestone.changes_requested",
+        `Buyer requested changes to milestone "${check.milestone.title}": ${reason}`,
+        check.milestone.id,
+        reason,
       );
     }
 

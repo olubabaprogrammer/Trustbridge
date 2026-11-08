@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
     getOrder: vi.fn(),
     updatePayment: vi.fn(),
     updateOrder: vi.fn(),
+    getLedgerEntries: vi.fn(),
+    appendLedgerEntry: vi.fn(),
   },
 }));
 
@@ -102,6 +104,11 @@ beforeEach(() => {
     (updated: PaymentRecord) => updated,
   );
   mocks.store.updateOrder.mockImplementation((updated: Order) => updated);
+  mocks.store.getLedgerEntries.mockReturnValue([]);
+  mocks.store.appendLedgerEntry.mockImplementation((entry) => ({
+    entry,
+    appended: true,
+  }));
 });
 
 afterEach(() => {
@@ -163,6 +170,27 @@ describe("POST /api/payments/events signature checks", () => {
     expect(payment.eventId).toBe("evt_1");
     expect(mocks.store.updatePayment).toHaveBeenCalledTimes(1);
     expect(mocks.store.updateOrder).toHaveBeenCalledTimes(1);
+    expect(mocks.store.appendLedgerEntry).toHaveBeenCalledTimes(1);
+    expect(mocks.store.appendLedgerEntry).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "funded",
+        orderId: order.id,
+        milestoneId: null,
+        paymentReference: payment.reference,
+        amountKobo: payment.amountKobo,
+        idempotencyKey: `funding:${payment.reference}`,
+      }),
+    );
+  });
+
+  it("does not write a ledger entry when the funding fails", async () => {
+    const event = makeEvent({ type: "funding.failed" });
+
+    const response = await receivePaymentEvent(signedRequest(event));
+
+    expect(response.status).toBe(200);
+    expect(mocks.store.appendLedgerEntry).not.toHaveBeenCalled();
+    expect(mocks.store.updateOrder).not.toHaveBeenCalled();
   });
 
   it("ignores a duplicate event", async () => {
@@ -180,6 +208,7 @@ describe("POST /api/payments/events signature checks", () => {
     expect(secondBody.processed).toBe(false);
     expect(secondBody.result).toBe("duplicate");
     expect(mocks.store.updateOrder).toHaveBeenCalledTimes(1);
+    expect(mocks.store.appendLedgerEntry).toHaveBeenCalledTimes(1);
   });
 
   it("rejects an event with the wrong amount", async () => {

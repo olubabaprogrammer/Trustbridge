@@ -44,6 +44,7 @@ export type OrderEventType =
   | "fund_order"
   | "start_milestone"
   | "submit_milestone"
+  | "request_milestone_changes"
   | "approve_milestone"
   | "mark_delivered"
   | "confirm_delivery"
@@ -55,6 +56,7 @@ export type OrderEventType =
 export type OrderEvent = {
   type: OrderEventType;
   milestoneId?: string;
+  reason?: string;
 };
 
 export type CurrencyCode = "NGN";
@@ -107,9 +109,38 @@ export type PaymentType = "funding" | "milestone_release" | "refund";
 
 export type PaymentStatus = "pending" | "succeeded" | "failed";
 
+export type PaymentLedgerEntryType = "funded" | "released" | "refunded";
+
+export type PaymentLedgerEntry = {
+  id: string;
+  paymentReference: string;
+  orderId: string;
+  milestoneId: string | null;
+  type: PaymentLedgerEntryType;
+  amountKobo: number;
+  idempotencyKey: string;
+  createdAt: string;
+};
+
+export type PaymentLedgerSummary = {
+  fundedKobo: number;
+  releasedKobo: number;
+  refundedKobo: number;
+  heldKobo: number;
+};
+
+export type OrderPaymentLedger = {
+  orderId: string;
+  summary: PaymentLedgerSummary;
+  entries: PaymentLedgerEntry[];
+};
+
 export type PaymentEventStatus = "succeeded" | "failed";
 
-export type PaymentEventType = "funding.succeeded" | "funding.failed";
+export type PaymentEventType =
+  | "funding.succeeded"
+  | "funding.failed"
+  | "release.succeeded";
 
 export type PaymentEvent = {
   eventId: string;
@@ -178,6 +209,7 @@ export type AuditAction =
   | "payment.funded"
   | "milestone.started"
   | "milestone.submitted"
+  | "milestone.changes_requested"
   | "milestone.approved"
   | "delivery.marked"
   | "delivery.confirmed"
@@ -197,6 +229,7 @@ export type AuditLogEntry = {
   milestoneId: string | null;
   fromStatus: OrderStatus | null;
   toStatus: OrderStatus | null;
+  reason?: string;
   createdAt: string;
 };
 

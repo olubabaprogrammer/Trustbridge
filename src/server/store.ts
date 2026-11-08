@@ -3,21 +3,32 @@ import path from "node:path";
 
 import { auditLogsByOrderId } from "@/data/auditLogs";
 import { orders as seedOrders } from "@/data/orders";
+import {
+  paymentLedger as seedPaymentLedger,
+  payments as seedPayments,
+} from "@/data/payments";
 import { users as seedUsers } from "@/data/users";
-import type { EvidenceItem, Order, PaymentRecord, User } from "@/types";
+import type {
+  EvidenceItem,
+  Order,
+  PaymentLedgerEntry,
+  PaymentRecord,
+  User,
+} from "@/types";
 
 // MOVE TO BACKEND (replaced by the database in Block 9): this in-memory store
 // with JSON persistence is a temporary stand-in for Prisma + SQLite.
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "db.json");
-const STORE_VERSION = 3;
+const STORE_VERSION = 4;
 
 export type DemoStoreData = {
   version: number;
   users: User[];
   orders: Order[];
   payments: PaymentRecord[];
+  ledger: PaymentLedgerEntry[];
   evidence: EvidenceItem[];
 };
 
@@ -31,6 +42,11 @@ export type DemoStore = {
   getPaymentByReference: (reference: string) => PaymentRecord | null;
   createPayment: (payment: PaymentRecord) => PaymentRecord;
   updatePayment: (payment: PaymentRecord) => PaymentRecord;
+  getLedgerEntries: () => PaymentLedgerEntry[];
+  appendLedgerEntry: (entry: PaymentLedgerEntry) => {
+    entry: PaymentLedgerEntry;
+    appended: boolean;
+  };
   getEvidenceByOrderId: (orderId: string) => EvidenceItem[];
   getEvidenceByMilestoneId: (milestoneId: string) => EvidenceItem[];
   createEvidence: (evidence: EvidenceItem) => EvidenceItem;
@@ -50,7 +66,8 @@ export function buildSeedData(): DemoStoreData {
       ...clone(order),
       auditLog: clone(auditLogsByOrderId[order.id] ?? []),
     })),
-    payments: [],
+    payments: clone(seedPayments),
+    ledger: clone(seedPaymentLedger),
     evidence: [],
   };
 }
@@ -67,6 +84,7 @@ function isStoreData(value: unknown): value is DemoStoreData {
     Array.isArray(data.users) &&
     Array.isArray(data.orders) &&
     Array.isArray(data.payments) &&
+    Array.isArray(data.ledger) &&
     Array.isArray(data.evidence)
   );
 }
@@ -155,6 +173,21 @@ export function createDemoStore(filePath: string = DATA_FILE): DemoStore {
       persist();
 
       return clone(payment);
+    },
+    getLedgerEntries: () => clone(data.ledger),
+    appendLedgerEntry: (entry) => {
+      const existing = data.ledger.find(
+        (item) => item.idempotencyKey === entry.idempotencyKey,
+      );
+
+      if (existing) {
+        return { entry: clone(existing), appended: false };
+      }
+
+      data.ledger.push(clone(entry));
+      persist();
+
+      return { entry: clone(entry), appended: true };
     },
     getEvidenceByOrderId: (orderId) =>
       clone(

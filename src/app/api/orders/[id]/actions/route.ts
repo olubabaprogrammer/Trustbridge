@@ -1,5 +1,11 @@
 import { transition, type TransitionErrorCode } from "@/domain/orderStateMachine";
+import { formatCurrency } from "@/lib/format";
 import { getDemoUser } from "@/lib/demoSession";
+import {
+  getOrderPaymentLedger,
+  paymentProvider,
+  type ReleaseFundsErrorCode,
+} from "@/server/payments";
 import { demoStore } from "@/server/store";
 import type { EvidenceItem } from "@/types";
 
@@ -13,6 +19,10 @@ const actionEvents = [
   "decline_agreement",
   "cancel_order",
   "submit_milestone",
+  "approve_milestone",
+  "request_milestone_changes",
+  "mark_delivered",
+  "confirm_delivery",
 ] as const;
 
 type ActionEvent = (typeof actionEvents)[number];
@@ -22,6 +32,16 @@ const statusByErrorCode: Record<TransitionErrorCode, number> = {
   NOT_ALLOWED_FOR_ROLE: 403,
   ACTOR_NOT_PARTY: 403,
   GUARD_FAILED: 409,
+};
+
+const releaseStatusByErrorCode: Record<ReleaseFundsErrorCode, number> = {
+  ORDER_NOT_FOUND: 404,
+  RELEASE_INVALID_AMOUNT: 400,
+  RELEASE_MILESTONE_NOT_FOUND: 404,
+  RELEASE_AMOUNT_MISMATCH: 409,
+  RELEASE_NOT_FUNDED: 409,
+  RELEASE_EXCEEDS_HELD: 409,
+  RELEASE_EVENT_REJECTED: 502,
 };
 
 function isActionEvent(value: unknown): value is ActionEvent {
@@ -72,6 +92,7 @@ export async function POST(
       ? (body as {
           type?: unknown;
           milestoneId?: unknown;
+          reason?: unknown;
           evidence?: unknown;
         })
       : {};
@@ -80,7 +101,7 @@ export async function POST(
     return Response.json(
       {
         error:
-          "That action is not available right now. Use send, accept, decline, cancel or submit milestone evidence.",
+          "That action is not available right now. Use send, accept, decline, cancel, submit evidence, approve, request changes, mark delivered or confirm delivery.",
         code: "EVENT_NOT_AVAILABLE",
       },
       { status: 400 },
@@ -97,8 +118,20 @@ export async function POST(
     );
   }
 
+  if (payload.reason !== undefined && typeof payload.reason !== "string") {
+    return Response.json(
+      {
+        error:
+          "The reason for a change request must be text. Enter a reason and try again.",
+        code: "INVALID_REQUEST",
+      },
+      { status: 400 },
+    );
+  }
+
   const eventType = payload.type;
   const milestoneId = payload.milestoneId ?? undefined;
+  const reason = payload.reason;
 
   let evidenceNote: string | null = null;
   let evidenceUrl: string | null = null;
@@ -172,7 +205,7 @@ export async function POST(
 
   const result = transition(
     order,
-    { type: eventType, milestoneId },
+    { type: eventType, milestoneId, reason },
     { id: user.id, role: user.role },
     new Date().toISOString(),
   );
@@ -194,9 +227,11 @@ export async function POST(
     const milestone = order.agreement?.milestones.find(
       (item) => item.id === milestoneId,
     );
+    const previousSubmissions =
+      demoStore.getEvidenceByMilestoneId(milestoneId).length;
 
     evidence = {
-      id: `evi_${milestoneId}_${Date.now()}`,
+      id: `evi_${milestoneId}_${previousSubmissions + 1}_${Date.now()}`,
       orderId: order.id,
       milestoneId,
       submittedBy: user.id,
@@ -210,10 +245,112 @@ export async function POST(
     demoStore.createEvidence(evidence);
   }
 
-  demoStore.updateOrder(result.order);
+  if (eventType === "approve_milestone" && milestoneId) {
+    const milestone = order.agreement?.milestones.find(
+      (item) => item.id === milestoneId,
+    );
+
+    if (!milestone) {
+      return Response.json(
+        {
+          error: `Milestone "${milestoneId}" is not on order ${order.reference}.`,
+          code: "MILESTONE_NOT_FOUND",
+        },
+        { status: 404 },
+      );
+    }
+
+    const release = await paymentProvider.releaseFunds({
+      orderId: order.id,
+      milestoneId,
+      amountKobo: milestone.amountKobo,
+    });
+
+    if (!release.ok) {
+      return Response.json(
+        {
+          error: `Could not release ${formatCurrency(
+            milestone.amountKobo,
+            order.currency,
+          )} for "${milestone.title}". ${release.message} The milestone is still submitted, so no approval was saved. Fix the cause and retry.`,
+          code: release.code,
+        },
+        { status: releaseStatusByErrorCode[release.code] },
+      );
+    }
+
+    try {
+      const savedOrder = demoStore.updateOrder(result.order);
+
+      return Response.json({
+        order: savedOrder,
+        auditEntry: result.auditEntry,
+        evidence,
+      });
+    } catch {
+      return Response.json(
+        {
+          error: `The ${formatCurrency(
+            milestone.amountKobo,
+            order.currency,
+          )} release for "${milestone.title}" succeeded, but the approval could not be saved. Retry "Approve milestone"; the retry will not release the money twice.`,
+          code: "APPROVAL_SAVE_FAILED",
+        },
+        { status: 500 },
+      );
+    }
+  }
+
+  if (eventType === "confirm_delivery") {
+    const remainingHeldKobo = getOrderPaymentLedger(order.id).summary.heldKobo;
+
+    if (remainingHeldKobo > 0) {
+      const release = await paymentProvider.releaseFunds({
+        orderId: order.id,
+        milestoneId: null,
+        amountKobo: remainingHeldKobo,
+      });
+
+      if (!release.ok) {
+        return Response.json(
+          {
+            error: `Could not release the remaining ${formatCurrency(
+              remainingHeldKobo,
+              order.currency,
+            )} for order ${order.reference}. ${release.message} The order is still awaiting delivery confirmation, so it was not completed. Fix the cause and retry.`,
+            code: release.code,
+          },
+          { status: releaseStatusByErrorCode[release.code] },
+        );
+      }
+    }
+
+    try {
+      const savedOrder = demoStore.updateOrder(result.order);
+
+      return Response.json({
+        order: savedOrder,
+        auditEntry: result.auditEntry,
+        evidence,
+      });
+    } catch {
+      return Response.json(
+        {
+          error: `The remaining ${formatCurrency(
+            remainingHeldKobo,
+            order.currency,
+          )} release for order ${order.reference} succeeded, but completion could not be saved. Retry "Confirm delivery"; the retry will not release the money twice.`,
+          code: "COMPLETION_SAVE_FAILED",
+        },
+        { status: 500 },
+      );
+    }
+  }
+
+  const savedOrder = demoStore.updateOrder(result.order);
 
   return Response.json({
-    order: result.order,
+    order: savedOrder,
     auditEntry: result.auditEntry,
     evidence,
   });

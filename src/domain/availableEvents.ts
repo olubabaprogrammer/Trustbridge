@@ -11,6 +11,7 @@ const eventOrder: readonly OrderEventType[] = [
   "start_milestone",
   "submit_milestone",
   "approve_milestone",
+  "request_milestone_changes",
   "mark_delivered",
   "confirm_delivery",
   "open_dispute",
@@ -23,6 +24,7 @@ const milestoneOnlyEvents = new Set<OrderEventType>([
   "start_milestone",
   "submit_milestone",
   "approve_milestone",
+  "request_milestone_changes",
 ]);
 
 const milestoneOptionalEvents = new Set<OrderEventType>([
@@ -41,7 +43,13 @@ export function getAvailableEvents(
   for (const type of eventOrder) {
     if (milestoneOnlyEvents.has(type)) {
       for (const milestone of milestones) {
-        candidates.push({ type, milestoneId: milestone.id });
+        candidates.push({
+          type,
+          milestoneId: milestone.id,
+          ...(type === "request_milestone_changes"
+            ? { reason: "Reason required from the buyer." }
+            : {}),
+        });
       }
       continue;
     }

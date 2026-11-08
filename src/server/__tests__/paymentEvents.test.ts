@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { processPaymentEvent } from "../paymentEvents";
+import { processPaymentEvent } from "../payments/paymentEvents";
 import {
   makeAgreement,
   makeMilestone,

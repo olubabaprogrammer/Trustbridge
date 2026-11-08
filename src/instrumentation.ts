@@ -1,6 +1,4 @@
-import { assertPaymentWebhookConfig } from "@/server/payments/config";
-
-export function register() {
+export async function register() {
   if (process.env.NEXT_RUNTIME === "edge") {
     return;
   }
@@ -9,12 +7,8 @@ export function register() {
     return;
   }
 
-  try {
-    assertPaymentWebhookConfig();
-  } catch (error) {
-    console.error(
-      error instanceof Error ? error.message : "Invalid payment configuration.",
-    );
-    process.exit(1);
-  }
+  const { assertPaymentWebhookConfigOrExit } = await import(
+    "@/server/payments/ensureConfig"
+  );
+  assertPaymentWebhookConfigOrExit();
 }

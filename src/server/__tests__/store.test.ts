@@ -11,7 +11,7 @@ import {
   NOW,
   sellerActor,
 } from "../../domain/__tests__/fixtures";
-import type { User } from "../../types";
+import type { PaymentLedgerEntry, User } from "../../types";
 import { applyAgreementEdit, buildDraftOrder } from "../orderDrafts";
 import { createDemoStore, type DemoStore } from "../store";
 
@@ -170,6 +170,55 @@ describe("demo store", () => {
     expect(saved?.auditLog?.[0]?.event).toBe("send_agreement");
   });
 
+  it("appends ledger entries, persists them and ignores duplicate keys", () => {
+    const entry: PaymentLedgerEntry = {
+      id: "led_test_1",
+      paymentReference: "pay_test_1",
+      orderId: "ord_1001",
+      milestoneId: null,
+      type: "funded",
+      amountKobo: 100_000,
+      idempotencyKey: "funding:pay_test_1",
+      createdAt: NOW,
+    };
+
+    const first = store.appendLedgerEntry(entry);
+    const second = store.appendLedgerEntry({
+      ...entry,
+      id: "led_test_duplicate",
+    });
+
+    expect(first.appended).toBe(true);
+    expect(second.appended).toBe(false);
+    expect(second.entry.id).toBe("led_test_1");
+    expect(store.getLedgerEntries()).toHaveLength(8);
+    expect(
+      createDemoStore(filePath).getLedgerEntries().filter(
+        (item) => item.idempotencyKey === entry.idempotencyKey,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("does not expose mutable ledger state to callers", () => {
+    const entry: PaymentLedgerEntry = {
+      id: "led_test_2",
+      paymentReference: "pay_test_2",
+      orderId: "ord_1001",
+      milestoneId: null,
+      type: "funded",
+      amountKobo: 100_000,
+      idempotencyKey: "funding:pay_test_2",
+      createdAt: NOW,
+    };
+
+    store.appendLedgerEntry(entry);
+
+    const returned = store.getLedgerEntries();
+    returned[0].amountKobo = 1;
+
+    expect(store.getLedgerEntries()[0].amountKobo).not.toBe(1);
+  });
+
   it("creates and reads milestone evidence", () => {
     store.createEvidence({
       id: "evi_1001_1_1",
@@ -212,6 +261,25 @@ describe("demo store", () => {
 
     expect(reloaded.getUsers()).toHaveLength(5);
     expect(reloaded.getOrders()).toHaveLength(5);
+  });
+
+  it("reseeds a version 3 file that predates the ledger", () => {
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({
+        version: 3,
+        users: [],
+        orders: [],
+        payments: [],
+        evidence: [],
+      }),
+      "utf8",
+    );
+
+    const reloaded = createDemoStore(filePath);
+
+    expect(reloaded.getUsers()).toHaveLength(5);
+    expect(reloaded.getLedgerEntries()).toHaveLength(7);
   });
 
   it("reseeds a malformed file", () => {
