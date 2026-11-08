@@ -490,6 +490,17 @@ code is retry-safe and order-of-save safe, but concurrent requests need database
 constraints or transactions (unique open-dispute key, decision idempotency key,
 and conditional updates) in Block 9.
 
+### Block 9 must
+
+- [ ] Add unique constraints on ledger idempotency keys and payment references.
+- [ ] Make each money leg plus the payment, order and dispute saves
+      transactional.
+- [ ] Validate ledger invariants on load, not only on new entries.
+- [ ] Reconcile payments against the ledger and report mismatches.
+- [ ] Provide a way to expire or resolve a stuck `pendingDecision`.
+- [ ] Re-test double-open, double-decision and approval-versus-dispute
+      protection with real concurrency.
+
 ## Before a real provider
 
 1. `/api/payments/simulate` imports the simulated event creators directly and is
