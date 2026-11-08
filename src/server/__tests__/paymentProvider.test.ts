@@ -25,7 +25,7 @@ describe("payment provider interface", () => {
     expect(payment.type).toBe("funding");
   });
 
-  it("has refund stubs that are not implemented until Block 7", async () => {
+  it("does not allow an arbitrary refund outside a reviewer decision", async () => {
     await expect(
       paymentProvider.refund({
         paymentId: "pay_1",
@@ -33,6 +33,6 @@ describe("payment provider interface", () => {
         amountKobo: 100_000,
         reason: "Test refund",
       }),
-    ).rejects.toThrow("Block 7");
+    ).rejects.toThrow("valid reviewer decision");
   });
 });

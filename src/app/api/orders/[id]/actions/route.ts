@@ -42,6 +42,7 @@ const releaseStatusByErrorCode: Record<ReleaseFundsErrorCode, number> = {
   RELEASE_NOT_FUNDED: 409,
   RELEASE_EXCEEDS_HELD: 409,
   RELEASE_EVENT_REJECTED: 502,
+  DISPUTE_OPEN: 409,
 };
 
 function isActionEvent(value: unknown): value is ActionEvent {

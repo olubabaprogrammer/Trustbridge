@@ -1,0 +1,40 @@
+import { getDemoUser } from "@/lib/demoSession";
+import { demoStore } from "@/server/store";
+import { isDisputeVisible } from "@/server/disputes";
+
+type DisputeRouteContext = {
+  params: Promise<{ id: string }>;
+};
+
+export async function GET(
+  _request: Request,
+  context: DisputeRouteContext,
+) {
+  const user = await getDemoUser();
+
+  if (!user) {
+    return Response.json(
+      { error: "Choose a demo user first.", code: "UNAUTHENTICATED" },
+      { status: 401 },
+    );
+  }
+
+  const { id } = await context.params;
+  const dispute = demoStore.getDispute(id);
+
+  if (!dispute) {
+    return Response.json(
+      { error: "Dispute not found.", code: "DISPUTE_NOT_FOUND" },
+      { status: 404 },
+    );
+  }
+
+  if (!isDisputeVisible(dispute.orderId, user)) {
+    return Response.json(
+      { error: "You do not have access to this dispute.", code: "FORBIDDEN" },
+      { status: 403 },
+    );
+  }
+
+  return Response.json(dispute, { status: 200 });
+}

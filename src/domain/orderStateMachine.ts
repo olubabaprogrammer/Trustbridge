@@ -1,291 +1,34 @@
+import type { Order, OrderEvent } from "@/types";
+
 import type {
-  AuditAction,
-  AuditLogEntry,
-  Milestone,
-  Order,
-  OrderAgreement,
-  OrderEvent,
-  OrderEventType,
-  OrderStatus,
-  UserRole,
-} from "@/types";
+  TransitionActor,
+  TransitionResult,
+} from "./orderStateMachineRules";
 
-import { appendAuditEntry } from "./auditLog";
+import {
+  DISPUTE_REASON_CATEGORIES,
+  allowedFromStates,
+  allowedRoles,
+  fail,
+  guardError,
+  isOrderParty,
+  requireAllMilestonesApproved,
+  requireCompleteAgreement,
+  requireMilestone,
+  succeed,
+  transitionError,
+  withMilestoneUpdate,
+} from "./orderStateMachineRules";
 
-export type TransitionActor = {
-  id: string;
-  role: UserRole;
-};
-
-export type TransitionErrorCode =
-  | "INVALID_TRANSITION"
-  | "NOT_ALLOWED_FOR_ROLE"
-  | "ACTOR_NOT_PARTY"
-  | "GUARD_FAILED";
-
-export type GuardCode =
-  | "AGREEMENT_MISSING"
-  | "NO_MILESTONES"
-  | "INVALID_MILESTONE_AMOUNT"
-  | "MILESTONE_TOTAL_MISMATCH"
-  | "MILESTONES_NOT_PENDING"
-  | "AGREEMENT_ALREADY_ACCEPTED"
-  | "AGREEMENT_NOT_ACCEPTED"
-  | "MILESTONE_REQUIRED"
-  | "MILESTONE_NOT_FOUND"
-  | "MILESTONE_WRONG_STATUS"
-  | "MILESTONES_NOT_APPROVED"
-  | "CHANGES_REASON_REQUIRED"
-  | "CHANGES_REASON_TOO_LONG"
-  | "CHANGES_LIMIT_REACHED";
-
-export type TransitionError = {
-  code: TransitionErrorCode;
-  message: string;
-  guard?: GuardCode;
-};
-
-export type TransitionResult =
-  | { ok: true; order: Order; auditEntry: AuditLogEntry }
-  | { ok: false; error: TransitionError };
-
-type AgreementCheck =
-  | { agreement: OrderAgreement }
-  | { error: TransitionError };
-
-type MilestoneCheck =
-  | { agreement: OrderAgreement; milestone: Milestone }
-  | { error: TransitionError };
-
-const allowedRoles: Record<OrderEventType, readonly UserRole[]> = {
-  send_agreement: ["seller"],
-  accept_agreement: ["buyer"],
-  decline_agreement: ["buyer"],
-  fund_order: ["buyer"],
-  start_milestone: ["seller"],
-  submit_milestone: ["seller"],
-  request_milestone_changes: ["buyer"],
-  approve_milestone: ["buyer"],
-  mark_delivered: ["seller"],
-  confirm_delivery: ["buyer"],
-  open_dispute: ["buyer"],
-  resolve_dispute_release: ["reviewer"],
-  resolve_dispute_refund: ["reviewer"],
-  cancel_order: ["buyer", "seller"],
-};
-
-const allowedFromStates: Record<OrderEventType, readonly OrderStatus[]> = {
-  send_agreement: ["draft"],
-  accept_agreement: ["awaiting_acceptance"],
-  decline_agreement: ["awaiting_acceptance"],
-  fund_order: ["awaiting_funding"],
-  start_milestone: ["in_progress"],
-  submit_milestone: ["in_progress"],
-  request_milestone_changes: ["in_progress"],
-  approve_milestone: ["in_progress"],
-  mark_delivered: ["in_progress"],
-  confirm_delivery: ["awaiting_delivery"],
-  open_dispute: ["in_progress", "awaiting_delivery"],
-  resolve_dispute_release: ["disputed"],
-  resolve_dispute_refund: ["disputed"],
-  cancel_order: ["draft", "awaiting_acceptance", "awaiting_funding"],
-};
-
-function transitionError(
-  code: TransitionErrorCode,
-  message: string,
-): TransitionError {
-  return { code, message };
-}
-
-function guardError(guard: GuardCode, message: string): TransitionError {
-  return { code: "GUARD_FAILED", guard, message };
-}
-
-function fail(error: TransitionError): TransitionResult {
-  return { ok: false, error };
-}
-
-function isOrderParty(order: Order, actor: TransitionActor): boolean {
-  if (actor.role === "buyer") {
-    return actor.id === order.buyerId;
-  }
-
-  if (actor.role === "seller") {
-    return actor.id === order.sellerId;
-  }
-
-  return true;
-}
-
-function requireCompleteAgreement(order: Order): AgreementCheck {
-  const agreement = order.agreement;
-
-  if (!agreement) {
-    return {
-      error: guardError(
-        "AGREEMENT_MISSING",
-        `Order ${order.reference} has no agreement.`,
-      ),
-    };
-  }
-
-  if (agreement.milestones.length === 0) {
-    return {
-      error: guardError(
-        "NO_MILESTONES",
-        `Order ${order.reference} has no milestones.`,
-      ),
-    };
-  }
-
-  if (agreement.milestones.some((milestone) => milestone.amountKobo <= 0)) {
-    return {
-      error: guardError(
-        "INVALID_MILESTONE_AMOUNT",
-        "Every milestone amount must be greater than zero.",
-      ),
-    };
-  }
-
-  const milestoneTotal = agreement.milestones.reduce(
-    (total, milestone) => total + milestone.amountKobo,
-    0,
-  );
-
-  if (milestoneTotal !== order.totalAmountKobo) {
-    return {
-      error: guardError(
-        "MILESTONE_TOTAL_MISMATCH",
-        `Milestone total ${milestoneTotal} does not match order total ${order.totalAmountKobo}.`,
-      ),
-    };
-  }
-
-  return { agreement };
-}
-
-function requireMilestone(order: Order, event: OrderEvent): MilestoneCheck {
-  if (!event.milestoneId) {
-    return {
-      error: guardError(
-        "MILESTONE_REQUIRED",
-        `Event "${event.type}" requires a milestoneId.`,
-      ),
-    };
-  }
-
-  const agreement = order.agreement;
-
-  if (!agreement) {
-    return {
-      error: guardError(
-        "AGREEMENT_MISSING",
-        `Order ${order.reference} has no agreement.`,
-      ),
-    };
-  }
-
-  const milestone = agreement.milestones.find(
-    (item) => item.id === event.milestoneId,
-  );
-
-  if (!milestone) {
-    return {
-      error: guardError(
-        "MILESTONE_NOT_FOUND",
-        `Milestone "${event.milestoneId}" is not on order ${order.reference}.`,
-      ),
-    };
-  }
-
-  return { agreement, milestone };
-}
-
-function requireAllMilestonesApproved(order: Order): AgreementCheck {
-  const agreement = order.agreement;
-
-  if (!agreement) {
-    return {
-      error: guardError(
-        "AGREEMENT_MISSING",
-        `Order ${order.reference} has no agreement.`,
-      ),
-    };
-  }
-
-  if (agreement.milestones.length === 0) {
-    return {
-      error: guardError(
-        "NO_MILESTONES",
-        `Order ${order.reference} has no milestones.`,
-      ),
-    };
-  }
-
-  if (
-    !agreement.milestones.every((milestone) => milestone.status === "approved")
-  ) {
-    return {
-      error: guardError(
-        "MILESTONES_NOT_APPROVED",
-        "Every milestone must be approved before this step.",
-      ),
-    };
-  }
-
-  return { agreement };
-}
-
-function withMilestoneUpdate(
-  order: Order,
-  agreement: OrderAgreement,
-  milestone: Milestone,
-  changes: Partial<Milestone>,
-  now: string,
-  status: OrderStatus = order.status,
-): Order {
-  return {
-    ...order,
-    status,
-    updatedAt: now,
-    agreement: {
-      ...agreement,
-      milestones: agreement.milestones.map((item) =>
-        item.id === milestone.id ? { ...item, ...changes } : item,
-      ),
-    },
-  };
-}
-
-function succeed(
-  originalOrder: Order,
-  updatedOrder: Order,
-  event: OrderEvent,
-  actor: TransitionActor,
-  now: string,
-  action: AuditAction,
-  description: string,
-  milestoneId: string | null = event.milestoneId ?? null,
-  reason: string | null = null,
-): TransitionResult {
-  const auditEntry: AuditLogEntry = {
-    id: `aud_${originalOrder.id}_${originalOrder.status}_${event.type}_${milestoneId ?? "order"}_${now}`,
-    orderId: originalOrder.id,
-    actorId: actor.id,
-    actorRole: actor.role,
-    action,
-    event: event.type,
-    description,
-    milestoneId,
-    fromStatus: originalOrder.status,
-    toStatus: updatedOrder.status,
-    ...(reason ? { reason } : {}),
-    createdAt: now,
-  };
-
-  return { ok: true, order: appendAuditEntry(updatedOrder, auditEntry), auditEntry };
-}
+export type {
+  AgreementCheck,
+  GuardCode,
+  MilestoneCheck,
+  TransitionActor,
+  TransitionError,
+  TransitionErrorCode,
+  TransitionResult,
+} from "./orderStateMachineRules";
 
 export function transition(
   order: Order,
@@ -522,6 +265,15 @@ export function transition(
         return fail(check.error);
       }
 
+      if (order.status === "disputed") {
+        return fail(
+          guardError(
+            "DISPUTE_OPEN",
+            `Cannot request changes on milestone "${check.milestone.title}" while order ${order.reference} is disputed. A reviewer must decide the dispute first.`,
+          ),
+        );
+      }
+
       if (check.milestone.status !== "submitted") {
         return fail(
           guardError(
@@ -593,6 +345,15 @@ export function transition(
         return fail(check.error);
       }
 
+      if (order.status === "disputed") {
+        return fail(
+          guardError(
+            "DISPUTE_OPEN",
+            `Cannot approve milestone "${check.milestone.title}" while order ${order.reference} is disputed. A reviewer must decide the dispute first.`,
+          ),
+        );
+      }
+
       if (check.milestone.status !== "submitted") {
         return fail(
           guardError(
@@ -628,6 +389,15 @@ export function transition(
         return fail(check.error);
       }
 
+      if (order.status === "disputed") {
+        return fail(
+          guardError(
+            "DISPUTE_OPEN",
+            `Cannot mark order ${order.reference} as delivered while it is disputed. A reviewer must decide the dispute first.`,
+          ),
+        );
+      }
+
       const updatedOrder: Order = {
         ...order,
         status: "awaiting_delivery",
@@ -651,6 +421,15 @@ export function transition(
         return fail(check.error);
       }
 
+      if (order.status === "disputed") {
+        return fail(
+          guardError(
+            "DISPUTE_OPEN",
+            `Cannot confirm delivery for order ${order.reference} while it is disputed. A reviewer must decide the dispute first.`,
+          ),
+        );
+      }
+
       const updatedOrder: Order = {
         ...order,
         status: "completed",
@@ -669,39 +448,51 @@ export function transition(
     }
 
     case "open_dispute": {
-      if (event.milestoneId !== undefined) {
-        const check = requireMilestone(order, event);
-        if ("error" in check) {
-          return fail(check.error);
-        }
+      const reasonCategory = event.reasonCategory ?? "";
+      const description = event.description?.trim() ?? "";
 
-        if (check.milestone.status !== "submitted") {
-          return fail(
-            guardError(
-              "MILESTONE_WRONG_STATUS",
-              `Milestone "${check.milestone.title}" must be submitted to dispute.`,
-            ),
-          );
-        }
-
-        const updatedOrder = withMilestoneUpdate(
-          order,
-          check.agreement,
-          check.milestone,
-          { status: "disputed" },
-          now,
-          "disputed",
+      if (
+        !DISPUTE_REASON_CATEGORIES.includes(
+          reasonCategory as (typeof DISPUTE_REASON_CATEGORIES)[number],
+        )
+      ) {
+        return fail(
+          guardError(
+            "DISPUTE_REASON_REQUIRED",
+            `Cannot open a dispute on order ${order.reference}: a reason category is required. Choose from work not delivered, work not as agreed, buyer unresponsive, payment problem or other.`,
+          ),
         );
+      }
 
-        return succeed(
-          order,
-          updatedOrder,
-          event,
-          actor,
-          now,
-          "dispute.opened",
-          `Buyer opened a dispute on milestone "${check.milestone.title}".`,
-          check.milestone.id,
+      if (description.length === 0) {
+        return fail(
+          guardError(
+            "DISPUTE_DESCRIPTION_REQUIRED",
+            `Cannot open a dispute on order ${order.reference}: a written description is required (1 to 2000 characters).`,
+          ),
+        );
+      }
+
+      if (description.length > 2000) {
+        return fail(
+          guardError(
+            "DISPUTE_DESCRIPTION_TOO_LONG",
+            `Cannot open a dispute on order ${order.reference}: the description must be 2000 characters or fewer; this one is ${description.length}.`,
+          ),
+        );
+      }
+
+      const approvedKobo = (order.agreement?.milestones ?? [])
+        .filter((milestone) => milestone.status === "approved")
+        .reduce((total, milestone) => total + milestone.amountKobo, 0);
+      const heldKobo = order.totalAmountKobo - approvedKobo;
+
+      if (heldKobo <= 0) {
+        return fail(
+          guardError(
+            "NO_FUNDS_HELD",
+            `Cannot open a dispute on order ${order.reference}: no simulated funds are held, so there is nothing to freeze. The order must be funded before a dispute can be opened.`,
+          ),
         );
       }
 
@@ -718,66 +509,46 @@ export function transition(
         actor,
         now,
         "dispute.opened",
-        `Buyer opened a dispute for ${order.reference}.`,
+        `Dispute opened on order ${order.reference} by the ${actor.role}.`,
+        event.milestoneId ?? null,
+        reasonCategory,
+      );
+    }
+
+    case "take_dispute_case": {
+      const updatedOrder: Order = {
+        ...order,
+        status: order.status,
+        updatedAt: now,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "dispute.taken",
+        `Reviewer took the dispute case on order ${order.reference}.`,
+        event.milestoneId ?? null,
       );
     }
 
     case "resolve_dispute_release": {
-      if (event.milestoneId !== undefined) {
-        const check = requireMilestone(order, event);
-        if ("error" in check) {
-          return fail(check.error);
-        }
-
-        if (check.milestone.status !== "disputed") {
-          return fail(
-            guardError(
-              "MILESTONE_WRONG_STATUS",
-              `Milestone "${check.milestone.title}" must be disputed to resolve it.`,
-            ),
-          );
-        }
-
-        const releasedOrder = withMilestoneUpdate(
-          order,
-          check.agreement,
-          check.milestone,
-          { status: "approved", approvedAt: now },
-          now,
-        );
-
-        const allApproved =
-          releasedOrder.agreement?.milestones.every(
-            (milestone) => milestone.status === "approved",
-          ) ?? false;
-
-        const updatedOrder: Order = {
-          ...releasedOrder,
-          status: allApproved ? "completed" : "in_progress",
-          updatedAt: now,
-        };
-
-        return succeed(
-          order,
-          updatedOrder,
-          event,
-          actor,
-          now,
-          "dispute.resolved",
-          `Reviewer released the dispute on milestone "${check.milestone.title}" to the seller.`,
-          check.milestone.id,
-        );
-      }
-
-      const check = requireAllMilestonesApproved(order);
-      if ("error" in check) {
-        return fail(check.error);
-      }
-
       const updatedOrder: Order = {
         ...order,
         status: "completed",
         updatedAt: now,
+        agreement: order.agreement
+          ? {
+              ...order.agreement,
+              milestones: order.agreement.milestones.map((milestone) =>
+                milestone.status === "approved"
+                  ? milestone
+                  : { ...milestone, status: "closed_by_dispute" },
+              ),
+            }
+          : null,
       };
 
       return succeed(
@@ -788,30 +559,26 @@ export function transition(
         now,
         "dispute.resolved",
         `Reviewer released the dispute for ${order.reference} to the seller.`,
+        event.milestoneId ?? null,
+        null,
       );
     }
 
     case "resolve_dispute_refund": {
-      if (event.milestoneId !== undefined) {
-        const check = requireMilestone(order, event);
-        if ("error" in check) {
-          return fail(check.error);
-        }
-
-        if (check.milestone.status !== "disputed") {
-          return fail(
-            guardError(
-              "MILESTONE_WRONG_STATUS",
-              `Milestone "${check.milestone.title}" must be disputed to resolve it.`,
-            ),
-          );
-        }
-      }
-
       const updatedOrder: Order = {
         ...order,
         status: "cancelled",
         updatedAt: now,
+        agreement: order.agreement
+          ? {
+              ...order.agreement,
+              milestones: order.agreement.milestones.map((milestone) =>
+                milestone.status === "approved"
+                  ? milestone
+                  : { ...milestone, status: "closed_by_dispute" },
+              ),
+            }
+          : null,
       };
 
       return succeed(
@@ -822,10 +589,111 @@ export function transition(
         now,
         "dispute.resolved",
         `Reviewer refunded the buyer for ${order.reference}.`,
+        event.milestoneId ?? null,
+        null,
+      );
+    }
+
+    case "resolve_dispute_split": {
+      const approvedKobo = (order.agreement?.milestones ?? [])
+        .filter((milestone) => milestone.status === "approved")
+        .reduce((total, milestone) => total + milestone.amountKobo, 0);
+      const heldKobo = order.totalAmountKobo - approvedKobo;
+      const releaseKobo = event.releaseKobo ?? 0;
+      const refundKobo = event.refundKobo ?? 0;
+
+      if (releaseKobo + refundKobo !== heldKobo) {
+        return fail(
+          guardError(
+            "DISPUTE_AMOUNT_MISMATCH",
+            `Cannot split the dispute for ${order.reference}: the release and refund amounts must add up to the held amount of ${heldKobo}.`,
+          ),
+        );
+      }
+
+      const updatedOrder: Order = {
+        ...order,
+        status: "completed",
+        updatedAt: now,
+        agreement: order.agreement
+          ? {
+              ...order.agreement,
+              milestones: order.agreement.milestones.map((milestone) =>
+                milestone.status === "approved"
+                  ? milestone
+                  : { ...milestone, status: "closed_by_dispute" },
+              ),
+            }
+          : null,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "dispute.resolved",
+        `Reviewer split the dispute for ${order.reference}.`,
+        event.milestoneId ?? null,
+        null,
+      );
+    }
+
+    case "withdraw_dispute": {
+      const openEntries = (order.auditLog ?? [])
+        .filter((entry) => entry.event === "open_dispute")
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const openEntry = openEntries[0];
+
+      if (!openEntry) {
+        return fail(
+          transitionError(
+            "INVALID_TRANSITION",
+            `Cannot "withdraw_dispute" an order with no open dispute.`,
+          ),
+        );
+      }
+
+      if (actor.id !== openEntry.actorId) {
+        return fail(
+          transitionError(
+            "ACTOR_NOT_PARTY",
+            `Actor "${actor.id}" is not the buyer or seller on order ${order.reference}.`,
+          ),
+        );
+      }
+
+      const previousStatus = openEntry.fromStatus ?? order.status;
+      const updatedOrder: Order = {
+        ...order,
+        status: previousStatus,
+        updatedAt: now,
+      };
+
+      return succeed(
+        order,
+        updatedOrder,
+        event,
+        actor,
+        now,
+        "dispute.withdrawn",
+        `Dispute on order ${order.reference} was withdrawn by the ${actor.role}.`,
+        event.milestoneId ?? null,
+        null,
       );
     }
 
     case "cancel_order": {
+      if (order.status === "disputed") {
+        return fail(
+          guardError(
+            "DISPUTE_OPEN",
+            `Cannot cancel order ${order.reference} while it is disputed. A reviewer must decide the dispute first.`,
+          ),
+        );
+      }
+
       const updatedOrder: Order = {
         ...order,
         status: "cancelled",

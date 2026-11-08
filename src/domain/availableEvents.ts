@@ -15,8 +15,11 @@ const eventOrder: readonly OrderEventType[] = [
   "mark_delivered",
   "confirm_delivery",
   "open_dispute",
+  "take_dispute_case",
   "resolve_dispute_release",
   "resolve_dispute_refund",
+  "resolve_dispute_split",
+  "withdraw_dispute",
   "cancel_order",
 ];
 
@@ -27,10 +30,13 @@ const milestoneOnlyEvents = new Set<OrderEventType>([
   "request_milestone_changes",
 ]);
 
-const milestoneOptionalEvents = new Set<OrderEventType>([
+const disputeEvents = new Set<OrderEventType>([
   "open_dispute",
+  "take_dispute_case",
   "resolve_dispute_release",
   "resolve_dispute_refund",
+  "resolve_dispute_split",
+  "withdraw_dispute",
 ]);
 
 export function getAvailableEvents(
@@ -38,10 +44,11 @@ export function getAvailableEvents(
   actor: TransitionActor,
 ): OrderEvent[] {
   const candidates: OrderEvent[] = [];
-  const milestones = order.agreement?.milestones ?? [];
 
   for (const type of eventOrder) {
     if (milestoneOnlyEvents.has(type)) {
+      const milestones = order.agreement?.milestones ?? [];
+
       for (const milestone of milestones) {
         candidates.push({
           type,
@@ -54,12 +61,8 @@ export function getAvailableEvents(
       continue;
     }
 
-    if (milestoneOptionalEvents.has(type)) {
+    if (disputeEvents.has(type)) {
       candidates.push({ type });
-
-      for (const milestone of milestones) {
-        candidates.push({ type, milestoneId: milestone.id });
-      }
       continue;
     }
 

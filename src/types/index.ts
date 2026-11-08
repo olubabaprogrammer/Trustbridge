@@ -35,7 +35,8 @@ export type MilestoneStatus =
   | "in_progress"
   | "submitted"
   | "approved"
-  | "disputed";
+  | "disputed"
+  | "closed_by_dispute";
 
 export type OrderEventType =
   | "send_agreement"
@@ -49,14 +50,23 @@ export type OrderEventType =
   | "mark_delivered"
   | "confirm_delivery"
   | "open_dispute"
+  | "take_dispute_case"
   | "resolve_dispute_release"
   | "resolve_dispute_refund"
+  | "resolve_dispute_split"
+  | "withdraw_dispute"
   | "cancel_order";
 
 export type OrderEvent = {
   type: OrderEventType;
   milestoneId?: string;
   reason?: string;
+  reasonCategory?: string;
+  description?: string;
+  amountKobo?: number;
+  releaseKobo?: number;
+  refundKobo?: number;
+  explanation?: string;
 };
 
 export type CurrencyCode = "NGN";
@@ -140,7 +150,8 @@ export type PaymentEventStatus = "succeeded" | "failed";
 export type PaymentEventType =
   | "funding.succeeded"
   | "funding.failed"
-  | "release.succeeded";
+  | "release.succeeded"
+  | "refund.succeeded";
 
 export type PaymentEvent = {
   eventId: string;
@@ -161,6 +172,7 @@ export type PaymentRecord = {
   status: PaymentStatus;
   reference: string;
   eventId: string | null;
+  idempotencyKey?: string;
   simulated: true;
   createdAt: string;
 };
@@ -184,7 +196,64 @@ export type DisputeStatus =
   | "under_review"
   | "resolved_buyer"
   | "resolved_seller"
-  | "resolved_split";
+  | "resolved_split"
+  | "withdrawn";
+
+export type DisputeOutcome =
+  | "seller_upheld"
+  | "buyer_upheld"
+  | "split"
+  | "withdrawn";
+
+export type DisputeReasonCategory =
+  | "work_not_delivered"
+  | "work_not_as_agreed"
+  | "buyer_unresponsive"
+  | "payment_problem"
+  | "other";
+
+export type DisputeEvidenceItem = {
+  id: string;
+  disputeId: string;
+  orderId: string;
+  milestoneId: string | null;
+  submittedBy: string;
+  submittedByRole: UserRole;
+  description: string;
+  url: string | null;
+  isClaim: true;
+  createdAt: string;
+};
+
+export type DisputeDecision = {
+  outcome: DisputeOutcome;
+  amountKobo: number;
+  releaseKobo: number | null;
+  refundKobo: number | null;
+  explanation: string;
+  reviewerId: string;
+  decidedAt: string;
+  idempotencyKey: string;
+};
+
+export type DisputeDecisionLeg = {
+  reference: string;
+  idempotencyKey: string;
+  amountKobo: number;
+  done: boolean;
+};
+
+export type DisputeDecisionProgress = {
+  outcome: DisputeOutcome;
+  amountKobo: number;
+  releaseKobo: number | null;
+  refundKobo: number | null;
+  explanation: string;
+  reviewerId: string;
+  startedAt: string;
+  releaseLeg: DisputeDecisionLeg | null;
+  refundLeg: DisputeDecisionLeg | null;
+};
 
 export type Dispute = {
   id: string;
@@ -192,10 +261,15 @@ export type Dispute = {
   milestoneId: string | null;
   raisedBy: string;
   assignedReviewerId: string | null;
-  reason: string;
+  reasonCategory: DisputeReasonCategory;
   description: string;
   status: DisputeStatus;
-  resolutionNote: string | null;
+  responseDeadlineAt: string;
+  heldAtOpeningKobo: number;
+  evidence: DisputeEvidenceItem[];
+  decision: DisputeDecision | null;
+  pendingDecision?: DisputeDecisionProgress | null;
+  outcome: DisputeOutcome | null;
   createdAt: string;
   resolvedAt: string | null;
 };
@@ -216,6 +290,9 @@ export type AuditAction =
   | "funds.released"
   | "dispute.opened"
   | "dispute.resolved"
+  | "dispute.taken"
+  | "dispute.evidence_submitted"
+  | "dispute.withdrawn"
   | "order.cancelled";
 
 export type AuditLogEntry = {

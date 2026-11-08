@@ -1,0 +1,791 @@
+import { demoStore } from "@/server/store";
+import { getOrderPaymentLedger, paymentProvider } from "@/server/payments";
+import { transition, type TransitionActor } from "@/domain/orderStateMachine";
+import { canViewOrder } from "@/server/orderAccess";
+import { formatDate } from "@/lib/format";
+import { DISPUTE_EVIDENCE_DISCLAIMER } from "@/lib/disputeText";
+import type {
+  Dispute,
+  DisputeDecision,
+  DisputeDecisionProgress,
+  DisputeEvidenceItem,
+  DisputeOutcome,
+  Order,
+  OrderStatus,
+  User,
+} from "@/types";
+
+export const DISPUTE_RESPONSE_WINDOW_DAYS = 7;
+
+export { DISPUTE_EVIDENCE_DISCLAIMER };
+
+export function getDispute(id: string): Dispute | null {
+  return demoStore.getDispute(id);
+}
+
+export function getDisputesByOrderId(orderId: string): Dispute[] {
+  return demoStore.getDisputesByOrderId(orderId);
+}
+
+export function getDisputesForUser(user: User): Dispute[] {
+  const orders = demoStore
+    .getOrders()
+    .filter(
+      (order) =>
+        user.role === "reviewer" ||
+        order.buyerId === user.id ||
+        order.sellerId === user.id,
+    );
+
+  const visibleOrderIds = new Set(
+    orders
+      .map((order) => order.id)
+      .filter((id) => demoStore.getOrder(id) !== null),
+  );
+
+  return demoStore
+    .getDisputes()
+    .filter((dispute) => visibleOrderIds.has(dispute.orderId));
+}
+
+export function isDisputeVisible(orderId: string, user: User): boolean {
+  const order = demoStore.getOrder(orderId);
+
+  if (!order) {
+    return false;
+  }
+
+  return canViewOrder(order, user);
+}
+
+export function getHeldKobo(orderId: string): number {
+  return getOrderPaymentLedger(orderId).summary.heldKobo;
+}
+
+export function getResponderId(dispute: Dispute): string {
+  const order = demoStore.getOrder(dispute.orderId);
+
+  if (!order) {
+    return dispute.raisedBy;
+  }
+
+  return dispute.raisedBy === order.buyerId ? order.sellerId : order.buyerId;
+}
+
+export function hasResponderEvidence(dispute: Dispute): boolean {
+  const responderId = getResponderId(dispute);
+
+  return dispute.evidence.some((item) => item.submittedBy === responderId);
+}
+
+export function canReviewerDecide(
+  dispute: Dispute,
+  reviewerId: string,
+  now: string,
+): boolean {
+  if (dispute.status !== "under_review") {
+    return false;
+  }
+
+  if (dispute.assignedReviewerId !== reviewerId) {
+    return false;
+  }
+
+  if (hasResponderEvidence(dispute)) {
+    return true;
+  }
+
+  const deadline = Date.parse(dispute.responseDeadlineAt);
+  const nowMs = Date.parse(now);
+
+  return Number.isFinite(deadline) && Number.isFinite(nowMs) && nowMs > deadline;
+}
+
+export type OpenDisputeResult =
+  | { ok: true; dispute: Dispute; order: Order }
+  | { ok: false; code: string; message: string; guard?: string };
+
+export async function openDispute({
+  orderId,
+  actor,
+  reasonCategory,
+  description,
+  now,
+}: {
+  orderId: string;
+  actor: TransitionActor;
+  reasonCategory: string;
+  description: string;
+  now: string;
+}): Promise<OpenDisputeResult> {
+  const order = demoStore.getOrder(orderId);
+
+  if (!order) {
+    return { ok: false, code: "ORDER_NOT_FOUND", message: "Order not found." };
+  }
+
+  const existingDisputes = demoStore.getDisputesByOrderId(orderId);
+  const hasOpenDispute = existingDisputes.some(
+    (dispute) =>
+      dispute.status === "open" || dispute.status === "under_review",
+  );
+
+  if (hasOpenDispute) {
+    return {
+      ok: false,
+      code: "DISPUTE_ALREADY_OPEN",
+      message: `Cannot open a dispute on order ${order.reference}: an open dispute already exists. Withdraw it or wait for the reviewer's decision.`,
+    };
+  }
+
+  const result = transition(
+    order,
+    { type: "open_dispute", reasonCategory, description },
+    actor,
+    now,
+  );
+
+  if (!result.ok) {
+    return {
+      ok: false,
+      code: result.error.code,
+      message: result.error.message,
+      guard: result.error.guard,
+    };
+  }
+
+  const existing = demoStore.getDisputesByOrderId(orderId);
+  if (existing.length >= 3) {
+    return {
+      ok: false,
+      code: "DISPUTE_LIMIT_REACHED",
+      message:
+        "No more disputes can be opened on this order (3 of 3 used). Disputes that were withdrawn count toward this limit.",
+    };
+  }
+
+  const disputeId =
+    existing.length === 0
+      ? `dis_${orderId}`
+      : `dis_${orderId}_${existing.length + 1}`;
+  const dispute: Dispute = {
+    id: disputeId,
+    orderId: order.id,
+    milestoneId: null,
+    raisedBy: actor.id,
+    assignedReviewerId: null,
+    reasonCategory: reasonCategory as Dispute["reasonCategory"],
+    description,
+    status: "open",
+    responseDeadlineAt: new Date(
+      Date.parse(now) + DISPUTE_RESPONSE_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+    ).toISOString(),
+    heldAtOpeningKobo: getHeldKobo(order.id),
+    evidence: [],
+    decision: null,
+    outcome: null,
+    createdAt: now,
+    resolvedAt: null,
+  };
+
+  const savedDispute = demoStore.createDispute(dispute);
+  demoStore.updateOrder(result.order);
+
+  return { ok: true, dispute: savedDispute, order: result.order };
+}
+
+export type SubmitEvidenceResult =
+  | { ok: true; dispute: Dispute; disclaimer: string }
+  | { ok: false; code: string; message: string };
+
+export function submitDisputeEvidence({
+  disputeId,
+  actor,
+  description,
+  url,
+  now,
+}: {
+  disputeId: string;
+  actor: TransitionActor;
+  description: string;
+  url: string | null;
+  now: string;
+}): SubmitEvidenceResult {
+  const dispute = demoStore.getDispute(disputeId);
+
+  if (!dispute) {
+    return { ok: false, code: "DISPUTE_NOT_FOUND", message: "Dispute not found." };
+  }
+
+  const order = demoStore.getOrder(dispute.orderId);
+  const actorIsParty =
+    !!order && (order.buyerId === actor.id || order.sellerId === actor.id);
+
+  if (!actorIsParty) {
+    return {
+      ok: false,
+      code: "ACTOR_NOT_PARTY",
+      message: "Only the parties to this order can submit dispute evidence.",
+    };
+  }
+
+  if (
+    dispute.status === "resolved_buyer" ||
+    dispute.status === "resolved_seller" ||
+    dispute.status === "resolved_split" ||
+    dispute.status === "withdrawn"
+  ) {
+    return {
+      ok: false,
+      code: "DISPUTE_CLOSED",
+      message: "This dispute was already resolved, so no more evidence can be submitted.",
+    };
+  }
+
+  const trimmed = description.trim();
+
+  if (trimmed.length === 0) {
+    return { ok: false, code: "DISPUTE_DESCRIPTION_REQUIRED", message: "Dispute evidence requires a written description." };
+  }
+
+  if (trimmed.length > 2000) {
+    return { ok: false, code: "DISPUTE_DESCRIPTION_TOO_LONG", message: "Dispute evidence must be 2000 characters or fewer." };
+  }
+
+  const evidence: DisputeEvidenceItem = {
+    id: `evi_${dispute.id}_${dispute.evidence.length + 1}`,
+    disputeId: dispute.id,
+    orderId: dispute.orderId,
+    milestoneId: dispute.milestoneId,
+    submittedBy: actor.id,
+    submittedByRole: actor.role,
+    description: trimmed,
+    url: url && /^https?:\/\/\S+$/.test(url) ? url : null,
+    isClaim: true,
+    createdAt: now,
+  };
+
+  const updatedDispute: Dispute = {
+    ...dispute,
+    evidence: [...dispute.evidence, evidence],
+  };
+
+  const saved = demoStore.updateDispute(updatedDispute);
+
+  return {
+    ok: true,
+    dispute: saved,
+    disclaimer: DISPUTE_EVIDENCE_DISCLAIMER,
+  };
+}
+
+export type TakeDisputeResult =
+  | { ok: true; dispute: Dispute }
+  | { ok: false; code: string; message: string };
+
+export function takeDisputeCase({
+  disputeId,
+  reviewerId,
+  now,
+}: {
+  disputeId: string;
+  reviewerId: string;
+  now: string;
+}): TakeDisputeResult {
+  const dispute = demoStore.getDispute(disputeId);
+
+  if (!dispute) {
+    return { ok: false, code: "DISPUTE_NOT_FOUND", message: "Dispute not found." };
+  }
+
+  if (dispute.status !== "open") {
+    return { ok: false, code: "DISPUTE_NOT_OPEN", message: "Only an open dispute can be taken for review." };
+  }
+
+  const updatedDispute: Dispute = {
+    ...dispute,
+    status: "under_review",
+    assignedReviewerId: reviewerId,
+  };
+
+  const saved = demoStore.updateDispute(updatedDispute);
+
+  const order = demoStore.getOrder(dispute.orderId);
+  const auditEntry = {
+    id: `aud_${dispute.orderId}_disputed_${now}`,
+    orderId: dispute.orderId,
+    actorId: reviewerId,
+    actorRole: "reviewer" as const,
+    action: "dispute.taken" as const,
+    event: "take_dispute_case" as const,
+    description: `Reviewer ${reviewerId} took dispute ${disputeId} for review.`,
+    milestoneId: dispute.milestoneId,
+    fromStatus: "disputed" as OrderStatus,
+    toStatus: "disputed" as OrderStatus,
+    createdAt: now,
+  };
+
+  if (order) {
+    const updatedOrder = { ...order, auditLog: [...(order.auditLog ?? []), auditEntry] };
+    demoStore.updateOrder(updatedOrder);
+  }
+
+  return { ok: true, dispute: saved };
+}
+
+export type DecideDisputeResult =
+  | { ok: true; dispute: Dispute; order: Order }
+  | { ok: false; code: string; message: string; guard?: string };
+
+function isDisputeDecided(dispute: Dispute): boolean {
+  return (
+    dispute.decision !== null ||
+    dispute.status === "resolved_buyer" ||
+    dispute.status === "resolved_seller" ||
+    dispute.status === "resolved_split" ||
+    dispute.status === "withdrawn"
+  );
+}
+
+function decisionOutcome(action: "release" | "refund" | "split"): DisputeOutcome {
+  return action === "release"
+    ? "seller_upheld"
+    : action === "refund"
+      ? "buyer_upheld"
+      : "split";
+}
+
+function decisionStatus(
+  action: "release" | "refund" | "split",
+): Dispute["status"] {
+  return action === "refund"
+    ? "resolved_buyer"
+    : action === "release"
+      ? "resolved_seller"
+      : "resolved_split";
+}
+
+function sameStartedDecision(
+  progress: DisputeDecisionProgress,
+  input: {
+    reviewerId: string;
+    outcome: DisputeOutcome;
+    amountKobo: number;
+    releaseKobo: number | null;
+    refundKobo: number | null;
+    explanation: string;
+  },
+): boolean {
+  return (
+    progress.reviewerId === input.reviewerId &&
+    progress.outcome === input.outcome &&
+    progress.amountKobo === input.amountKobo &&
+    progress.releaseKobo === input.releaseKobo &&
+    progress.refundKobo === input.refundKobo &&
+    progress.explanation === input.explanation
+  );
+}
+
+export async function decideDispute({
+  disputeId,
+  reviewerId,
+  action,
+  amountKobo,
+  releaseKobo,
+  refundKobo,
+  explanation,
+  now,
+}: {
+  disputeId: string;
+  reviewerId: string;
+  action: "release" | "refund" | "split";
+  amountKobo: number;
+  releaseKobo?: number | null;
+  refundKobo?: number | null;
+  explanation: string;
+  now: string;
+}): Promise<DecideDisputeResult> {
+  const dispute = demoStore.getDispute(disputeId);
+
+  if (!dispute) {
+    return { ok: false, code: "DISPUTE_NOT_FOUND", message: "Dispute not found." };
+  }
+
+  if (isDisputeDecided(dispute)) {
+    const decidedAt =
+      dispute.decision?.decidedAt ?? dispute.resolvedAt ?? dispute.createdAt;
+
+    return {
+      ok: false,
+      code: "DISPUTE_ALREADY_DECIDED",
+      message: `This dispute was already decided on ${formatDate(decidedAt)}. Decisions are final.`,
+    };
+  }
+
+  if (dispute.status !== "under_review") {
+    return { ok: false, code: "DISPUTE_NOT_UNDER_REVIEW", message: "Only a dispute under review can be decided." };
+  }
+
+  if (dispute.assignedReviewerId !== reviewerId) {
+    return { ok: false, code: "DISPUTE_REVIEWER_MISMATCH", message: "Only the reviewer assigned to this dispute can decide." };
+  }
+
+  const order = demoStore.getOrder(dispute.orderId);
+
+  if (!order) {
+    return { ok: false, code: "ORDER_NOT_FOUND", message: "Order not found." };
+  }
+
+  if (order.buyerId === reviewerId || order.sellerId === reviewerId) {
+    return {
+      ok: false,
+      code: "ACTOR_NOT_PARTY",
+      message: "A buyer or seller on this order cannot decide their own dispute.",
+    };
+  }
+
+  if (!canReviewerDecide(dispute, reviewerId, now)) {
+    return {
+      ok: false,
+      code: "DISPUTE_RESPONSE_DEADLINE_PENDING",
+      message: "The other party must submit evidence or the response deadline must pass before a decision can be made.",
+    };
+  }
+
+  const trimmedExplanation = explanation.trim();
+
+  if (trimmedExplanation.length === 0) {
+    return {
+      ok: false,
+      code: "DISPUTE_EXPLANATION_REQUIRED",
+      message: "A written decision explanation is required (1 to 2000 characters).",
+    };
+  }
+
+  if (trimmedExplanation.length > 2000) {
+    return {
+      ok: false,
+      code: "DISPUTE_EXPLANATION_TOO_LONG",
+      message: `The decision explanation must be 2000 characters or fewer; this one is ${trimmedExplanation.length}.`,
+    };
+  }
+
+  const outcome = decisionOutcome(action);
+  let progress = dispute.pendingDecision ?? null;
+
+  if (progress) {
+    const requestedReleaseKobo =
+      action === "release"
+        ? amountKobo
+        : action === "split"
+          ? (releaseKobo ?? null)
+          : null;
+    const requestedRefundKobo =
+      action === "refund"
+        ? amountKobo
+        : action === "split"
+          ? (refundKobo ?? null)
+          : null;
+
+    if (
+      !sameStartedDecision(progress, {
+        reviewerId,
+        outcome,
+        amountKobo,
+        releaseKobo: requestedReleaseKobo,
+        refundKobo: requestedRefundKobo,
+        explanation: trimmedExplanation,
+      })
+    ) {
+      return {
+        ok: false,
+        code: "DISPUTE_DECISION_IN_PROGRESS",
+        message:
+          "A different decision for this dispute is already in progress. Retry the original decision or contact support.",
+      };
+    }
+  } else {
+    if (!Number.isSafeInteger(amountKobo) || amountKobo <= 0) {
+      return {
+        ok: false,
+        code: "DISPUTE_AMOUNT_MISMATCH",
+        message: "Decision amounts must be positive whole kobo.",
+      };
+    }
+
+    const heldKobo = getHeldKobo(dispute.orderId);
+
+    if (action === "split") {
+      const releaseValue = releaseKobo as number;
+      const refundValue = refundKobo as number;
+
+      if (
+        !Number.isSafeInteger(releaseValue) ||
+        !Number.isSafeInteger(refundValue) ||
+        releaseValue < 0 ||
+        refundValue < 0
+      ) {
+        return {
+          ok: false,
+          code: "DISPUTE_AMOUNT_MISMATCH",
+          message: "A split requires whole-kobo release and refund amounts.",
+        };
+      }
+
+      if (releaseValue + refundValue !== heldKobo) {
+        return {
+          ok: false,
+          code: "DISPUTE_AMOUNT_MISMATCH",
+          message: `The split must add up to the held balance of ${heldKobo} kobo; release plus refund was ${releaseValue + refundValue} kobo.`,
+        };
+      }
+    } else if (amountKobo !== heldKobo) {
+      return {
+        ok: false,
+        code: "DISPUTE_AMOUNT_MISMATCH",
+        message: `This dispute holds ${heldKobo} kobo, not ${amountKobo} kobo.`,
+      };
+    }
+
+    const releaseAmount =
+      action === "release"
+        ? amountKobo
+        : action === "split"
+          ? (releaseKobo as number)
+          : null;
+    const refundAmount =
+      action === "refund"
+        ? amountKobo
+        : action === "split"
+          ? (refundKobo as number)
+          : null;
+
+    progress = {
+      outcome,
+      amountKobo,
+      releaseKobo: releaseAmount,
+      refundKobo: refundAmount,
+      explanation: trimmedExplanation,
+      reviewerId,
+      startedAt: now,
+      releaseLeg:
+        releaseAmount !== null && releaseAmount > 0
+          ? {
+              reference: `pay_dispute_${disputeId}_release`,
+              idempotencyKey: `dispute:${disputeId}:release`,
+              amountKobo: releaseAmount,
+              done: false,
+            }
+          : null,
+      refundLeg:
+        refundAmount !== null && refundAmount > 0
+          ? {
+              reference: `pay_refund_${disputeId}`,
+              idempotencyKey: `dispute:${disputeId}:refund`,
+              amountKobo: refundAmount,
+              done: false,
+            }
+          : null,
+    };
+  }
+
+  let currentDispute = demoStore.updateDispute({
+    ...dispute,
+    pendingDecision: progress,
+  });
+
+  if (progress.releaseLeg && !progress.releaseLeg.done) {
+    const leg = progress.releaseLeg;
+    const release = await paymentProvider.releaseDisputeFunds({
+      disputeId,
+      reviewerId,
+      amountKobo: leg.amountKobo,
+      reference: leg.reference,
+      idempotencyKey: leg.idempotencyKey,
+      allowPartial: action === "split",
+    });
+
+    if (!release.ok) {
+      return { ok: false, code: release.code, message: release.message };
+    }
+
+    progress = { ...progress, releaseLeg: { ...leg, done: true } };
+    currentDispute = demoStore.updateDispute({
+      ...currentDispute,
+      pendingDecision: progress,
+    });
+  }
+
+  if (progress.refundLeg && !progress.refundLeg.done) {
+    const leg = progress.refundLeg;
+    const refund = await paymentProvider.refundDispute({
+      disputeId,
+      reviewerId,
+      amountKobo: leg.amountKobo,
+      reason: progress.explanation,
+      reference: leg.reference,
+      idempotencyKey: leg.idempotencyKey,
+      allowPartial: action === "split",
+    });
+
+    if (!refund.ok) {
+      return { ok: false, code: refund.code, message: refund.message };
+    }
+
+    progress = { ...progress, refundLeg: { ...leg, done: true } };
+    currentDispute = demoStore.updateDispute({
+      ...currentDispute,
+      pendingDecision: progress,
+    });
+  }
+
+  const event =
+    action === "release"
+      ? ({ type: "resolve_dispute_release" as const, amountKobo })
+      : action === "refund"
+        ? ({ type: "resolve_dispute_refund" as const, amountKobo })
+        : ({
+            type: "resolve_dispute_split" as const,
+            amountKobo,
+            releaseKobo: releaseKobo ?? 0,
+            refundKobo: refundKobo ?? 0,
+          });
+
+  let finalOrder = order;
+
+  if (order.status === "disputed") {
+    const result = transition(
+      order,
+      event,
+      { id: reviewerId, role: "reviewer" },
+      now,
+    );
+
+    if (!result.ok) {
+      return { ok: false, code: result.error.code, message: result.error.message, guard: result.error.guard };
+    }
+
+    finalOrder = result.order;
+  } else {
+    const expectedStatus = action === "refund" ? "cancelled" : "completed";
+
+    if (order.status !== expectedStatus) {
+      return {
+        ok: false,
+        code: "INVALID_TRANSITION",
+        message: `Cannot save this decision because order ${order.reference} is "${order.status}".`,
+      };
+    }
+  }
+
+  try {
+    demoStore.updateOrder(finalOrder);
+  } catch {
+    return {
+      ok: false,
+      code: "DISPUTE_SAVE_FAILED",
+      message:
+        "The money moved, but the decision could not be saved. Retry the same decision; no money will move twice.",
+    };
+  }
+
+  const decision: DisputeDecision = {
+    outcome,
+    amountKobo: progress.amountKobo,
+    releaseKobo: progress.releaseKobo,
+    refundKobo: progress.refundKobo,
+    explanation: progress.explanation,
+    reviewerId: progress.reviewerId,
+    decidedAt: progress.startedAt,
+    idempotencyKey: `dispute:${disputeId}:${action}`,
+  };
+
+  let savedDispute: Dispute;
+
+  try {
+    savedDispute = demoStore.updateDispute({
+      ...currentDispute,
+      status: decisionStatus(action),
+      decision,
+      outcome,
+      resolvedAt: progress.startedAt,
+      pendingDecision: null,
+    });
+  } catch {
+    return {
+      ok: false,
+      code: "DISPUTE_SAVE_FAILED",
+      message:
+        "The money moved, but the decision could not be saved. Retry the same decision; no money will move twice.",
+    };
+  }
+
+  return { ok: true, dispute: savedDispute, order: finalOrder };
+}
+
+export function withdrawDispute({
+  disputeId,
+  actorId,
+  now,
+}: {
+  disputeId: string;
+  actorId: string;
+  now: string;
+}):
+  | { ok: true; dispute: Dispute; order: Order }
+  | { ok: false; code: string; message: string; guard?: string } {
+  const dispute = demoStore.getDispute(disputeId);
+
+  if (!dispute) {
+    return { ok: false, code: "DISPUTE_NOT_FOUND", message: "Dispute not found." };
+  }
+
+  if (dispute.pendingDecision) {
+    return {
+      ok: false,
+      code: "DISPUTE_DECISION_IN_PROGRESS",
+      message:
+        "A decision for this dispute is already in progress, so it cannot be withdrawn. Finish the decision instead.",
+    };
+  }
+
+  const order = demoStore.getOrder(dispute.orderId);
+
+  if (!order) {
+    return { ok: false, code: "ORDER_NOT_FOUND", message: "Order not found." };
+  }
+
+  const role: "buyer" | "seller" = order.buyerId === actorId ? "buyer" : "seller";
+  const result = transition(
+    order,
+    { type: "withdraw_dispute" },
+    { id: actorId, role },
+    now,
+  );
+
+  if (!result.ok) {
+    return { ok: false, code: result.error.code, message: result.error.message, guard: result.error.guard };
+  }
+
+  const updatedDispute: Dispute = {
+    ...dispute,
+    status: "withdrawn",
+    outcome: "withdrawn",
+    decision: {
+      outcome: "withdrawn",
+      amountKobo: 0,
+      releaseKobo: 0,
+      refundKobo: 0,
+      explanation: "The dispute was withdrawn before a decision.",
+      reviewerId: dispute.assignedReviewerId ?? dispute.raisedBy,
+      decidedAt: now,
+      idempotencyKey: `dispute:${disputeId}:withdrawn`,
+    },
+    resolvedAt: now,
+  };
+
+  const savedDispute = demoStore.updateDispute(updatedDispute);
+  const savedOrder = demoStore.updateOrder(result.order);
+
+  return { ok: true, dispute: savedDispute, order: savedOrder };
+}

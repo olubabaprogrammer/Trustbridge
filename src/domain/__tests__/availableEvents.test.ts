@@ -112,8 +112,6 @@ describe("getAvailableEvents", () => {
     expect(eventNames(order, buyerActor)).toEqual([
       "approve_milestone:ms_1",
       "request_milestone_changes:ms_1",
-      "open_dispute",
-      "open_dispute:ms_1",
     ]);
   });
 
@@ -126,19 +124,16 @@ describe("getAvailableEvents", () => {
   it("offers confirm and dispute while awaiting delivery", () => {
     const order = orderInState("awaiting_delivery", ["approved"]);
 
-    expect(eventNames(order, buyerActor)).toEqual([
-      "confirm_delivery",
-      "open_dispute",
-    ]);
+    expect(eventNames(order, buyerActor)).toEqual(["confirm_delivery"]);
   });
 
   it("offers reviewer resolutions for a disputed milestone", () => {
     const order = orderInState("disputed", ["approved", "disputed"]);
 
     expect(eventNames(order, reviewerActor)).toEqual([
-      "resolve_dispute_release:ms_2",
+      "take_dispute_case",
+      "resolve_dispute_release",
       "resolve_dispute_refund",
-      "resolve_dispute_refund:ms_2",
     ]);
   });
 

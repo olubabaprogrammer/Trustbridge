@@ -8,6 +8,7 @@ const statusVariants: Record<MilestoneStatus, BadgeVariant> = {
   submitted: "warning",
   approved: "success",
   disputed: "danger",
+  closed_by_dispute: "neutral",
 };
 
 type MilestoneStatusBadgeProps = {

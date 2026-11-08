@@ -10,6 +10,8 @@ export type ReleaseFundsInput = {
   orderId: string;
   milestoneId?: string | null;
   amountKobo: number;
+  reference?: string;
+  idempotencyKey?: string;
 };
 
 export type ReleaseFundsErrorCode =
@@ -19,7 +21,8 @@ export type ReleaseFundsErrorCode =
   | "RELEASE_AMOUNT_MISMATCH"
   | "RELEASE_NOT_FUNDED"
   | "RELEASE_EXCEEDS_HELD"
-  | "RELEASE_EVENT_REJECTED";
+  | "RELEASE_EVENT_REJECTED"
+  | "DISPUTE_OPEN";
 
 export type ReleaseFundsResult =
   | { ok: true; duplicate: boolean; payment: PaymentRecord }
@@ -31,6 +34,38 @@ export type RefundInput = {
   milestoneId?: string | null;
   amountKobo: number;
   reason: string;
+  reference?: string;
+  idempotencyKey?: string;
+};
+
+export type DisputeErrorCode =
+  | "DISPUTE_NOT_FOUND"
+  | "DISPUTE_NOT_UNDER_REVIEW"
+  | "DISPUTE_REVIEWER_MISMATCH"
+  | "DISPUTE_AMOUNT_MISMATCH"
+  | "DISPUTE_PARTIAL_NOT_ALLOWED";
+
+export type DisputeDecisionResult =
+  | { ok: true; duplicate: boolean; payment: PaymentRecord }
+  | { ok: false; code: DisputeErrorCode | ReleaseFundsErrorCode; message: string };
+
+export type ReleaseDisputeFundsInput = {
+  disputeId: string;
+  reviewerId: string;
+  amountKobo: number;
+  reference?: string;
+  idempotencyKey?: string;
+  allowPartial?: boolean;
+};
+
+export type RefundDisputeInput = {
+  disputeId: string;
+  reviewerId: string;
+  amountKobo: number;
+  reason: string;
+  reference?: string;
+  idempotencyKey?: string;
+  allowPartial?: boolean;
 };
 
 export type PaymentEventDelivery = {
@@ -49,4 +84,6 @@ export interface PaymentProvider {
   receiveEvent(input: PaymentEventDelivery): Promise<PaymentEventResult>;
   releaseFunds(input: ReleaseFundsInput): Promise<ReleaseFundsResult>;
   refund(input: RefundInput): Promise<never>;
+  releaseDisputeFunds(input: ReleaseDisputeFundsInput): Promise<DisputeDecisionResult>;
+  refundDispute(input: RefundDisputeInput): Promise<DisputeDecisionResult>;
 }
