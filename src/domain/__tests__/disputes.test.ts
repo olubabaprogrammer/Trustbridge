@@ -300,6 +300,87 @@ describe("dispute state machine rules", () => {
 
     if (withdrawn.ok) {
       expect(withdrawn.order.status).toBe("in_progress");
+      expect(withdrawn.order.agreement?.milestones[0]?.status).toBe("approved");
+      expect(withdrawn.order.agreement?.milestones[1]?.status).toBe("pending");
+    }
+  });
+
+  it("accepts a one character dispute description", () => {
+    const result = transition(
+      inProgressOrder(),
+      { type: "open_dispute", reasonCategory: "other", description: "x" },
+      buyer,
+      NOW,
+    );
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("accepts a dispute description of exactly 2000 characters", () => {
+    const result = transition(
+      inProgressOrder(),
+      { type: "open_dispute", reasonCategory: "other", description: "x".repeat(2000) },
+      buyer,
+      NOW,
+    );
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("lets a seller who opened the dispute withdraw it", () => {
+    const opened = transition(
+      inProgressOrder(),
+      { type: "open_dispute", reasonCategory: "other", description: "Seller withdraw test." },
+      seller,
+      NOW,
+    );
+
+    if (!opened.ok) {
+      throw new Error(opened.error.message);
+    }
+
+    const withdrawn = transition(opened.order, { type: "withdraw_dispute" }, seller, NOW);
+
+    expect(withdrawn.ok).toBe(true);
+  });
+
+  it("rejects a withdrawal by the party who did not open the dispute", () => {
+    const opened = transition(
+      inProgressOrder(),
+      { type: "open_dispute", reasonCategory: "other", description: "Counterpart withdraw test." },
+      buyer,
+      NOW,
+    );
+
+    if (!opened.ok) {
+      throw new Error(opened.error.message);
+    }
+
+    const result = transition(opened.order, { type: "withdraw_dispute" }, seller, NOW);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe("ACTOR_NOT_PARTY");
+    }
+  });
+
+  it("rejects a withdrawal after the dispute was decided", () => {
+    const decided = transition(
+      fullyApprovedDisputedOrder(),
+      { type: "resolve_dispute_refund", amountKobo: 100_000 },
+      reviewer,
+      NOW,
+    );
+
+    if (!decided.ok) {
+      throw new Error(decided.error.message);
+    }
+
+    const result = transition(decided.order, { type: "withdraw_dispute" }, buyer, NOW);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe("INVALID_TRANSITION");
     }
   });
 

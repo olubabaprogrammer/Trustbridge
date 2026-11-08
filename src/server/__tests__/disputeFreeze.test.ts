@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Dispute } from "@/types";
+import type { Dispute, Order } from "@/types";
 
 const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
 
@@ -20,7 +20,7 @@ vi.mock("@/server/store", async (importOriginal) => {
 });
 
 import { paymentProvider } from "@/server/payments";
-import { openDispute } from "@/server/disputes";
+import { openDispute, withdrawDispute } from "@/server/disputes";
 import { POST as openDisputeRoute } from "@/app/api/orders/[id]/disputes/route";
 import { getOrderPaymentLedger } from "@/server/payments";
 import { demoStore } from "@/server/store";
@@ -66,6 +66,37 @@ function makeOpenDispute(overrides: Partial<Dispute> = {}): Dispute {
   demoStore.createDispute(dispute);
 
   return dispute;
+}
+
+function markOrderDisputed(actorId: string): void {
+  const order = demoStore.getOrder("ord_1003");
+
+  if (!order) {
+    throw new Error("ord_1003 is missing");
+  }
+
+  const updated: Order = {
+    ...order,
+    status: "disputed",
+    auditLog: [
+      ...(order.auditLog ?? []),
+      {
+        id: "aud_open_dispute",
+        orderId: order.id,
+        actorId,
+        actorRole: actorId === order.buyerId ? "buyer" : "seller",
+        action: "dispute.opened",
+        event: "open_dispute",
+        description: "Dispute opened for the withdrawal test.",
+        milestoneId: null,
+        fromStatus: "in_progress",
+        toStatus: "disputed",
+        createdAt: "2026-11-06T12:00:00.000Z",
+      },
+    ],
+  };
+
+  demoStore.updateOrder(updated);
 }
 
 describe("dispute money freeze and decision path", () => {
@@ -303,5 +334,130 @@ describe("dispute opening", () => {
     expect(response.status).toBe(400);
     const body = (await response.json()) as { code: string };
     expect(body.code).toBe("DISPUTE_DESCRIPTION_REQUIRED");
+  });
+});
+
+describe("dispute limits, actors and withdrawal", () => {
+  it("reaches the three dispute limit even when disputes were withdrawn", async () => {
+    makeOpenDispute({ id: "dis_a", status: "withdrawn" });
+    makeOpenDispute({ id: "dis_b", status: "withdrawn" });
+    makeOpenDispute({ id: "dis_c", status: "resolved_buyer" });
+
+    const result = await openDispute({
+      orderId: "ord_1003",
+      actor: { id: "usr_buyer_chiamaka", role: "buyer" },
+      reasonCategory: "work_not_delivered",
+      description: "A third dispute attempt.",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("DISPUTE_LIMIT_REACHED");
+      expect(result.message).toContain("3 of 3");
+    }
+  });
+
+  it("rejects an unrelated user opening a dispute", async () => {
+    const result = await openDispute({
+      orderId: "ord_1003",
+      actor: { id: "usr_other_buyer", role: "buyer" },
+      reasonCategory: "work_not_delivered",
+      description: "This is not my order.",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("ACTOR_NOT_PARTY");
+    }
+  });
+
+  it("rejects a reviewer opening a dispute", async () => {
+    const result = await openDispute({
+      orderId: "ord_1003",
+      actor: { id: "usr_reviewer_kemi", role: "reviewer" },
+      reasonCategory: "work_not_delivered",
+      description: "A reviewer cannot open a dispute.",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("NOT_ALLOWED_FOR_ROLE");
+    }
+  });
+
+  it("lets a seller who opened the dispute withdraw it", () => {
+    markOrderDisputed("usr_seller_amara");
+    makeOpenDispute({ id: "dis_1003", status: "open", raisedBy: "usr_seller_amara" });
+
+    const result = withdrawDispute({
+      disputeId: "dis_1003",
+      actorId: "usr_seller_amara",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(demoStore.getOrder("ord_1003")?.status).toBe("in_progress");
+    expect(demoStore.getDispute("dis_1003")?.status).toBe("withdrawn");
+    expect(demoStore.getDispute("dis_1003")?.outcome).toBe("withdrawn");
+  });
+
+  it("rejects a withdrawal by the counterpart", () => {
+    markOrderDisputed("usr_buyer_chiamaka");
+    makeOpenDispute({ id: "dis_1003", status: "open", raisedBy: "usr_buyer_chiamaka" });
+
+    const result = withdrawDispute({
+      disputeId: "dis_1003",
+      actorId: "usr_seller_amara",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("ACTOR_NOT_PARTY");
+    }
+  });
+
+  it("rejects a withdrawal after the dispute was decided", () => {
+    const order = demoStore.getOrder("ord_1003");
+
+    if (!order) {
+      throw new Error("ord_1003 is missing");
+    }
+
+    demoStore.updateOrder({
+      ...order,
+      status: "cancelled",
+      auditLog: [
+        ...(order.auditLog ?? []),
+        {
+          id: "aud_open_dispute",
+          orderId: order.id,
+          actorId: "usr_buyer_chiamaka",
+          actorRole: "buyer",
+          action: "dispute.opened",
+          event: "open_dispute",
+          description: "Dispute opened.",
+          milestoneId: null,
+          fromStatus: "in_progress",
+          toStatus: "disputed",
+          createdAt: "2026-11-06T12:00:00.000Z",
+        },
+      ],
+    });
+    makeOpenDispute({ id: "dis_1003", status: "resolved_buyer" });
+
+    const result = withdrawDispute({
+      disputeId: "dis_1003",
+      actorId: "usr_buyer_chiamaka",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("INVALID_TRANSITION");
+    }
   });
 });

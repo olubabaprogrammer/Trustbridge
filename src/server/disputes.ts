@@ -441,7 +441,13 @@ export function withdrawDispute({
     return { ok: false, code: "ORDER_NOT_FOUND", message: "Order not found." };
   }
 
-  const result = transition(order, { type: "withdraw_dispute" }, { id: actorId, role: "buyer" }, now);
+  const role: "buyer" | "seller" = order.buyerId === actorId ? "buyer" : "seller";
+  const result = transition(
+    order,
+    { type: "withdraw_dispute" },
+    { id: actorId, role },
+    now,
+  );
 
   if (!result.ok) {
     return { ok: false, code: result.error.code, message: result.error.message, guard: result.error.guard };
