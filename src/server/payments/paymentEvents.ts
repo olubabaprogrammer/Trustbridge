@@ -126,6 +126,14 @@ export function processPaymentEvent(input: {
   }
 
   if (input.event.type === "funding.failed") {
+    if (input.payment.status === "succeeded") {
+      return {
+        ok: false,
+        code: "PAYMENT_ALREADY_SUCCEEDED",
+        message: `Payment ${input.payment.reference} has already succeeded and cannot be marked as failed. Use a refund or a dispute decision instead.`,
+      };
+    }
+
     return { ok: true, processed: true, result: "failed", order: input.order };
   }
 
