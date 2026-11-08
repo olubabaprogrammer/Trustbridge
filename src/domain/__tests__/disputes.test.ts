@@ -122,6 +122,21 @@ describe("dispute state machine rules", () => {
     }
   });
 
+  it("rejects an unknown reason category", () => {
+    const result = transition(
+      inProgressOrder(),
+      { type: "open_dispute", reasonCategory: "not_a_real_category", description: "The work was not delivered." },
+      buyer,
+      NOW,
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe("GUARD_FAILED");
+      expect(result.error.guard).toBe("DISPUTE_REASON_REQUIRED");
+    }
+  });
+
   it("requires a written dispute description", () => {
     const result = transition(
       inProgressOrder(),

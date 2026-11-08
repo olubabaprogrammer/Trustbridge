@@ -63,6 +63,14 @@ type MilestoneCheck =
   | { agreement: OrderAgreement; milestone: Milestone }
   | { error: TransitionError };
 
+const DISPUTE_REASON_CATEGORIES = [
+  "work_not_delivered",
+  "work_not_as_agreed",
+  "buyer_unresponsive",
+  "payment_problem",
+  "other",
+] as const;
+
 const allowedRoles: Record<OrderEventType, readonly UserRole[]> = {
   send_agreement: ["seller"],
   accept_agreement: ["buyer"],
@@ -720,7 +728,11 @@ export function transition(
       const reasonCategory = event.reasonCategory ?? "";
       const description = event.description?.trim() ?? "";
 
-      if (reasonCategory.length === 0) {
+      if (
+        !DISPUTE_REASON_CATEGORIES.includes(
+          reasonCategory as (typeof DISPUTE_REASON_CATEGORIES)[number],
+        )
+      ) {
         return fail(
           guardError(
             "DISPUTE_REASON_REQUIRED",

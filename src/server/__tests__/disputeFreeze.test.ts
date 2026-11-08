@@ -21,6 +21,7 @@ vi.mock("@/server/store", async (importOriginal) => {
 
 import { paymentProvider } from "@/server/payments";
 import { openDispute } from "@/server/disputes";
+import { POST as openDisputeRoute } from "@/app/api/orders/[id]/disputes/route";
 import { getOrderPaymentLedger } from "@/server/payments";
 import { demoStore } from "@/server/store";
 
@@ -28,6 +29,13 @@ const TEST_SECRET = "test-payment-webhook-secret";
 
 beforeEach(() => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
+  auth.getDemoUser.mockReset();
+  auth.getDemoUser.mockResolvedValue({
+    id: "usr_buyer_chiamaka",
+    role: "buyer",
+    businessId: "biz_amara",
+    createdAt: "2026-11-06T12:00:00.000Z",
+  });
   demoStore.reset();
 });
 
@@ -212,5 +220,88 @@ describe("dispute opening", () => {
     if (!second.ok) {
       expect(second.code).toBe("DISPUTE_ALREADY_OPEN");
     }
+  });
+
+  it("rejects an open dispute with an unknown reason category", async () => {
+    const result = await openDispute({
+      orderId: "ord_1003",
+      actor: { id: "usr_buyer_chiamaka", role: "buyer" },
+      reasonCategory: "not_a_real_category",
+      description: "The seller did not deliver the agreed work.",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("GUARD_FAILED");
+      expect(result.guard).toBe("DISPUTE_REASON_REQUIRED");
+    }
+  });
+
+  it("rejects an open dispute without a written description", async () => {
+    const result = await openDispute({
+      orderId: "ord_1003",
+      actor: { id: "usr_buyer_chiamaka", role: "buyer" },
+      reasonCategory: "work_not_delivered",
+      description: "   ",
+      now: "2026-11-07T12:00:00.000Z",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("GUARD_FAILED");
+      expect(result.guard).toBe("DISPUTE_DESCRIPTION_REQUIRED");
+    }
+  });
+
+  it("rejects an open dispute request without a reason category at the route", async () => {
+    const response = await openDisputeRoute(
+      new Request("http://localhost/api/orders/ord_1003/disputes", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ description: "The seller did not deliver." }),
+      }),
+      { params: Promise.resolve({ id: "ord_1003" }) },
+    );
+
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { code: string };
+    expect(body.code).toBe("DISPUTE_REASON_REQUIRED");
+  });
+
+  it("rejects an open dispute request with an unknown reason category at the route", async () => {
+    const response = await openDisputeRoute(
+      new Request("http://localhost/api/orders/ord_1003/disputes", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          reasonCategory: "not_a_real_category",
+          description: "The seller did not deliver.",
+        }),
+      }),
+      { params: Promise.resolve({ id: "ord_1003" }) },
+    );
+
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { code: string };
+    expect(body.code).toBe("DISPUTE_REASON_REQUIRED");
+  });
+
+  it("rejects an open dispute request with an empty description at the route", async () => {
+    const response = await openDisputeRoute(
+      new Request("http://localhost/api/orders/ord_1003/disputes", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          reasonCategory: "work_not_delivered",
+          description: "   ",
+        }),
+      }),
+      { params: Promise.resolve({ id: "ord_1003" }) },
+    );
+
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { code: string };
+    expect(body.code).toBe("DISPUTE_DESCRIPTION_REQUIRED");
   });
 });

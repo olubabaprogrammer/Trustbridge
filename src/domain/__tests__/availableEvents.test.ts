@@ -103,7 +103,6 @@ describe("getAvailableEvents", () => {
     expect(eventNames(order, sellerActor)).toEqual([
       "start_milestone:ms_1",
       "submit_milestone:ms_1",
-      "open_dispute",
     ]);
   });
 
@@ -113,7 +112,6 @@ describe("getAvailableEvents", () => {
     expect(eventNames(order, buyerActor)).toEqual([
       "approve_milestone:ms_1",
       "request_milestone_changes:ms_1",
-      "open_dispute",
     ]);
   });
 

@@ -39,22 +39,6 @@ const disputeEvents = new Set<OrderEventType>([
   "withdraw_dispute",
 ]);
 
-function disputeEventCandidate(type: OrderEventType): OrderEvent {
-  if (type === "open_dispute") {
-    return {
-      type,
-      reasonCategory: "work_not_delivered",
-      description: "Describe the issue with the delivered work.",
-    };
-  }
-
-  if (type === "withdraw_dispute") {
-    return { type };
-  }
-
-  return { type };
-}
-
 export function getAvailableEvents(
   order: Order,
   actor: TransitionActor,
@@ -78,7 +62,7 @@ export function getAvailableEvents(
     }
 
     if (disputeEvents.has(type)) {
-      candidates.push(disputeEventCandidate(type));
+      candidates.push({ type });
       continue;
     }
 
