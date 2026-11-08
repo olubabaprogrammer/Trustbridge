@@ -874,6 +874,176 @@ fully approved `awaiting_delivery` order that still has held funds.
 - Session checks now time out after 8 seconds and show a visible error with a
   “Try again” button, and logged-out users are redirected to `/demo-login`.
 
+## Findings recorded after the Block 7 merge
+
+These are process failures, not just code bugs. They are recorded so the same
+reporting mistake is not repeated.
+
+### 1. The “Checking session…” hang
+
+The browser stayed on “Checking session…” forever even though every API route
+returned `200`. A blocked `/_next/hmr` connection from a non-localhost dev
+origin meant React never hydrated; the server-rendered text was never replaced.
+The fix was the `allowedDevOrigins` pattern, an 8-second session timeout with a
+visible “Try again” button, and redirecting logged-out users to `/demo-login`.
+
+**Why the tests missed it:** the tests ran in jsdom with the session and API
+modules mocked. They asserted rendered text and route responses, but never
+loaded the app through a real dev server, never exercised `/_next/hmr` or real
+hydration, and never used a non-localhost origin. Every unit and API test could
+pass while the real browser never became interactive.
+
+**Lesson:** mocked component tests and route tests cannot prove the app
+hydrates. A small browser smoke test (suggested, not installed) is the gap
+closer.
+
+### 2. Block 5 was marked done with two missing routes
+
+Block 5 listed `GET /api/payments` and `GET /api/payments/[id]` as complete, but
+neither route existed in the Block 5 commit. They were added later in
+`5ba7a65`.
+
+**Why the tests missed it:** the component tests mocked `@/api/payments`, so the
+order page never called the real route handlers. The route tests covered funding
+and payment events, not the list/detail routes. `next build` only compiles files
+that exist; it does not fail because an unused URL is missing. The checklist was
+treated as proof instead of a per-deliverable command or test.
+
+**Lesson:** every checklist item needs a named test or a real request that
+proves it. A checked box is not evidence.
+
+### 3. Gate 7a was reported complete with missing rules and tests
+
+Gate 7a was reported complete while three things were still missing:
+
+- the one-open-dispute rule (a second open dispute was accepted);
+- several required tests;
+- the ledger-based held calculation (both decision paths used order total minus
+  approved milestones).
+
+Follow-up commits fixed the rule, the tests, the reason-category validation, the
+shared disclaimer, the responder rule, the limits, withdrawal, taking a case,
+stored outcomes, seeded ledger balance, races, and finally the held calculation
+(`092615c`).
+
+**Why the tests missed it:**
+
+- no test opened a second dispute on the same order, so the missing rule was
+  never exercised;
+- the two held calculations agreed in every seeded normal flow because approved
+  milestones had matching earlier release entries. A case where a release or
+  refund made the ledger differ from “total minus approved” was missing; the
+  red/green suite `disputeHeldFromLedger.test.ts` now covers it;
+- “complete” was reported from a checklist and commit count, not from mapping
+  each rule to a named test. Missing tests were therefore invisible.
+
+**Lesson:** for every rule, name the test that fails without it. Gate 7b
+followed that rule, including the three checkpoint guards.
+
+## Money-path review: funding → release → refund → disputes
+
+Scope: in-process demo store, simulated provider, signed events and the real
+route handlers.
+
+### What is guaranteed today
+
+- `held = funded − released − refunded` is derived from the ledger, so the
+  displayed equation always holds.
+- Ledger appends validate amount, payment match, succeeded status and
+  `released + refunded <= funded`; the idempotency key is checked first.
+- The same money leg cannot be recorded twice: references and idempotency keys
+  are stable (`pay_release_<order>_<milestone>`,
+  `pay_release_<order>_remaining`, `pay_refund_<dispute>`,
+  `dispute:<id>:release`, `dispute:<id>:refund`). Duplicate events return
+  `duplicate`.
+- `handlePaymentEvent` runs without an internal `await`, so its ledger
+  read + append is atomic within one Node process.
+- Funding cannot be applied twice: after the first `fund_order` transition the
+  order is `in_progress`, so a second `funding.succeeded` event returns
+  `INVALID_TRANSITION` and writes no ledger entry.
+- A release or refund decision requires `amount == held`; splits require
+  `release + refund == held`. `allowPartial` must match the stored decision
+  leg's amount, reference and idempotency key.
+- Dispute decisions store fixed amounts before moving money, use per-leg keys,
+  save the order before the dispute, and mark legs done. Retries finish only
+  missing work.
+- The state machine blocks approval, delivery marking and delivery confirmation
+  while the order is `disputed`, and blocks a second open or a withdrawn
+  decision.
+
+### Valid sequences that leave records inconsistent (but do not overdraw)
+
+1. **Simulate failure after success.** `/api/payments/simulate` accepts
+   `status: "failed"` for an already-succeeded funding payment. The event
+   handler flips the payment to `failed` while the `funded` ledger entry stays.
+   The ledger is still balanced, but the payment record contradicts it and the
+   order stays `in_progress`. Demo-only route; Block 10 must remove it or reject
+   a status regression.
+2. **Double-click or double fund.** `POST /api/orders/[id]/fund` does not check
+   for an existing pending funding payment, so two calls before success create
+   two pending payments. Only one can ever write a `funded` entry because the
+   second success event is rejected by the order transition. Stray pending
+   payments remain. The UI disables the button after a state update, but direct
+   HTTP calls can still do this.
+3. **Crash between ledger write and payment update.** `handlePaymentEvent`
+   appends the ledger entry (persisted) and then updates the payment (persisted)
+   as two separate writes. A process kill between them leaves a succeeded ledger
+   entry with a pending payment. A retry can then fail the amount-vs-held check
+   and leave the `pendingDecision` stuck. The window is tiny but real; a
+   database transaction removes it.
+4. **Concurrent conflicting decisions.** Two decisions can both read “no
+   pendingDecision” before either saves. The ledger cumulative check and the
+   shared per-leg references mean at most one set of money legs can be recorded,
+   but the loser can overwrite `pendingDecision` before failing, and the winner
+   can overwrite it again. In the single-process mock the final state normally
+   matches the winner; it is not a database guarantee. This is the main reason
+   for the Block 9 transaction note.
+5. **Store file tampering.** `isStoreData` checks only the version and that the
+   collections are arrays. Any shape-valid edit is trusted: forged funded
+   entries, duplicate idempotency keys, negative amounts, or
+   `released + refunded > funded` are loaded as-is. Malformed JSON or a wrong
+   shape reseeds the entire store and loses all demo data. There is no file lock
+   across processes, so two server instances can overwrite each other’s writes.
+
+### Can money move twice?
+
+- **Same leg:** no. Duplicate events, double-clicks and concurrent same-leg
+  calls converge on one ledger entry because the reference, idempotency key and
+  synchronous append are shared.
+- **Different legs or conflicting decisions:** no full double movement through
+  valid API calls. Full release/refund decisions require the entire held
+  balance; split legs share fixed references and must match the stored decision;
+  the ledger rejects `released + refunded > funded`. A release and a refund can
+  race, but only one can satisfy the cumulative cap.
+- **Ledger balance:** valid calls cannot create a negative ledger or exceed the
+  funded amount for new entries. The remaining risks are crash windows, store
+  tampering and multiple processes, not the normal request sequence.
+
+### Stale `pendingDecision` cases
+
+- Handled: different action or amounts are rejected with “decision already in
+  progress”; withdrawal is rejected; a matching retry finishes missing legs; a
+  leg already recorded is returned as a duplicate and not moved twice.
+- Not handled: a crash between ledger append and payment status update; a
+  manually edited order or ledger; a changed order status outside the decision
+  (the retry returns `INVALID_TRANSITION` and the pending decision stays).
+  There is no expiry or reconciliation job for an abandoned decision.
+
+### Hardening required in Block 9/10
+
+- Add database constraints: one open dispute per order, one decision per
+  dispute, unique payment reference, unique ledger idempotency key, and one
+  funding payment per order.
+- Put each money leg, payment update, order save and dispute save in a
+  transaction, or use conditional/versioned updates so concurrent requests
+  cannot overwrite the winner.
+- Validate ledger invariants on load and in the database; do not trust the JSON
+  file.
+- Reject a failed event for an already-succeeded payment (or model voids and
+  refunds explicitly) and restrict simulation routes to the simulated provider.
+- Add a reconciliation command/test that finds pending payments, stuck
+  `pendingDecision` records and ledger/payment mismatches.
+
 ## Leftovers and notes for the next session
 
 - Block 6 is on `block-6-approval-and-release` and Block 7 is complete on
