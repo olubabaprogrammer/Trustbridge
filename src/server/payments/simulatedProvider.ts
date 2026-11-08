@@ -257,11 +257,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
 
-    const order = demoStore.getOrder(dispute.orderId);
-    const approvedKobo = (order?.agreement?.milestones ?? [])
-      .filter((milestone) => milestone.status === "approved")
-      .reduce((total, milestone) => total + milestone.amountKobo, 0);
-    const heldKobo = (order?.totalAmountKobo ?? 0) - approvedKobo;
+    const heldKobo = paymentLedger.getSummary(dispute.orderId).heldKobo;
 
     if (input.amountKobo !== heldKobo) {
       return {
@@ -312,10 +308,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
     }
 
     const order = demoStore.getOrder(dispute.orderId);
-    const approvedKobo = (order?.agreement?.milestones ?? [])
-      .filter((milestone) => milestone.status === "approved")
-      .reduce((total, milestone) => total + milestone.amountKobo, 0);
-    const heldKobo = (order?.totalAmountKobo ?? 0) - approvedKobo;
+    const heldKobo = paymentLedger.getSummary(dispute.orderId).heldKobo;
 
     if (input.amountKobo !== heldKobo) {
       return {
