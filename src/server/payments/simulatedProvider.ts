@@ -153,9 +153,11 @@ export const simulatedPaymentProvider: PaymentProvider = {
       }
     }
 
-    const reference = milestoneId
-      ? `pay_release_${order.id}_${milestoneId}`
-      : `pay_release_${order.id}_remaining`;
+    const reference =
+      input.reference ??
+      (milestoneId
+        ? `pay_release_${order.id}_${milestoneId}`
+        : `pay_release_${order.id}_remaining`);
     const existing = demoStore.getPaymentByReference(reference);
 
     if (existing?.status === "succeeded") {
@@ -205,6 +207,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
           currency: order.currency,
           status: "pending",
           eventId: null,
+          idempotencyKey: input.idempotencyKey ?? existing.idempotencyKey,
           createdAt: now,
         }
       : {
@@ -217,6 +220,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
           status: "pending",
           reference,
           eventId: null,
+          idempotencyKey: input.idempotencyKey,
           simulated: true,
           createdAt: now,
         };
@@ -274,9 +278,28 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
 
-    const heldKobo = paymentLedger.getSummary(dispute.orderId).heldKobo;
+    const reference =
+      input.reference ?? `pay_release_${dispute.orderId}_remaining`;
+    const existing = demoStore.getPaymentByReference(reference);
 
-    if (input.amountKobo !== heldKobo) {
+    if (existing?.status === "succeeded") {
+      if (existing.amountKobo !== input.amountKobo) {
+        return {
+          ok: false,
+          code: "DISPUTE_AMOUNT_MISMATCH",
+          message: "This release was already completed for a different amount.",
+        };
+      }
+
+      return { ok: true, duplicate: true, payment: existing };
+    }
+
+    const heldKobo = paymentLedger.getSummary(dispute.orderId).heldKobo;
+    const amountIsAllowed = input.allowPartial
+      ? input.amountKobo <= heldKobo
+      : input.amountKobo === heldKobo;
+
+    if (!amountIsAllowed) {
       return {
         ok: false,
         code: "DISPUTE_AMOUNT_MISMATCH",
@@ -288,6 +311,8 @@ export const simulatedPaymentProvider: PaymentProvider = {
       orderId: dispute.orderId,
       milestoneId: null,
       amountKobo: input.amountKobo,
+      reference,
+      idempotencyKey: input.idempotencyKey,
     });
 
     if (!release.ok) {
@@ -324,7 +349,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
 
-    const reference = `pay_refund_${dispute.id}`;
+    const reference = input.reference ?? `pay_refund_${dispute.id}`;
     const existing = demoStore.getPaymentByReference(reference);
 
     if (existing?.status === "succeeded") {
@@ -358,8 +383,11 @@ export const simulatedPaymentProvider: PaymentProvider = {
     }
 
     const heldKobo = paymentLedger.getSummary(dispute.orderId).heldKobo;
+    const amountIsAllowed = input.allowPartial
+      ? input.amountKobo <= heldKobo
+      : input.amountKobo === heldKobo;
 
-    if (input.amountKobo !== heldKobo) {
+    if (!amountIsAllowed) {
       return {
         ok: false,
         code: "DISPUTE_AMOUNT_MISMATCH",
@@ -375,6 +403,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
           currency: order?.currency ?? "NGN",
           status: "pending",
           eventId: null,
+          idempotencyKey: input.idempotencyKey ?? existing.idempotencyKey,
           createdAt: now,
         }
       : {
@@ -387,6 +416,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
           status: "pending",
           reference,
           eventId: null,
+          idempotencyKey: input.idempotencyKey,
           simulated: true,
           createdAt: now,
         };

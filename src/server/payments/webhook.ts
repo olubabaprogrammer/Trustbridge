@@ -151,7 +151,9 @@ export async function handlePaymentEvent({
       milestoneId: payment.milestoneId,
       type: "released",
       amountKobo: payment.amountKobo,
-      idempotencyKey: `release:${payment.orderId}:${payment.milestoneId ?? "order"}`,
+      idempotencyKey:
+        payment.idempotencyKey ??
+        `release:${payment.orderId}:${payment.milestoneId ?? "order"}`,
       createdAt: event.timestamp,
     };
     const releaseResult = paymentLedger.record({
@@ -182,7 +184,8 @@ export async function handlePaymentEvent({
       milestoneId: payment.milestoneId,
       type: "refunded",
       amountKobo: payment.amountKobo,
-      idempotencyKey: `refund:${payment.reference}`,
+      idempotencyKey:
+        payment.idempotencyKey ?? `refund:${payment.reference}`,
       createdAt: event.timestamp,
     };
     const refundResult = paymentLedger.record({

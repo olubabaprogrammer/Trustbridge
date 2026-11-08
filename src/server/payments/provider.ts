@@ -10,6 +10,8 @@ export type ReleaseFundsInput = {
   orderId: string;
   milestoneId?: string | null;
   amountKobo: number;
+  reference?: string;
+  idempotencyKey?: string;
 };
 
 export type ReleaseFundsErrorCode =
@@ -32,6 +34,8 @@ export type RefundInput = {
   milestoneId?: string | null;
   amountKobo: number;
   reason: string;
+  reference?: string;
+  idempotencyKey?: string;
 };
 
 export type DisputeErrorCode =
@@ -48,6 +52,9 @@ export type ReleaseDisputeFundsInput = {
   disputeId: string;
   reviewerId: string;
   amountKobo: number;
+  reference?: string;
+  idempotencyKey?: string;
+  allowPartial?: boolean;
 };
 
 export type RefundDisputeInput = {
@@ -55,6 +62,9 @@ export type RefundDisputeInput = {
   reviewerId: string;
   amountKobo: number;
   reason: string;
+  reference?: string;
+  idempotencyKey?: string;
+  allowPartial?: boolean;
 };
 
 export type PaymentEventDelivery = {

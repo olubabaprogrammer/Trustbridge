@@ -172,6 +172,7 @@ export type PaymentRecord = {
   status: PaymentStatus;
   reference: string;
   eventId: string | null;
+  idempotencyKey?: string;
   simulated: true;
   createdAt: string;
 };
@@ -235,6 +236,25 @@ export type DisputeDecision = {
   idempotencyKey: string;
 };
 
+export type DisputeDecisionLeg = {
+  reference: string;
+  idempotencyKey: string;
+  amountKobo: number;
+  done: boolean;
+};
+
+export type DisputeDecisionProgress = {
+  outcome: DisputeOutcome;
+  amountKobo: number;
+  releaseKobo: number | null;
+  refundKobo: number | null;
+  explanation: string;
+  reviewerId: string;
+  startedAt: string;
+  releaseLeg: DisputeDecisionLeg | null;
+  refundLeg: DisputeDecisionLeg | null;
+};
+
 export type Dispute = {
   id: string;
   orderId: string;
@@ -248,6 +268,7 @@ export type Dispute = {
   heldAtOpeningKobo: number;
   evidence: DisputeEvidenceItem[];
   decision: DisputeDecision | null;
+  pendingDecision?: DisputeDecisionProgress | null;
   outcome: DisputeOutcome | null;
   createdAt: string;
   resolvedAt: string | null;
