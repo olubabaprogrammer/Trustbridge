@@ -108,5 +108,8 @@ export async function POST(
     return Response.json({ error: result.message, code: result.code }, { status: 409 });
   }
 
-  return Response.json({ dispute: result.dispute }, { status: 200 });
+  return Response.json(
+    { dispute: result.dispute, disclaimer: result.disclaimer },
+    { status: 200 },
+  );
 }

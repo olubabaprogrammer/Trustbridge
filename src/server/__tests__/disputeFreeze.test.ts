@@ -20,9 +20,17 @@ vi.mock("@/server/store", async (importOriginal) => {
 });
 
 import { paymentProvider } from "@/server/payments";
-import { decideDispute, openDispute, submitDisputeEvidence, takeDisputeCase, withdrawDispute } from "@/server/disputes";
+import {
+  DISPUTE_EVIDENCE_DISCLAIMER,
+  decideDispute,
+  openDispute,
+  submitDisputeEvidence,
+  takeDisputeCase,
+  withdrawDispute,
+} from "@/server/disputes";
 import { POST as openDisputeRoute } from "@/app/api/orders/[id]/disputes/route";
 import { POST as takeDisputeRoute } from "@/app/api/disputes/[id]/take/route";
+import { POST as disputeEvidenceRoute } from "@/app/api/disputes/[id]/evidence/route";
 import { getOrderPaymentLedger } from "@/server/payments";
 import { demoStore } from "@/server/store";
 
@@ -677,5 +685,151 @@ describe("responder rule", () => {
       expect(result.dispute.outcome).toBe("seller_upheld");
       expect(result.order.status).toBe("completed");
     }
+  });
+});
+
+function evidenceRequest(description: string, url: string | null = null): Request {
+  return new Request("http://localhost/api/disputes/dis_1003/evidence", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ description, url }),
+  });
+}
+
+function evidenceContext(): { params: Promise<{ id: string }> } {
+  return { params: Promise.resolve({ id: "dis_1003" }) };
+}
+
+describe("dispute evidence route", () => {
+  it("lets the buyer who opened the dispute submit evidence and returns the disclaimer", async () => {
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+
+    const response = await disputeEvidenceRoute(
+      evidenceRequest("The seller never delivered the work."),
+      evidenceContext(),
+    );
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      dispute: { evidence: Array<{ submittedBy: string }> };
+      disclaimer: string;
+    };
+    expect(body.dispute.evidence).toHaveLength(1);
+    expect(body.dispute.evidence[0]?.submittedBy).toBe("usr_buyer_chiamaka");
+    expect(body.disclaimer).toBe(DISPUTE_EVIDENCE_DISCLAIMER);
+    expect(DISPUTE_EVIDENCE_DISCLAIMER).toBe(
+      "Evidence is a claim by the person who submitted it, not proof.",
+    );
+  });
+
+  it("lets the other party submit evidence and keeps evidence append-only", async () => {
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+    await disputeEvidenceRoute(
+      evidenceRequest("The buyer's account."),
+      evidenceContext(),
+    );
+
+    auth.getDemoUser.mockResolvedValue({
+      id: "usr_seller_amara",
+      role: "seller",
+      businessId: "biz_amara",
+      createdAt: "2026-11-06T12:00:00.000Z",
+    });
+
+    const response = await disputeEvidenceRoute(
+      evidenceRequest("The seller's account."),
+      evidenceContext(),
+    );
+
+    expect(response.status).toBe(200);
+    const evidence = demoStore.getDispute("dis_1003")?.evidence ?? [];
+    expect(evidence).toHaveLength(2);
+    expect(evidence[0]?.submittedBy).toBe("usr_buyer_chiamaka");
+    expect(evidence[1]?.submittedBy).toBe("usr_seller_amara");
+    expect(evidence[0]?.description).toBe("The buyer's account.");
+    expect(evidence[1]?.description).toBe("The seller's account.");
+  });
+
+  it("rejects a reviewer submitting evidence", async () => {
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+    auth.getDemoUser.mockResolvedValue({
+      id: "usr_reviewer_kemi",
+      role: "reviewer",
+      businessId: null,
+      createdAt: "2026-11-06T12:00:00.000Z",
+    });
+
+    const response = await disputeEvidenceRoute(
+      evidenceRequest("A reviewer's view."),
+      evidenceContext(),
+    );
+
+    expect(response.status).toBe(403);
+    const body = (await response.json()) as { code: string };
+    expect(body.code).toBe("NOT_ALLOWED_FOR_ROLE");
+  });
+
+  it("rejects an unrelated user with ACTOR_NOT_PARTY", async () => {
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+    auth.getDemoUser.mockResolvedValue({
+      id: "usr_other_buyer",
+      role: "buyer",
+      businessId: null,
+      createdAt: "2026-11-06T12:00:00.000Z",
+    });
+
+    const response = await disputeEvidenceRoute(
+      evidenceRequest("Not my order."),
+      evidenceContext(),
+    );
+
+    expect(response.status).toBe(403);
+    const body = (await response.json()) as { code: string };
+    expect(body.code).toBe("ACTOR_NOT_PARTY");
+  });
+
+  it("accepts a one character description and rejects an empty one", async () => {
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+
+    const oneChar = await disputeEvidenceRoute(
+      evidenceRequest("x"),
+      evidenceContext(),
+    );
+    expect(oneChar.status).toBe(200);
+
+    const empty = await disputeEvidenceRoute(
+      evidenceRequest("   "),
+      evidenceContext(),
+    );
+    expect(empty.status).toBe(400);
+    const body = (await empty.json()) as { code: string };
+    expect(body.code).toBe("DISPUTE_DESCRIPTION_REQUIRED");
+  });
+
+  it("rejects a description longer than 2000 characters", async () => {
+    makeOpenDispute({ id: "dis_1003", status: "open" });
+
+    const response = await disputeEvidenceRoute(
+      evidenceRequest("x".repeat(2001)),
+      evidenceContext(),
+    );
+
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { code: string };
+    expect(body.code).toBe("DISPUTE_DESCRIPTION_TOO_LONG");
+  });
+
+  it("rejects evidence on a resolved dispute with a clear message", async () => {
+    makeOpenDispute({ id: "dis_1003", status: "resolved_buyer" });
+
+    const response = await disputeEvidenceRoute(
+      evidenceRequest("Too late."),
+      evidenceContext(),
+    );
+
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { code: string; error: string };
+    expect(body.code).toBe("DISPUTE_CLOSED");
+    expect(body.error).toContain("already resolved");
   });
 });

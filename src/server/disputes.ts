@@ -13,6 +13,9 @@ import type {
 
 export const DISPUTE_RESPONSE_WINDOW_DAYS = 7;
 
+export const DISPUTE_EVIDENCE_DISCLAIMER =
+  "Evidence is a claim by the person who submitted it, not proof.";
+
 export function getDispute(id: string): Dispute | null {
   return demoStore.getDispute(id);
 }
@@ -189,7 +192,7 @@ export async function openDispute({
 }
 
 export type SubmitEvidenceResult =
-  | { ok: true; dispute: Dispute }
+  | { ok: true; dispute: Dispute; disclaimer: string }
   | { ok: false; code: string; message: string };
 
 export function submitDisputeEvidence({
@@ -266,7 +269,11 @@ export function submitDisputeEvidence({
 
   const saved = demoStore.updateDispute(updatedDispute);
 
-  return { ok: true, dispute: saved };
+  return {
+    ok: true,
+    dispute: saved,
+    disclaimer: DISPUTE_EVIDENCE_DISCLAIMER,
+  };
 }
 
 export type TakeDisputeResult =
