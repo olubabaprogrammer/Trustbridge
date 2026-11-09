@@ -697,7 +697,8 @@ looks fresh forever.
 - Audit timelines for the six live orders are seeded in `src/data/auditLogs.ts`,
   keyed by order ID. The detail API merges them; they are not embedded in
   `src/data/orders.ts`.
-- Six historical completed orders (`TB-2025-0901` to `TB-2025-0906`) live in
+- Six historical completed orders (`TB-2025-0901` through `TB-2026-0906`, with
+  the year matching each creation date) live in
   `src/data/historicalOrders.ts`, each with a full agreement, one approved
   milestone, matching funding/release payments and ledger entries, and a
   complete audit timeline. Their numeric parts stay below 1000 so the next

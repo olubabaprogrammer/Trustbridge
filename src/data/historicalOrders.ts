@@ -15,7 +15,6 @@ import {
 
 type HistoricalSpec = {
   id: string;
-  reference: string;
   sellerId: string;
   sellerName: string;
   businessId: string;
@@ -31,7 +30,6 @@ type HistoricalSpec = {
 const specs: HistoricalSpec[] = [
   {
     id: "ord_hist_0901",
-    reference: "TB-2025-0901",
     sellerId: "usr_seller_amara",
     sellerName: "Amara Okafor",
     businessId: "biz_amara",
@@ -45,7 +43,6 @@ const specs: HistoricalSpec[] = [
   },
   {
     id: "ord_hist_0902",
-    reference: "TB-2025-0902",
     sellerId: "usr_seller_amara",
     sellerName: "Amara Okafor",
     businessId: "biz_amara",
@@ -59,7 +56,6 @@ const specs: HistoricalSpec[] = [
   },
   {
     id: "ord_hist_0903",
-    reference: "TB-2025-0903",
     sellerId: "usr_seller_amara",
     sellerName: "Amara Okafor",
     businessId: "biz_amara",
@@ -73,7 +69,6 @@ const specs: HistoricalSpec[] = [
   },
   {
     id: "ord_hist_0904",
-    reference: "TB-2025-0904",
     sellerId: "usr_seller_amara",
     sellerName: "Amara Okafor",
     businessId: "biz_amara",
@@ -87,7 +82,6 @@ const specs: HistoricalSpec[] = [
   },
   {
     id: "ord_hist_0905",
-    reference: "TB-2025-0905",
     sellerId: "usr_seller_tunde",
     sellerName: "Tunde Balogun",
     businessId: "biz_tunde",
@@ -101,7 +95,6 @@ const specs: HistoricalSpec[] = [
   },
   {
     id: "ord_hist_0906",
-    reference: "TB-2025-0906",
     sellerId: "usr_seller_tunde",
     sellerName: "Tunde Balogun",
     businessId: "biz_tunde",
@@ -159,6 +152,7 @@ function buildOne(
   const submittedAt = fixtureDaysFrom(deadline, -5, 9);
   const approvedAt = fixtureDaysFrom(deadline, -4, 9);
   const sequence = spec.id.replace("ord_hist_", "");
+  const reference = `TB-${createdAt.slice(0, 4)}-${sequence}`;
   const milestoneId = `ms_hist_${sequence}_1`;
   const agreementId = `agr_hist_${sequence}`;
 
@@ -184,7 +178,7 @@ function buildOne(
       "seller",
       "order.created",
       "send_agreement",
-      `${spec.sellerName} created order ${spec.reference}.`,
+      `${spec.sellerName} created order ${reference}.`,
       null,
       null,
       "draft",
@@ -197,7 +191,7 @@ function buildOne(
       "seller",
       "agreement.sent",
       "send_agreement",
-      `Agreement sent for ${spec.reference}.`,
+      `Agreement sent for ${reference}.`,
       null,
       "draft",
       "awaiting_acceptance",
@@ -210,7 +204,7 @@ function buildOne(
       "buyer",
       "agreement.accepted",
       "accept_agreement",
-      `${spec.buyerName} accepted the agreement for ${spec.reference}.`,
+      `${spec.buyerName} accepted the agreement for ${reference}.`,
       null,
       "awaiting_acceptance",
       "awaiting_funding",
@@ -223,7 +217,7 @@ function buildOne(
       "buyer",
       "payment.funded",
       "fund_order",
-      `Simulated funding completed for ${spec.reference}.`,
+      `Simulated funding completed for ${reference}.`,
       null,
       "awaiting_funding",
       "in_progress",
@@ -262,7 +256,7 @@ function buildOne(
       "seller",
       "delivery.marked",
       "mark_delivered",
-      `Seller marked order ${spec.reference} as delivered.`,
+      `Seller marked order ${reference} as delivered.`,
       null,
       "in_progress",
       "awaiting_delivery",
@@ -275,7 +269,7 @@ function buildOne(
       "buyer",
       "delivery.confirmed",
       "confirm_delivery",
-      `Buyer confirmed delivery for ${spec.reference}.`,
+      `Buyer confirmed delivery for ${reference}.`,
       null,
       "awaiting_delivery",
       "completed",
@@ -285,7 +279,7 @@ function buildOne(
 
   const order: Order = {
     id: spec.id,
-    reference: spec.reference,
+    reference,
     buyerId: spec.buyerId,
     sellerId: spec.sellerId,
     businessId: spec.businessId,
