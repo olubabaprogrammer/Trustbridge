@@ -2,19 +2,33 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { auditLogsByOrderId } from "@/data/auditLogs";
+import { businesses as seedBusinesses } from "@/data/businesses";
 import { disputes as seedDisputes } from "@/data/disputes";
+import { historicalOrders } from "@/data/historicalOrders";
 import { orders as seedOrders } from "@/data/orders";
 import {
   paymentLedger as seedPaymentLedger,
   payments as seedPayments,
 } from "@/data/payments";
+import {
+  shiftDispute,
+  shiftLedgerEntry,
+  shiftOrder,
+  shiftPayment,
+  shiftUser,
+  shiftVerification,
+} from "@/data/seedShift";
 import { users as seedUsers } from "@/data/users";
+import { verifications as seedVerifications } from "@/data/verifications";
 import type {
+  Business,
   Dispute,
   EvidenceItem,
   Order,
   PaymentLedgerEntry,
   PaymentRecord,
+  SellerTrustEvent,
+  SellerVerification,
   User,
 } from "@/types";
 
@@ -23,20 +37,25 @@ import type {
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "db.json");
-const STORE_VERSION = 5;
+const STORE_VERSION = 6;
 
 export type DemoStoreData = {
   version: number;
   users: User[];
+  businesses: Business[];
   orders: Order[];
   payments: PaymentRecord[];
   ledger: PaymentLedgerEntry[];
   evidence: EvidenceItem[];
   disputes: Dispute[];
+  verifications: SellerVerification[];
+  performanceEvents: SellerTrustEvent[];
 };
 
 export type DemoStore = {
   getUsers: () => User[];
+  getBusinesses: () => Business[];
+  getBusiness: (id: string) => Business | null;
   getOrders: () => Order[];
   getOrder: (id: string) => Order | null;
   createOrder: (order: Order) => Order;
@@ -58,7 +77,15 @@ export type DemoStore = {
   getDisputesByOrderId: (orderId: string) => Dispute[];
   createDispute: (dispute: Dispute) => Dispute;
   updateDispute: (dispute: Dispute) => Dispute;
-  reset: () => void;
+  getSellerTrustEvents: () => SellerTrustEvent[];
+  getSellerTrustEventsBySellerId: (sellerId: string) => SellerTrustEvent[];
+  appendSellerTrustEvent: (event: SellerTrustEvent) => {
+    event: SellerTrustEvent;
+    appended: boolean;
+  };
+  getVerifications: () => SellerVerification[];
+  getVerificationByBusinessId: (businessId: string) => SellerVerification | null;
+  reset: (seedNow: string) => void;
   getFilePath: () => string;
 };
 
@@ -66,18 +93,34 @@ function clone<T>(value: T): T {
   return structuredClone(value);
 }
 
-export function buildSeedData(): DemoStoreData {
-  return {
-    version: STORE_VERSION,
-    users: clone(seedUsers),
-    orders: seedOrders.map((order) => ({
+export function buildSeedData(seedNow: string): DemoStoreData {
+  const orders = [
+    ...seedOrders.map((order) => ({
       ...clone(order),
       auditLog: clone(auditLogsByOrderId[order.id] ?? []),
     })),
-    payments: clone(seedPayments),
-    ledger: clone(seedPaymentLedger),
+    ...clone(historicalOrders),
+  ];
+
+  return {
+    version: STORE_VERSION,
+    users: seedUsers.map((user) => shiftUser(clone(user), seedNow)),
+    businesses: clone(seedBusinesses),
+    orders: orders.map((order) => shiftOrder(order, seedNow)),
+    payments: seedPayments.map((payment) =>
+      shiftPayment(clone(payment), seedNow),
+    ),
+    ledger: seedPaymentLedger.map((entry) =>
+      shiftLedgerEntry(clone(entry), seedNow),
+    ),
     evidence: [],
-    disputes: clone(seedDisputes),
+    disputes: seedDisputes.map((dispute) =>
+      shiftDispute(clone(dispute), seedNow),
+    ),
+    verifications: seedVerifications.map((verification) =>
+      shiftVerification(clone(verification), seedNow),
+    ),
+    performanceEvents: [],
   };
 }
 
@@ -91,11 +134,14 @@ function isStoreData(value: unknown): value is DemoStoreData {
   return (
     data.version === STORE_VERSION &&
     Array.isArray(data.users) &&
+    Array.isArray(data.businesses) &&
     Array.isArray(data.orders) &&
     Array.isArray(data.payments) &&
     Array.isArray(data.ledger) &&
     Array.isArray(data.evidence) &&
-    Array.isArray(data.disputes)
+    Array.isArray(data.disputes) &&
+    Array.isArray(data.verifications) &&
+    Array.isArray(data.performanceEvents)
   );
 }
 
@@ -104,7 +150,7 @@ function writeData(filePath: string, data: DemoStoreData): void {
   fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
 }
 
-function readData(filePath: string): DemoStoreData {
+function readData(filePath: string, seedNow: string): DemoStoreData {
   if (fs.existsSync(filePath)) {
     try {
       const parsed: unknown = JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -117,14 +163,17 @@ function readData(filePath: string): DemoStoreData {
     }
   }
 
-  const seed = buildSeedData();
+  const seed = buildSeedData(seedNow);
   writeData(filePath, seed);
 
   return seed;
 }
 
-export function createDemoStore(filePath: string = DATA_FILE): DemoStore {
-  let data = readData(filePath);
+export function createDemoStore(
+  filePath: string,
+  seedNow: string,
+): DemoStore {
+  let data = readData(filePath, seedNow);
 
   function persist(): void {
     writeData(filePath, data);
@@ -132,6 +181,12 @@ export function createDemoStore(filePath: string = DATA_FILE): DemoStore {
 
   return {
     getUsers: () => clone(data.users),
+    getBusinesses: () => clone(data.businesses),
+    getBusiness: (id) => {
+      const business = data.businesses.find((item) => item.id === id);
+
+      return business ? clone(business) : null;
+    },
     getOrders: () => clone(data.orders),
     getOrder: (id) => {
       const order = data.orders.find((item) => item.id === id);
@@ -247,8 +302,39 @@ export function createDemoStore(filePath: string = DATA_FILE): DemoStore {
 
       return clone(evidence);
     },
-    reset: () => {
-      data = buildSeedData();
+    getSellerTrustEvents: () => clone(data.performanceEvents),
+    getSellerTrustEventsBySellerId: (sellerId) =>
+      clone(
+        data.performanceEvents
+          .filter((item) => item.sellerId === sellerId)
+          .sort((a, b) =>
+            a.occurredAt.localeCompare(b.occurredAt),
+          ),
+      ),
+    appendSellerTrustEvent: (event) => {
+      const existing = data.performanceEvents.find(
+        (item) => item.sourceKey === event.sourceKey,
+      );
+
+      if (existing) {
+        return { event: clone(existing), appended: false };
+      }
+
+      data.performanceEvents.push(clone(event));
+      persist();
+
+      return { event: clone(event), appended: true };
+    },
+    getVerifications: () => clone(data.verifications),
+    getVerificationByBusinessId: (businessId) => {
+      const verification = data.verifications.find(
+        (item) => item.businessId === businessId,
+      );
+
+      return verification ? clone(verification) : null;
+    },
+    reset: (nextSeedNow) => {
+      data = buildSeedData(nextSeedNow);
       persist();
     },
     getFilePath: () => filePath,
@@ -260,7 +346,8 @@ const globalForStore = globalThis as typeof globalThis & {
 };
 
 export const demoStore: DemoStore =
-  globalForStore.__trustbridgeDemoStore ?? createDemoStore();
+  globalForStore.__trustbridgeDemoStore ??
+  createDemoStore(DATA_FILE, new Date().toISOString());
 
 if (process.env.NODE_ENV !== "production") {
   globalForStore.__trustbridgeDemoStore = demoStore;

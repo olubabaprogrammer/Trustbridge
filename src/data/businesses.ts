@@ -19,4 +19,13 @@ export const businesses: Business[] = [
       "Bespoke menswear and bridal party attire with a focus on hand finishing.",
     location: "Abuja, Nigeria",
   },
+  {
+    id: "biz_ngozi",
+    ownerId: "usr_seller_ngozi",
+    name: "Ngozi Atelier",
+    category: "fashion",
+    description:
+      "New made-to-order womenswear studio focused on modern occasion pieces.",
+    location: "Enugu, Nigeria",
+  },
 ];

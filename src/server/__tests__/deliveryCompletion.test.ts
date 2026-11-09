@@ -18,7 +18,7 @@ vi.mock("@/server/store", async (importOriginal) => {
 
   return {
     ...actual,
-    demoStore: actual.createDemoStore(filePath),
+    demoStore: actual.createDemoStore(filePath, "2026-11-06T12:00:00.000Z"),
   };
 });
 
@@ -131,7 +131,7 @@ function addFunding(order: Order) {
 
 beforeEach(() => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  demoStore.reset();
+  demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
 afterEach(() => {
