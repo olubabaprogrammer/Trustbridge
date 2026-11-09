@@ -12,6 +12,45 @@ export function allTimeCompletedSummary(stats: SellerTrustStats): string {
   } since joining`;
 }
 
+export function memberSinceLabel(dateOnly: string | null): string {
+  if (!dateOnly) {
+    return "Member since not available";
+  }
+
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(dateOnly);
+
+  if (!match) {
+    return "Member since not available";
+  }
+
+  const date = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, 1, 12),
+  );
+  const monthYear = new Intl.DateTimeFormat("en-NG", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+
+  return `Member since ${monthYear}`;
+}
+
+export function smallSampleSummary(
+  completedCount: number,
+): string | null {
+  if (completedCount >= 3) {
+    return null;
+  }
+
+  if (completedCount === 0) {
+    return "New seller, no completed orders yet";
+  }
+
+  return `New seller, ${completedCount} completed order${
+    completedCount === 1 ? "" : "s"
+  } so far`;
+}
+
 export function onTimeSummary(stats: SellerTrustStats): string {
   if (stats.completedCount === 0) {
     return "No completed orders yet, so there is no on-time rate.";

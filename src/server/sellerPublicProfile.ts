@@ -3,66 +3,17 @@ import {
   completedOrdersSummary,
   disputeSummary,
   largestOrderBand,
+  memberSinceLabel,
   onTimeSummary,
+  smallSampleSummary,
 } from "@/lib/sellerTrustText";
 import { computeSellerTrustStats } from "@/server/sellerTrustStats";
 import type { DemoStore } from "@/server/store";
+import type { DemoVerificationCheck } from "@/types";
 import type {
-  BusinessCategory,
-  DemoVerificationCheck,
-  DemoVerificationCheckName,
-  DemoVerificationStatus,
-} from "@/types";
-
-export type PublicVerificationCheck = {
-  name: DemoVerificationCheckName;
-  status: DemoVerificationStatus;
-  checkedAt: string | null;
-  explanation: string;
-};
-
-export type PublicSellerStatistics = {
-  sampleSize: number;
-  period: {
-    startDate: string;
-    endDate: string;
-  };
-  completedCount: number;
-  onTimeCount: number;
-  lateCount: number;
-  resolvedBuyerUpheld: number;
-  resolvedSellerUpheld: number;
-  resolvedSplit: number;
-  largestOrderBand: string | null;
-  allTimeCompleted: {
-    count: number;
-    label: string;
-  };
-  smallSample: boolean;
-  summaries: {
-    onTime: string;
-    completedOrders: string;
-    disputes: string;
-  };
-};
-
-export type PublicSellerProfile = {
-  businessId: string;
-  businessName: string;
-  category: BusinessCategory;
-  location: string;
-  memberSince: string | null;
-  verification: {
-    simulated: true;
-    checks: PublicVerificationCheck[];
-  };
-  statistics: PublicSellerStatistics;
-  explanations: {
-    calculations: string;
-    verification: string;
-    limits: string;
-  };
-};
+  PublicSellerProfile,
+  PublicVerificationCheck,
+} from "@/types/sellers";
 
 const PUBLIC_EXPLANATIONS = {
   calculations:
@@ -115,6 +66,9 @@ export function buildSellerPublicProfile(
     category: business.category,
     location: business.location,
     memberSince: seller ? seller.createdAt.slice(0, 10) : null,
+    memberSinceLabel: memberSinceLabel(
+      seller ? seller.createdAt.slice(0, 10) : null,
+    ),
     verification: {
       simulated: true,
       checks: verification
@@ -139,6 +93,7 @@ export function buildSellerPublicProfile(
         label: allTimeCompletedSummary(stats),
       },
       smallSample: stats.smallSample,
+      smallSampleMessage: smallSampleSummary(stats.completedCount),
       summaries: {
         onTime: onTimeSummary(stats),
         completedOrders: completedOrdersSummary(stats),

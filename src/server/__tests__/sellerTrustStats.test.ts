@@ -9,7 +9,9 @@ import {
   completedOrdersSummary,
   disputeSummary,
   largestOrderBand,
+  memberSinceLabel,
   onTimeSummary,
+  smallSampleSummary,
 } from "../../lib/sellerTrustText";
 import type {
   CompletionTiming,
@@ -321,6 +323,26 @@ describe("seller trust public wording", () => {
     allTimeCompletedCount: 9,
     smallSample: false,
   };
+
+  it("formats member since as a labelled month and year", () => {
+    expect(memberSinceLabel("2025-11-03")).toBe(
+      "Member since November 2025",
+    );
+    expect(memberSinceLabel(null)).toBe("Member since not available");
+  });
+
+  it("matches the approved small-sample sentences exactly", () => {
+    expect(smallSampleSummary(0)).toBe(
+      "New seller, no completed orders yet",
+    );
+    expect(smallSampleSummary(1)).toBe(
+      "New seller, 1 completed order so far",
+    );
+    expect(smallSampleSummary(2)).toBe(
+      "New seller, 2 completed orders so far",
+    );
+    expect(smallSampleSummary(3)).toBeNull();
+  });
 
   it("matches the approved on-time sentences exactly", () => {
     expect(onTimeSummary(base)).toBe(

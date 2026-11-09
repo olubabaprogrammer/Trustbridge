@@ -24,7 +24,7 @@ vi.mock("@/server/store", async (importOriginal) => {
 
 import { GET as getTrackRecord } from "@/app/api/seller/track-record/route";
 import { demoStore } from "@/server/store";
-import type { SellerTrackRecord } from "@/server/sellerTrackRecord";
+import type { SellerTrackRecord } from "@/types/sellers";
 
 const NOW = "2026-11-06T12:00:00.000Z";
 

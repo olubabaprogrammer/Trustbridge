@@ -28,7 +28,7 @@ import { disputes } from "@/data/disputes";
 import { historicalOrders } from "@/data/historicalOrders";
 import { orders } from "@/data/orders";
 import { users } from "@/data/users";
-import type { PublicSellerProfile } from "@/server/sellerPublicProfile";
+import type { PublicSellerProfile } from "@/types/sellers";
 
 const NOW = "2026-11-06T12:00:00.000Z";
 
@@ -181,6 +181,9 @@ describe("public seller API", () => {
     expect(body.statistics.summaries.onTime).toBe(
       "No completed orders yet, so there is no on-time rate.",
     );
+    expect(body.statistics.smallSampleMessage).toBe(
+      "New seller, no completed orders yet",
+    );
     expect(
       body.verification.checks.filter(
         (check) => check.status === "demo_verified",
@@ -202,6 +205,9 @@ describe("public seller API", () => {
         (check) => check.status === "unverified",
       ),
     ).toBe(true);
+    expect(body.statistics.smallSampleMessage).toBe(
+      "New seller, 2 completed orders so far",
+    );
   });
 
   it("matches statistics to the derivation from the seller events", async () => {
@@ -218,6 +224,7 @@ describe("public seller API", () => {
     });
 
     expect(body.memberSince).toBe(seller?.createdAt.slice(0, 10));
+    expect(body.memberSinceLabel).toBe("Member since November 2025");
     expect(body.statistics).toEqual({
       sampleSize: expected.completedCount,
       period: {
@@ -236,6 +243,12 @@ describe("public seller API", () => {
         label: `All time: ${expected.allTimeCompletedCount} completed orders since joining`,
       },
       smallSample: expected.smallSample,
+      smallSampleMessage:
+        expected.completedCount === 0
+          ? "New seller, no completed orders yet"
+          : expected.completedCount < 3
+            ? `New seller, ${expected.completedCount} completed orders so far`
+            : null,
       summaries: {
         onTime: onTimeSummary(expected),
         completedOrders: `${expected.completedCount} completed orders in the last 12 months`,

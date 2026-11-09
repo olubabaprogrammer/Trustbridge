@@ -4,46 +4,9 @@ import {
 } from "@/server/sellerTrustStats";
 import type { DemoStore } from "@/server/store";
 import type {
-  CompletionTiming,
-  DisputeOutcome,
-  OrderStatus,
-} from "@/types";
-
-export type TrackRecordCount = "completed" | "on_time" | "resolved_dispute";
-
-export type SellerTrackRecordEvent = {
-  id: string;
-  kind: "completed" | "cancelled" | "dispute";
-  orderReference: string | null;
-  orderTitle: string | null;
-  orderValueKobo: number | null;
-  occurredAt: string;
-  recordedAt: string;
-  countedInPublicStats: boolean;
-  countsToward: TrackRecordCount[];
-  reason: string;
-  timing?: CompletionTiming;
-  deadlineDate?: string;
-  deliveredDate?: string;
-  completedDate?: string;
-  cancelledBy?: "buyer" | "seller";
-  fromStatus?: OrderStatus;
-  disputeOutcome?: DisputeOutcome;
-};
-
-export type SellerTrackRecord = {
-  seller: {
-    sellerId: string;
-    businessId: string | null;
-    sellerName: string;
-  };
-  generatedAt: string;
-  window: {
-    startDate: string;
-    endDate: string;
-  };
-  events: SellerTrackRecordEvent[];
-};
+  SellerTrackRecord,
+  SellerTrackRecordEvent,
+} from "@/types/sellers";
 
 export function buildSellerTrackRecord(
   store: DemoStore,
