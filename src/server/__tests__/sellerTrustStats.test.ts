@@ -322,18 +322,18 @@ describe("seller trust public wording", () => {
     smallSample: false,
   };
 
-  it("uses counts and a percentage only with three or more completions", () => {
+  it("matches the approved on-time sentences exactly", () => {
     expect(onTimeSummary(base)).toBe(
       "On time for 3 of 4 completed orders in the last 12 months (75%)",
     );
     expect(onTimeSummary({ ...base, completedCount: 2, onTimeCount: 1 })).toBe(
-      "On time for 1 of 2 completed orders in the last 12 months",
+      "On-time delivery: 1 of 2 completed orders so far — too few to show a rate.",
     );
     expect(onTimeSummary({ ...base, completedCount: 1, onTimeCount: 1 })).toBe(
-      "On time for 1 of 1 completed order in the last 12 months",
+      "On-time delivery: 1 of 1 completed order so far — too few to show a rate.",
     );
     expect(onTimeSummary({ ...base, completedCount: 0, onTimeCount: 0 })).toBe(
-      "On time for 0 of 0 completed orders in the last 12 months",
+      "No completed orders yet, so there is no on-time rate.",
     );
   });
 

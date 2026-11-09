@@ -13,19 +13,23 @@ export function allTimeCompletedSummary(stats: SellerTrustStats): string {
 }
 
 export function onTimeSummary(stats: SellerTrustStats): string {
-  const base = `On time for ${stats.onTimeCount} of ${stats.completedCount} completed order${
-    stats.completedCount === 1 ? "" : "s"
-  } in the last 12 months`;
+  if (stats.completedCount === 0) {
+    return "No completed orders yet, so there is no on-time rate.";
+  }
 
   if (stats.completedCount < 3) {
-    return base;
+    return `On-time delivery: ${stats.onTimeCount} of ${
+      stats.completedCount
+    } completed order${
+      stats.completedCount === 1 ? "" : "s"
+    } so far — too few to show a rate.`;
   }
 
   const percent = Math.round(
     (stats.onTimeCount / stats.completedCount) * 100,
   );
 
-  return `${base} (${percent}%)`;
+  return `On time for ${stats.onTimeCount} of ${stats.completedCount} completed orders in the last 12 months (${percent}%)`;
 }
 
 export function disputeSummary(stats: SellerTrustStats): string {
