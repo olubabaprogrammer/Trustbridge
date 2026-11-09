@@ -1,9 +1,10 @@
 # TrustBridge — Progress
 
-**Current block:** Block 7 complete (disputes, reviewer decisions, refunds,
-dispute UI and proof) → next is **Block 8: trust profile**.
-**Last updated:** 2026-11-08
-**Working branch:** `block-7-disputes` (not pushed)
+**Current block:** Block 8 Gate 8a complete (trust events, relative seeds,
+recording, reconcile and statistics). Gate 8b (public trust profile and
+verification UI) is next.
+**Last updated:** 2026-11-09
+**Working branch:** `block-8-trust-profile` (not pushed)
 
 ## Project summary
 
@@ -33,7 +34,7 @@ real money" label. One category for now: fashion orders.
 - [x] **Block 7 — Disputes:** disputes, evidence, reviewer decisions, refunds
       through the payment boundary, dispute UI and proof.
 - [ ] **Block 8 — Trust profile:** seller track record, public trust profile,
-      simulated verification badge.
+      simulated verification badge. Gate 8a is complete; Gate 8b remains.
 - [ ] **Block 9 — Database:** Prisma and SQLite replace the mock data.
 - [ ] **Block 10 — Production hardening:** real auth, server-side role and state
       enforcement, idempotent payment events, validation, README, final
@@ -501,6 +502,77 @@ and conditional updates) in Block 9.
 - [ ] Re-test double-open, double-decision and approval-versus-dispute
       protection with real concurrency.
 
+## Block 8 Gate 8a — Seller trust events
+
+Gate 8a stops before the public trust profile. No public route or UI was added.
+Gate 8b (public profile by business, verification badge presentation and rate
+limiting) remains.
+
+### Checklist
+
+- [x] Replace the old performance-event types with append-only trust event
+      types and simulated verification types.
+- [x] Add `businesses`, `verifications` and `performanceEvents` to the demo
+      store; bump the store schema to version 6.
+- [x] Record completed, cancelled and dispute-outcome events through
+      idempotent source keys (`order:<id>:completed`, `order:<id>:cancelled`,
+      `dispute:<id>:outcome`).
+- [x] Backfill missing events from order and dispute history, and seed the
+      initial events from the seed data.
+- [x] Add six consistent historical completed orders and their funding/release
+      payments and ledger entries.
+- [x] Add a third seller, Ngozi Atelier, with no orders and no trust events.
+      Exactly one of her three verification checks is `demo_verified`.
+- [x] Shift every seeded date by the injected `seedNow`, so the demo ages
+      honestly instead of staying frozen in the past.
+- [x] Compute statistics with an injected clock and the Lagos calendar window.
+- [x] Format public-facing summaries with counts, percentages only for three or
+      more completed orders, resolved dispute totals and the approved largest
+      order bands.
+
+### Rules
+
+- Completed means the buyer confirmed delivery. Reviewer `seller_upheld` and
+  `split` decisions set the order to completed but do not count as completed or
+  on time.
+- A `buyer_upheld` refund is cancelled and records only the dispute outcome; it
+  creates no cancellation event.
+- Cancelling before funding records a neutral cancellation for the seller track
+  record. No public text implies it was the seller's fault.
+- On-time uses the first seller `mark_delivered` audit entry, converted to a
+  Lagos date, compared with the agreement deadline date. Later duplicate marks
+  cannot extend the deadline.
+- The 12-month window is inclusive: `today − 12 calendar months` through
+  `today`, where `today` is the Lagos date of the injected clock.
+- Withdrawn disputes are stored and visible privately but are excluded from
+  public statistics. Open disputes do not count.
+- Verification is simulated and always labelled as a demo check. It is not a
+  claim that a real identity or business check happened.
+
+### Seed aging
+
+The seed is anchored at `FIXTURE_SEED_NOW = 2026-11-06T12:00:00.000Z`.
+`buildSeedData(seedNow)` shifts every seeded timestamp by the difference. The
+oldest completed order is 11 months old at the fixture anchor, so it stays in
+the 12-month window at first and leaves it about one month later. Tests record
+the window at the anchor, +2 months and +6 months instead of assuming the seed
+looks fresh forever.
+
+### Deferred decisions
+
+- Tiers and order limits are deferred. No seller tier or limit is displayed or
+  enforced yet.
+- A buyer who never confirms delivery leaves the order in `awaiting_delivery`.
+  There is no automatic confirmation or timeout. Do not add one without a
+  product decision.
+- Public profile routes must be rate-limited in Block 10. None exist in Gate 8a.
+- A future public profile is keyed by `businessId` (`biz_...`), never by a user
+  id. Public responses must not include buyer or seller user ids.
+- Trust-event writes must join the order/dispute save in a database transaction
+  in Block 9. The current append is retry-safe but not transactional with the
+  state change.
+- Appeals and seller responses to reviews are out of scope.
+
 ## Before a real provider
 
 1. `/api/payments/simulate` imports the simulated event creators directly and is
@@ -606,10 +678,12 @@ and conditional updates) in Block 9.
 
 ## Mock data
 
-- Businesses: Amara Threads (Lagos, womenswear) and Tunde Studio (Abuja,
-  bespoke menswear). Category `fashion` only.
-- Users: sellers Amara Okafor and Tunde Balogun; buyers Chiamaka Eze and David
-  Adeyemi; reviewer Kemi Lawal.
+- Businesses: Amara Threads (Lagos, womenswear), Tunde Studio (Abuja, bespoke
+  menswear) and Ngozi Atelier (Enugu, new womenswear). Category `fashion` only.
+- Users: sellers Amara Okafor, Tunde Balogun and Ngozi Nwosu; buyers Chiamaka
+  Eze and David Adeyemi; reviewer Kemi Lawal.
+- Ngozi is the trust cold-start case: no orders and no trust events, with one
+  `demo_verified` identity check and two unverified checks.
 - Orders:
   1. `TB-2026-1001` — awaiting buyer acceptance.
   2. `TB-2026-1002` — awaiting simulated funding.
@@ -620,9 +694,17 @@ and conditional updates) in Block 9.
      approved and released, one closed by dispute and refunded.
 - Disputes are seeded in `src/data/disputes.ts` for `TB-2026-1005` (open) and
   `TB-2026-1006` (resolved for the buyer).
-- Audit timelines for all six orders are seeded in `src/data/auditLogs.ts`,
+- Audit timelines for the six live orders are seeded in `src/data/auditLogs.ts`,
   keyed by order ID. The detail API merges them; they are not embedded in
   `src/data/orders.ts`.
+- Six historical completed orders (`TB-2025-0901` to `TB-2025-0906`) live in
+  `src/data/historicalOrders.ts`, each with a full agreement, one approved
+  milestone, matching funding/release payments and ledger entries, and a
+  complete audit timeline. Their numeric parts stay below 1000 so the next
+  created order remains `ord_1007` / `TB-2026-1007`.
+- Verifications live in `src/data/verifications.ts`, keyed by business id.
+  Amara has all three checks `demo_verified`; Tunde has none; Ngozi has only
+  identity.
 
 ## Project structure
 
@@ -653,11 +735,14 @@ src/
     providers/         CurrentUserProvider
     ui/                Button, Card, Badge, status badges, Input, Select,
                        Textarea, PageContainer, shared field styles
-  data/                Mock users, businesses, orders, disputes and auditLogs
+  data/                Mock users, businesses, orders, historicalOrders,
+                       disputes, auditLogs, verifications and seed shifting
   domain/              orderStateMachine.ts, auditLog.ts, availableEvents.ts,
                        __tests__/
   lib/                 cn(), format helpers, demoSession, orderLabels,
-                       disputeLabels, disputeText, format
+                       disputeLabels, disputeText, sellerTrustText, format
+  server/              store, sellerTrust (record/derive/reconcile),
+                       sellerTrustStats, payments, disputes, order access
   types/               Core domain types
 ```
 
@@ -870,6 +955,32 @@ fully approved `awaiting_delivery` order that still has held funds.
   - `540c6c9` move-only order detail split
   - `da50b6f` dispute UI
   - `138cce6` journey and break-it proof
+
+## Verification recorded for Block 8 Gate 8a
+
+- `npm test` — **37 test files, 378 tests pass**.
+- `npx tsc --noEmit` — passes.
+- `npm run lint` — passes.
+- `npm run build` — passes; no new route was added.
+- Named proof:
+  - `sellerTrustRecording.test.ts` covers the first seller delivery mark,
+    late timing, idempotent recording, cancellation attribution, withdrawal
+    recording, backfill, and the rule that reviewer-released disputes do not
+    count as completed.
+  - `sellerTrustStats.test.ts` covers the Lagos window boundary, inclusive
+    endpoints, timing counts, dispute outcomes excluding withdrawals, sample
+    size, seed aging at the anchor/+2/+6 months, public wording and the largest
+    order bands.
+  - `store.test.ts` covers the new collections, version 6 reseeding, the
+    third-seller cold start, injected-date shifting and ledger/order counts.
+  - `paymentLedger.test.ts` extends the seeded consistency loop to all six
+    historical orders.
+- Gate 8a commits:
+  - `679358d` replace performance types with trust and verification types
+  - `094fd2c` relative seed data and trust store collections
+  - `0e4aa26` completion, cancellation and dispute recording hooks
+  - `61eb4a9` derive and reconcile trust events from history
+  - `9f35241` derived statistics and public wording
 
 ## Lessons learned
 
