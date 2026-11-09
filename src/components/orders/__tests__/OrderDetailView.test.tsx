@@ -359,6 +359,19 @@ describe("order detail secondary data", () => {
     expect(button.hasAttribute("disabled")).toBe(false);
   });
 
+  it("links a buyer to the seller's public profile", async () => {
+    authMocks.getSession.mockResolvedValue(buyer);
+
+    renderDetail();
+
+    expect(await screen.findByText("Ankara Two-Piece")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "View seller profile" }).getAttribute(
+        "href",
+      ),
+    ).toBe("/sellers/biz_amara");
+  });
+
   it("retries payments without reloading the order", async () => {
     paymentMocks.getPaymentsByOrderId
       .mockRejectedValueOnce(new ApiError(500, "Temporary failure."))
