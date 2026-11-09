@@ -187,6 +187,12 @@ function ledgerFor() {
   return getOrderPaymentLedger(ORDER.id);
 }
 
+function trustFor(orderId: string) {
+  return demoStore
+    .getSellerTrustEvents()
+    .filter((event) => event.orderId === orderId);
+}
+
 beforeEach(() => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
   auth.getDemoUser.mockReset();
@@ -232,6 +238,13 @@ describe("reviewer decision flow", () => {
     expect(
       ledgerFor().entries.filter((entry) => entry.type === "released"),
     ).toHaveLength(1);
+    expect(trustFor(ORDER.id)).toEqual([
+      expect.objectContaining({
+        kind: "dispute",
+        outcome: "seller_upheld",
+        sourceKey: "dispute:dis_decide:outcome",
+      }),
+    ]);
   });
 
   it("refunds the buyer through the route and cancels the order", async () => {
@@ -259,6 +272,13 @@ describe("reviewer decision flow", () => {
       refundedKobo: 6_000_000,
       heldKobo: 0,
     });
+    expect(trustFor(ORDER.id)).toEqual([
+      expect.objectContaining({
+        kind: "dispute",
+        outcome: "buyer_upheld",
+        sourceKey: "dispute:dis_decide:outcome",
+      }),
+    ]);
   });
 
   it("splits the held amount that adds up exactly", async () => {
@@ -285,6 +305,13 @@ describe("reviewer decision flow", () => {
       refundedKobo: 2_000_000,
       heldKobo: 0,
     });
+    expect(trustFor(ORDER.id)).toEqual([
+      expect.objectContaining({
+        kind: "dispute",
+        outcome: "split",
+        sourceKey: "dispute:dis_decide:outcome",
+      }),
+    ]);
   });
 
   it("rejects a split that does not add up before moving any money", async () => {
@@ -359,6 +386,7 @@ describe("reviewer decision flow", () => {
     expect(
       ledgerFor().entries.filter((entry) => entry.type === "released"),
     ).toHaveLength(1);
+    expect(trustFor(ORDER.id)).toHaveLength(1);
   });
 
   it("distinguishes not-under-review from already-decided", async () => {
@@ -591,6 +619,30 @@ describe("withdraw dispute route", () => {
     const body = (await response.json()) as { dispute: Dispute; order: Order };
     expect(body.dispute.status).toBe("withdrawn");
     expect(body.order.status).toBe("in_progress");
+    expect(trustFor("ord_1005")).toEqual([
+      expect.objectContaining({
+        kind: "dispute",
+        outcome: "withdrawn",
+        sourceKey: "dispute:dis_1005:outcome",
+      }),
+    ]);
+  });
+
+  it("records one withdrawal event across a repeated withdraw", async () => {
+    auth.getDemoUser.mockResolvedValue(BUYER);
+
+    const first = await withdrawRoute(
+      withdrawRequest("dis_1005"),
+      withdrawContext("dis_1005"),
+    );
+    const second = await withdrawRoute(
+      withdrawRequest("dis_1005"),
+      withdrawContext("dis_1005"),
+    );
+
+    expect(first.status).toBe(200);
+    expect(second.status).not.toBe(200);
+    expect(trustFor("ord_1005")).toHaveLength(1);
   });
 
   it("rejects the counterpart and a reviewer withdrawing the dispute", async () => {

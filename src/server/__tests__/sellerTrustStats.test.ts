@@ -18,6 +18,7 @@ import type {
 } from "../../types";
 import {
   computeSellerTrustStats,
+  isSellerTrustEventInWindow,
   subtractCalendarMonths,
 } from "../sellerTrustStats";
 import { createDemoStore, type DemoStore } from "../store";
@@ -52,6 +53,24 @@ function completion(
     deliveredDate: occurredAt.slice(0, 10),
     completedDate: occurredAt.slice(0, 10),
     orderValueKobo,
+  };
+}
+
+function cancellation(
+  occurredAt: string,
+  id = occurredAt,
+): SellerTrustEvent {
+  return {
+    id: `trust_cancelled_${id}`,
+    sourceKey: `order:${id}:cancelled`,
+    sellerId: SELLER,
+    orderId: id,
+    kind: "cancelled",
+    occurredAt,
+    recordedAt: occurredAt,
+    note: "Order cancelled before funding.",
+    cancelledBy: "buyer",
+    fromStatus: "awaiting_funding",
   };
 }
 
@@ -94,6 +113,46 @@ describe("seller trust statistics", () => {
 
     expect(stats.completedCount).toBe(expected);
   });
+
+  it.each(["completed", "cancelled", "dispute"] as const)(
+    "applies the same occurredAt window edges to %s events",
+    (kind) => {
+      const makeEvent = (occurredAt: string) => {
+        if (kind === "completed") {
+          return completion(occurredAt);
+        }
+
+        return kind === "cancelled"
+          ? cancellation(occurredAt)
+          : dispute(occurredAt, "split");
+      };
+
+      expect(
+        isSellerTrustEventInWindow(
+          makeEvent("2025-11-08T22:30:00.000Z"),
+          "2026-11-09T12:00:00.000Z",
+        ),
+      ).toBe(false);
+      expect(
+        isSellerTrustEventInWindow(
+          makeEvent("2025-11-08T23:30:00.000Z"),
+          "2026-11-09T12:00:00.000Z",
+        ),
+      ).toBe(true);
+      expect(
+        isSellerTrustEventInWindow(
+          makeEvent("2026-11-09T22:30:00.000Z"),
+          "2026-11-09T12:00:00.000Z",
+        ),
+      ).toBe(true);
+      expect(
+        isSellerTrustEventInWindow(
+          makeEvent("2026-11-09T23:30:00.000Z"),
+          "2026-11-09T12:00:00.000Z",
+        ),
+      ).toBe(false);
+    },
+  );
 
   it("counts completions, timing, value and all-time totals", () => {
     const stats = computeSellerTrustStats({
@@ -153,6 +212,25 @@ describe("seller trust statistics", () => {
     });
   });
 
+  it("never counts a withdrawn dispute in any resolved total", () => {
+    const stats = computeSellerTrustStats({
+      events: [
+        dispute("2026-04-01T12:00:00.000Z", "withdrawn", "withdrawn_only"),
+      ],
+      sellerId: SELLER,
+      now: "2026-11-09T12:00:00.000Z",
+    });
+
+    expect([
+      stats.resolvedBuyerUpheld,
+      stats.resolvedSellerUpheld,
+      stats.resolvedSplit,
+    ]).toEqual([0, 0, 0]);
+    expect(disputeSummary(stats)).toBe(
+      "0 disputes resolved in the last 12 months: 0 for the buyer, 0 for the seller, 0 split. (0 completed orders in the same period)",
+    );
+  });
+
   it("marks three or more completed orders as a large enough sample", () => {
     const stats = computeSellerTrustStats({
       events: [
@@ -184,18 +262,42 @@ describe("seeded trust statistics aging", () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  function statsAt(now: string) {
+  function statsAt(now: string, sellerId = SELLER) {
     return computeSellerTrustStats({
       events: store.getSellerTrustEvents(),
-      sellerId: SELLER,
+      sellerId,
       now,
     });
   }
 
-  it("honestly drops old work as the seed ages", () => {
-    expect(statsAt("2026-11-06T12:00:00.000Z").completedCount).toBe(4);
-    expect(statsAt("2027-01-06T12:00:00.000Z").completedCount).toBe(3);
-    expect(statsAt("2027-05-06T12:00:00.000Z").completedCount).toBe(2);
+  it("honestly drops old work with exact seeded counts as the seed ages", () => {
+    const seed = statsAt("2026-11-06T12:00:00.000Z");
+    const plusTwo = statsAt("2027-01-06T12:00:00.000Z");
+    const plusSix = statsAt("2027-05-06T12:00:00.000Z");
+
+    expect([seed.completedCount, seed.onTimeCount]).toEqual([4, 3]);
+    expect([plusTwo.completedCount, plusTwo.onTimeCount]).toEqual([3, 2]);
+    expect([plusSix.completedCount, plusSix.onTimeCount]).toEqual([2, 1]);
+
+    const tundeAtSeed = statsAt(
+      "2026-11-06T12:00:00.000Z",
+      "usr_seller_tunde",
+    );
+    const tundePlusTwo = statsAt("2027-01-06T12:00:00.000Z", "usr_seller_tunde");
+    const tundePlusSix = statsAt("2027-05-06T12:00:00.000Z", "usr_seller_tunde");
+
+    expect([tundeAtSeed.completedCount, tundeAtSeed.onTimeCount]).toEqual([
+      2, 1,
+    ]);
+    expect([tundePlusTwo.completedCount, tundePlusTwo.onTimeCount]).toEqual([
+      2, 1,
+    ]);
+    expect([tundePlusSix.completedCount, tundePlusSix.onTimeCount]).toEqual([
+      1, 0,
+    ]);
+
+    const ngozi = statsAt("2026-11-06T12:00:00.000Z", "usr_seller_ngozi");
+    expect([ngozi.completedCount, ngozi.onTimeCount]).toEqual([0, 0]);
   });
 
   it("keeps the all-time count independent of the window", () => {
@@ -227,6 +329,12 @@ describe("seller trust public wording", () => {
     expect(onTimeSummary({ ...base, completedCount: 2, onTimeCount: 1 })).toBe(
       "On time for 1 of 2 completed orders in the last 12 months",
     );
+    expect(onTimeSummary({ ...base, completedCount: 1, onTimeCount: 1 })).toBe(
+      "On time for 1 of 1 completed order in the last 12 months",
+    );
+    expect(onTimeSummary({ ...base, completedCount: 0, onTimeCount: 0 })).toBe(
+      "On time for 0 of 0 completed orders in the last 12 months",
+    );
   });
 
   it("states completed counts and all-time totals separately", () => {
@@ -239,6 +347,12 @@ describe("seller trust public wording", () => {
     expect(completedOrdersSummary({ ...base, completedCount: 1 })).toBe(
       "1 completed order in the last 12 months",
     );
+    expect(completedOrdersSummary({ ...base, completedCount: 0 })).toBe(
+      "0 completed orders in the last 12 months",
+    );
+    expect(
+      allTimeCompletedSummary({ ...base, allTimeCompletedCount: 0 }),
+    ).toBe("All time: 0 completed orders since joining");
   });
 
   it("lists resolved dispute outcomes without percentages", () => {
@@ -256,16 +370,39 @@ describe("seller trust public wording", () => {
     ).toBe(
       "1 dispute resolved in the last 12 months: 1 for the buyer, 0 for the seller, 0 split. (1 completed order in the same period)",
     );
+    expect(
+      disputeSummary({
+        ...base,
+        resolvedBuyerUpheld: 0,
+        resolvedSellerUpheld: 2,
+        resolvedSplit: 0,
+      }),
+    ).toBe(
+      "2 disputes resolved in the last 12 months: 0 for the buyer, 2 for the seller, 0 split. (4 completed orders in the same period)",
+    );
+    expect(
+      disputeSummary({
+        ...base,
+        resolvedBuyerUpheld: 0,
+        resolvedSellerUpheld: 0,
+        resolvedSplit: 1,
+      }),
+    ).toBe(
+      "1 dispute resolved in the last 12 months: 0 for the buyer, 0 for the seller, 1 split. (4 completed orders in the same period)",
+    );
   });
 
-  it("uses the approved largest-order bands", () => {
+  it("uses the approved largest-order bands at every boundary", () => {
     expect(largestOrderBand(null)).toBeNull();
-    expect(largestOrderBand(4_999_999)).toBe("Under ₦50k");
+    expect(largestOrderBand(4_999_900)).toBe("Under ₦50k");
     expect(largestOrderBand(5_000_000)).toBe("₦50k–₦99,999");
-    expect(largestOrderBand(9_999_999)).toBe("₦50k–₦99,999");
+    expect(largestOrderBand(9_999_900)).toBe("₦50k–₦99,999");
     expect(largestOrderBand(10_000_000)).toBe("₦100k–₦249,999");
+    expect(largestOrderBand(24_999_900)).toBe("₦100k–₦249,999");
     expect(largestOrderBand(25_000_000)).toBe("₦250k–₦499,999");
+    expect(largestOrderBand(49_999_900)).toBe("₦250k–₦499,999");
     expect(largestOrderBand(50_000_000)).toBe("₦500k–₦999,999");
+    expect(largestOrderBand(99_999_900)).toBe("₦500k–₦999,999");
     expect(largestOrderBand(100_000_000)).toBe("₦1m+");
   });
 });

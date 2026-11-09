@@ -46,6 +46,13 @@ const seller: User = {
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
+const david: User = {
+  ...buyer,
+  id: "usr_buyer_david",
+  fullName: "David Adeyemi",
+  email: "david.adeyemi@example.com",
+};
+
 function routeContext(id: string) {
   return { params: Promise.resolve({ id }) };
 }
@@ -215,6 +222,101 @@ describe("delivery and completion", () => {
         }),
       ]),
     );
+  });
+
+  it("confirms the fresh seeded ord_1004 as on time exactly once", async () => {
+    auth.getDemoUser.mockResolvedValue(david);
+
+    const first = await performAction("ord_1004", {
+      type: "confirm_delivery",
+    });
+    const second = await performAction("ord_1004", {
+      type: "confirm_delivery",
+    });
+    const body = (await first.json()) as { order: Order };
+    const events = demoStore
+      .getSellerTrustEvents()
+      .filter((event) => event.orderId === "ord_1004");
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(409);
+    expect(body.order.status).toBe("completed");
+    expect(events).toEqual([
+      expect.objectContaining({
+        kind: "completed",
+        timing: "on_time",
+        deadlineDate: "2026-10-28",
+        deliveredDate: "2026-10-26",
+        sourceKey: "order:ord_1004:completed",
+      }),
+    ]);
+  });
+
+  it("records a buyer cancellation through the real action route once", async () => {
+    auth.getDemoUser.mockResolvedValue(david);
+
+    const first = await performAction("ord_1002", { type: "cancel_order" });
+    const second = await performAction("ord_1002", { type: "cancel_order" });
+    const events = demoStore
+      .getSellerTrustEvents()
+      .filter((event) => event.orderId === "ord_1002");
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(409);
+    expect(events).toEqual([
+      expect.objectContaining({
+        kind: "cancelled",
+        cancelledBy: "buyer",
+        fromStatus: "awaiting_funding",
+        sourceKey: "order:ord_1002:cancelled",
+      }),
+    ]);
+  });
+
+  it("records a seller cancellation through the real action route once", async () => {
+    auth.getDemoUser.mockResolvedValue(seller);
+
+    const first = await performAction("ord_1001", { type: "cancel_order" });
+    const second = await performAction("ord_1001", { type: "cancel_order" });
+    const events = demoStore
+      .getSellerTrustEvents()
+      .filter((event) => event.orderId === "ord_1001");
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(409);
+    expect(events).toEqual([
+      expect.objectContaining({
+        kind: "cancelled",
+        cancelledBy: "seller",
+        fromStatus: "awaiting_acceptance",
+        sourceKey: "order:ord_1001:cancelled",
+      }),
+    ]);
+  });
+
+  it("records a buyer agreement decline as one cancellation", async () => {
+    auth.getDemoUser.mockResolvedValue(buyer);
+
+    const first = await performAction("ord_1001", {
+      type: "decline_agreement",
+    });
+    const second = await performAction("ord_1001", {
+      type: "decline_agreement",
+    });
+    const events = demoStore
+      .getSellerTrustEvents()
+      .filter((event) => event.orderId === "ord_1001");
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(409);
+    expect(events).toEqual([
+      expect.objectContaining({
+        kind: "cancelled",
+        cancelledBy: "buyer",
+        fromStatus: "awaiting_acceptance",
+        sourceKey: "order:ord_1001:cancelled",
+      }),
+    ]);
   });
 
   it("rejects confirming delivery before every milestone is approved", async () => {

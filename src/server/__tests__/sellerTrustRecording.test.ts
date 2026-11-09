@@ -79,6 +79,21 @@ describe("seller trust recording", () => {
     expect(completionTiming(order)?.timing).toBe("late");
   });
 
+  it.each([
+    ["2026-11-01T22:30:00.000Z", "on_time"],
+    ["2026-11-01T23:30:00.000Z", "late"],
+  ] as const)(
+    "uses the Lagos date for the on-time boundary at %s",
+    (deliveredAt, timing) => {
+      const order = orderWithDeliveryMarks(
+        [{ id: "aud_boundary", createdAt: deliveredAt }],
+        "2026-11-01T23:59:59.999Z",
+      );
+
+      expect(completionTiming(order)?.timing).toBe(timing);
+    },
+  );
+
   it("records one completion event for repeated confirmations", () => {
     const order = orderWithDeliveryMarks([
       { id: "aud_delivered", createdAt: "2026-10-30T09:00:00.000Z" },
@@ -211,6 +226,114 @@ describe("seller trust recording", () => {
         .filter(
           (event) => event.orderId === "ord_reviewer_completed",
         ),
+    ).toHaveLength(0);
+  });
+
+  it("backfills a missing cancellation event", () => {
+    store.createOrder(
+      makeOrder({
+        id: "ord_backfill_cancel",
+        status: "cancelled",
+        auditLog: [
+          makeAuditEntry({
+            id: "aud_backfill_cancel",
+            orderId: "ord_backfill_cancel",
+            actorId: "usr_buyer",
+            actorRole: "buyer",
+            action: "order.cancelled",
+            event: "cancel_order",
+            description: "Buyer cancelled before funding.",
+            fromStatus: "awaiting_funding",
+            toStatus: "cancelled",
+            createdAt: "2026-11-02T09:00:00.000Z",
+          }),
+        ],
+      }),
+    );
+
+    expect(reconcileSellerTrustEvents(store, NOW).added).toBe(1);
+    expect(
+      store
+        .getSellerTrustEvents()
+        .filter(
+          (event) =>
+            event.sourceKey === "order:ord_backfill_cancel:cancelled",
+        ),
+    ).toHaveLength(1);
+  });
+
+  it("backfills a missing dispute outcome event", () => {
+    const order = makeOrder({ id: "ord_backfill_dispute", status: "completed" });
+    store.createOrder(order);
+    store.createDispute({
+      id: "dis_backfill",
+      orderId: order.id,
+      milestoneId: null,
+      raisedBy: order.buyerId,
+      assignedReviewerId: "usr_reviewer",
+      reasonCategory: "work_not_as_agreed",
+      description: "Backfill dispute.",
+      status: "resolved_seller",
+      responseDeadlineAt: "2026-11-10T09:00:00.000Z",
+      heldAtOpeningKobo: 100_000,
+      evidence: [],
+      decision: {
+        outcome: "seller_upheld",
+        amountKobo: 100_000,
+        releaseKobo: 100_000,
+        refundKobo: 0,
+        explanation: "Seller upheld.",
+        reviewerId: "usr_reviewer",
+        decidedAt: "2026-11-03T09:00:00.000Z",
+        idempotencyKey: "dispute:dis_backfill:seller_upheld",
+      },
+      outcome: "seller_upheld",
+      createdAt: "2026-11-02T09:00:00.000Z",
+      resolvedAt: "2026-11-03T09:00:00.000Z",
+    });
+
+    expect(reconcileSellerTrustEvents(store, NOW).added).toBe(1);
+    expect(
+      store
+        .getSellerTrustEvents()
+        .filter(
+          (event) => event.sourceKey === "dispute:dis_backfill:outcome",
+        ),
+    ).toHaveLength(1);
+  });
+
+  it("reports a missing seller delivery mark without guessing an event", () => {
+    store.createOrder(
+      makeOrder({
+        id: "ord_missing_mark",
+        status: "completed",
+        auditLog: [
+          makeAuditEntry({
+            id: "aud_missing_mark_confirmed",
+            orderId: "ord_missing_mark",
+            actorId: "usr_buyer",
+            actorRole: "buyer",
+            action: "delivery.confirmed",
+            event: "confirm_delivery",
+            description: "Buyer confirmed delivery.",
+            createdAt: "2026-10-31T09:00:00.000Z",
+          }),
+        ],
+      }),
+    );
+
+    const result = reconcileSellerTrustEvents(store, NOW);
+
+    expect(result.issues).toEqual([
+      {
+        orderId: "ord_missing_mark",
+        code: "MISSING_SELLER_DELIVERY_MARK",
+      },
+    ]);
+    expect(
+      store
+        .getSellerTrustEvents()
+        .filter((event) => event.orderId === "ord_missing_mark"),
     ).toHaveLength(0);
   });
 
