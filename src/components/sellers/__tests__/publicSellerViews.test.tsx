@@ -137,6 +137,21 @@ describe("public seller pages", () => {
     expect(screen.queryByText("Loading seller profile…")).toBeNull();
   });
 
+  it("renders the profile when the session request fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    );
+    api.getSellerProfile.mockResolvedValue(profile());
+
+    renderPublic(<SellerProfileView businessId="biz_amara" />);
+
+    expect(await screen.findByText("Amara Threads")).toBeTruthy();
+    expect(
+      await screen.findByText("Could not check your session."),
+    ).toBeTruthy();
+  });
+
   it("shows member since as account age, not performance", async () => {
     vi.stubGlobal(
       "fetch",
