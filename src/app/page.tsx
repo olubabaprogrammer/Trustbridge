@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { buttonStyles } from "@/components/ui/Button";
@@ -41,23 +39,23 @@ export default function HomePage() {
             </h1>
             <p className="max-w-2xl text-base leading-7 text-ink-700 sm:text-lg">
               TrustBridge is a portfolio project exploring seller verification,
-              milestone-based payments, evidence, delivery confirmation and
-              independent dispute review. No real money moves through this
-              demo.
+              milestone-based payments, evidence, delivery confirmation,
+              independent dispute review and public seller track records. No
+              real money moves through this demo.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Link
-              href="/orders"
+              href="/sellers"
               className={buttonStyles({ size: "md" })}
             >
-              Browse demo orders
+              Browse sellers
             </Link>
             <Link
-              href="#how-it-works"
+              href="/orders"
               className={buttonStyles({ variant: "outline", size: "md" })}
             >
-              How it works
+              Open demo orders
             </Link>
           </div>
         </div>
@@ -68,19 +66,25 @@ export default function HomePage() {
           </p>
           <dl className="mt-4 space-y-4">
             <div className="flex items-center justify-between gap-4 border-b border-brand-100 pb-3">
-              <dt className="text-sm text-ink-700">Orders</dt>
+              <dt className="text-sm text-ink-700">Sellers</dt>
               <dd className="text-sm font-semibold text-ink-900">
-                5 mock orders
+                3 public profiles
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 border-b border-brand-100 pb-3">
+              <dt className="text-sm text-ink-700">Orders</dt>
+              <dd className="text-right text-sm font-semibold text-ink-900">
+                6 live demo orders plus 6 completed historical orders
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 border-b border-brand-100 pb-3">
               <dt className="text-sm text-ink-700">Accounts</dt>
               <dd className="text-right text-sm font-semibold text-ink-900">
-                2 buyers · 2 sellers · 1 reviewer
+                2 buyers · 3 sellers · 1 reviewer
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-sm text-ink-700">Payments</dt>
+              <dt className="text-sm text-ink-700">Payments and checks</dt>
               <dd>
                 <Badge variant="warning">Simulated</Badge>
               </dd>
@@ -89,14 +93,63 @@ export default function HomePage() {
         </Card>
       </section>
 
-      <section id="how-it-works" className="scroll-mt-8 space-y-4">
+      <section className="grid gap-4 md:grid-cols-3">
+        <Card className="space-y-2">
+          <h2 className="text-base font-semibold text-ink-900">
+            Public seller profiles
+          </h2>
+          <p className="text-sm leading-6 text-ink-700">
+            Read simulated verification checks, buyer-confirmed completion
+            counts and small-sample messages without logging in.
+          </p>
+          <Link
+            href="/sellers"
+            className="inline-block text-sm font-medium text-brand-600 hover:text-brand-700"
+          >
+            View the seller directory
+          </Link>
+        </Card>
+        <Card className="space-y-2">
+          <h2 className="text-base font-semibold text-ink-900">
+            Milestone orders
+          </h2>
+          <p className="text-sm leading-6 text-ink-700">
+            Follow an order from agreement through simulated funding, evidence,
+            approval and delivery confirmation.
+          </p>
+          <Link
+            href="/orders"
+            className="inline-block text-sm font-medium text-brand-600 hover:text-brand-700"
+          >
+            Open the orders workspace
+          </Link>
+        </Card>
+        <Card className="space-y-2">
+          <h2 className="text-base font-semibold text-ink-900">
+            Private track records
+          </h2>
+          <p className="text-sm leading-6 text-ink-700">
+            Sellers and reviewers can inspect every event, the order it belongs
+            to, and why it did or did not count publicly.
+          </p>
+          <Link
+            href="/demo-login"
+            className="inline-block text-sm font-medium text-brand-600 hover:text-brand-700"
+          >
+            Choose a demo account
+          </Link>
+        </Card>
+      </section>
+
+      <section className="space-y-4">
         <div className="space-y-2">
           <h2 className="text-xl font-semibold tracking-tight text-ink-900 sm:text-2xl">
             How TrustBridge works
           </h2>
           <p className="max-w-3xl text-sm text-ink-700 sm:text-base">
-            The demo follows a milestone-based flow. This first block sets up
-            the foundation; each workflow is added in the next blocks.
+            The demo follows a milestone-based order flow. Payments, escrow and
+            verification checks are simulated portfolio data, not real
+            financial or identity services.
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
