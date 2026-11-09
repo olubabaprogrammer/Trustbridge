@@ -4,7 +4,6 @@ import type {
   CompletionTiming,
   Dispute,
   Order,
-  OrderStatus,
   SellerTrustEvent,
 } from "@/types";
 
@@ -39,97 +38,90 @@ export function completionTiming(
   };
 }
 
-export function recordOrderCompleted(
-  store: DemoStore,
+export function buildCompletionEvent(
   order: Order,
-  now: string,
+  recordedAt: string,
 ): SellerTrustEvent | null {
-  const timing = completionTiming(order);
-
-  if (!timing) {
+  if (order.status !== "completed") {
     return null;
   }
 
-  const completedEntry = order.auditLog?.find(
+  const confirmed = order.auditLog?.find(
     (item) => item.event === "confirm_delivery",
   );
-  const occurredAt = completedEntry?.createdAt ?? now;
+  const timing = completionTiming(order);
 
-  const event: SellerTrustEvent = {
+  if (!confirmed || !timing) {
+    return null;
+  }
+
+  return {
     id: `trust_order_${order.id}_completed`,
     sourceKey: `order:${order.id}:completed`,
     sellerId: order.sellerId,
     orderId: order.id,
     kind: "completed",
-    occurredAt,
-    recordedAt: now,
+    occurredAt: confirmed.createdAt,
+    recordedAt,
     note: "Buyer confirmed delivery.",
     timing: timing.timing,
     deadlineDate: timing.deadlineDate,
     deliveredDate: timing.deliveredDate,
-    completedDate: getDateOnlyInTimeZone(occurredAt, TRUST_TIME_ZONE),
+    completedDate: getDateOnlyInTimeZone(confirmed.createdAt, TRUST_TIME_ZONE),
     orderValueKobo: order.totalAmountKobo,
   };
-
-  return store.appendSellerTrustEvent(event).event;
 }
 
-export function recordOrderCancelled({
-  store,
-  order,
-  actorId,
-  fromStatus,
-  now,
-}: {
-  store: DemoStore;
-  order: Order;
-  actorId: string;
-  fromStatus: OrderStatus;
-  now: string;
-}): SellerTrustEvent {
-  const cancelledBy = actorId === order.buyerId ? "buyer" : "seller";
-  const auditEntry = order.auditLog?.find(
+export function buildCancellationEvent(
+  order: Order,
+  recordedAt: string,
+): SellerTrustEvent | null {
+  if (order.status !== "cancelled") {
+    return null;
+  }
+
+  const cancelled = order.auditLog?.find(
     (item) => item.event === "cancel_order",
   );
-  const event: SellerTrustEvent = {
+
+  if (!cancelled?.fromStatus) {
+    return null;
+  }
+
+  const cancelledBy =
+    cancelled.actorId === order.buyerId ? "buyer" : "seller";
+
+  return {
     id: `trust_order_${order.id}_cancelled`,
     sourceKey: `order:${order.id}:cancelled`,
     sellerId: order.sellerId,
     orderId: order.id,
     kind: "cancelled",
-    occurredAt: auditEntry?.createdAt ?? now,
-    recordedAt: now,
+    occurredAt: cancelled.createdAt,
+    recordedAt,
     note: `Order cancelled by the ${cancelledBy} before funding.`,
     cancelledBy,
-    fromStatus,
+    fromStatus: cancelled.fromStatus,
   };
-
-  return store.appendSellerTrustEvent(event).event;
 }
 
-export function recordDisputeOutcome(
-  store: DemoStore,
+export function buildDisputeEvent(
   dispute: Dispute,
-  now: string,
+  order: Order,
+  recordedAt: string,
 ): SellerTrustEvent | null {
   if (!dispute.decision) {
     return null;
   }
 
-  const order = store.getOrder(dispute.orderId);
-
-  if (!order) {
-    return null;
-  }
-
-  const event: SellerTrustEvent = {
+  return {
     id: `trust_dispute_${dispute.id}_outcome`,
     sourceKey: `dispute:${dispute.id}:outcome`,
     sellerId: order.sellerId,
     orderId: order.id,
     kind: "dispute",
     occurredAt: dispute.decision.decidedAt,
-    recordedAt: now,
+    recordedAt,
     note:
       dispute.decision.outcome === "withdrawn"
         ? "Dispute withdrawn before a decision."
@@ -137,6 +129,103 @@ export function recordDisputeOutcome(
     disputeId: dispute.id,
     outcome: dispute.decision.outcome,
   };
+}
 
-  return store.appendSellerTrustEvent(event).event;
+export function deriveSellerTrustEvents(
+  orders: Order[],
+  disputes: Dispute[],
+  recordedAt: string,
+): SellerTrustEvent[] {
+  const ordersById = new Map(orders.map((order) => [order.id, order]));
+  const events: SellerTrustEvent[] = [];
+
+  for (const order of orders) {
+    const completion = buildCompletionEvent(order, recordedAt);
+    const cancellation = buildCancellationEvent(order, recordedAt);
+
+    if (completion) {
+      events.push(completion);
+    }
+
+    if (cancellation) {
+      events.push(cancellation);
+    }
+  }
+
+  for (const dispute of disputes) {
+    const order = ordersById.get(dispute.orderId);
+
+    if (!order) {
+      continue;
+    }
+
+    const event = buildDisputeEvent(dispute, order, recordedAt);
+
+    if (event) {
+      events.push(event);
+    }
+  }
+
+  return events;
+}
+
+export function reconcileSellerTrustEvents(
+  store: DemoStore,
+  now: string,
+): { added: number; existing: number } {
+  const expected = deriveSellerTrustEvents(
+    store.getOrders(),
+    store.getDisputes(),
+    now,
+  );
+  let added = 0;
+  let existing = 0;
+
+  for (const event of expected) {
+    const result = store.appendSellerTrustEvent(event);
+
+    if (result.appended) {
+      added += 1;
+    } else {
+      existing += 1;
+    }
+  }
+
+  return { added, existing };
+}
+
+export function recordOrderCompleted(
+  store: DemoStore,
+  order: Order,
+  now: string,
+): SellerTrustEvent | null {
+  const event = buildCompletionEvent(order, now);
+
+  return event ? store.appendSellerTrustEvent(event).event : null;
+}
+
+export function recordOrderCancelled(
+  store: DemoStore,
+  order: Order,
+  now: string,
+): SellerTrustEvent | null {
+  const event = buildCancellationEvent(order, now);
+
+  return event ? store.appendSellerTrustEvent(event).event : null;
+}
+
+export function recordDisputeOutcome(
+  store: DemoStore,
+  dispute: Dispute,
+  now: string,
+): SellerTrustEvent | null {
+  const order = store.getOrder(dispute.orderId);
+
+  if (!order) {
+    return null;
+  }
+
+  const event = buildDisputeEvent(dispute, order, now);
+
+  return event ? store.appendSellerTrustEvent(event).event : null;
 }

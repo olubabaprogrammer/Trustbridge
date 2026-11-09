@@ -76,7 +76,9 @@ describe("demo store", () => {
     expect(
       store.getOrders().filter((order) => order.sellerId === "usr_seller_ngozi"),
     ).toHaveLength(0);
-    expect(store.getSellerTrustEvents()).toHaveLength(0);
+    expect(
+      store.getSellerTrustEventsBySellerId("usr_seller_ngozi"),
+    ).toHaveLength(0);
     expect(store.getBusiness("biz_ngozi")?.ownerId).toBe("usr_seller_ngozi");
   });
 
@@ -123,10 +125,10 @@ describe("demo store", () => {
       id: "trust_test_1",
       sellerId: "usr_seller_amara",
       kind: "completed" as const,
-      orderId: "ord_hist_0901",
+      orderId: "ord_test_trust",
       occurredAt: NOW,
       recordedAt: NOW,
-      sourceKey: "order:ord_hist_0901:completed",
+      sourceKey: "order:ord_test_trust:completed",
       note: "Recorded for store test coverage.",
       timing: "on_time" as const,
       deadlineDate: "2026-10-01",
@@ -144,10 +146,16 @@ describe("demo store", () => {
     expect(first.appended).toBe(true);
     expect(second.appended).toBe(false);
     expect(second.event.id).toBe("trust_test_1");
-    expect(store.getSellerTrustEvents()).toHaveLength(1);
-    expect(store.getSellerTrustEventsBySellerId("usr_seller_amara")).toHaveLength(
-      1,
-    );
+    expect(
+      store
+        .getSellerTrustEvents()
+        .filter((item) => item.sourceKey === event.sourceKey),
+    ).toHaveLength(1);
+    expect(
+      store
+        .getSellerTrustEventsBySellerId("usr_seller_amara")
+        .filter((item) => item.orderId === "ord_test_trust"),
+    ).toHaveLength(1);
   });
 
   it("does not expose internal objects to callers", () => {

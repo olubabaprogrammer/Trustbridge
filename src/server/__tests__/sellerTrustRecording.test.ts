@@ -8,6 +8,7 @@ import { makeAuditEntry, makeOrder, NOW } from "../../domain/__tests__/fixtures"
 import type { Dispute, Order } from "../../types";
 import {
   completionTiming,
+  reconcileSellerTrustEvents,
   recordDisputeOutcome,
   recordOrderCancelled,
   recordOrderCompleted,
@@ -102,13 +103,17 @@ describe("seller trust recording", () => {
     recordOrderCompleted(store, withConfirmation, NOW);
     recordOrderCompleted(store, withConfirmation, NOW);
 
-    expect(store.getSellerTrustEvents()).toHaveLength(1);
-    expect(store.getSellerTrustEvents()[0]).toMatchObject({
-      kind: "completed",
-      sourceKey: "order:ord_trust_test:completed",
-      occurredAt: "2026-10-31T09:00:00.000Z",
-      timing: "on_time",
-    });
+    expect(
+      store
+        .getSellerTrustEvents()
+        .filter((event) => event.sourceKey === "order:ord_trust_test:completed"),
+    ).toEqual([
+      expect.objectContaining({
+        kind: "completed",
+        occurredAt: "2026-10-31T09:00:00.000Z",
+        timing: "on_time",
+      }),
+    ]);
   });
 
   it("records which party cancelled and from which status", () => {
@@ -131,20 +136,82 @@ describe("seller trust recording", () => {
       ],
     });
 
-    recordOrderCancelled({
-      store,
-      order,
-      actorId: "usr_buyer",
-      fromStatus: "awaiting_funding",
-      now: NOW,
-    });
+    recordOrderCancelled(store, order, NOW);
 
-    expect(store.getSellerTrustEvents()[0]).toMatchObject({
+    expect(
+      store
+        .getSellerTrustEvents()
+        .find((event) => event.sourceKey === "order:ord_cancelled:cancelled"),
+    ).toMatchObject({
       kind: "cancelled",
       cancelledBy: "buyer",
       fromStatus: "awaiting_funding",
       occurredAt: "2026-11-02T09:00:00.000Z",
     });
+  });
+
+  it("backfills missing events from completed orders once", () => {
+    const order = orderWithDeliveryMarks([
+      { id: "aud_backfill_delivered", createdAt: "2026-10-30T09:00:00.000Z" },
+    ]);
+    const completed: Order = {
+      ...order,
+      id: "ord_backfill",
+      auditLog: [
+        ...(order.auditLog ?? []),
+        makeAuditEntry({
+          id: "aud_backfill_confirmed",
+          orderId: "ord_backfill",
+          actorId: order.buyerId,
+          actorRole: "buyer",
+          action: "delivery.confirmed",
+          event: "confirm_delivery",
+          description: "Buyer confirmed delivery.",
+          createdAt: "2026-10-31T09:00:00.000Z",
+        }),
+      ],
+    };
+
+    store.createOrder(completed);
+
+    expect(reconcileSellerTrustEvents(store, NOW).added).toBe(1);
+    expect(reconcileSellerTrustEvents(store, NOW).added).toBe(0);
+    expect(
+      store
+        .getSellerTrustEvents()
+        .filter((event) => event.sourceKey === "order:ord_backfill:completed"),
+    ).toHaveLength(1);
+  });
+
+  it("does not backfill completion for reviewer-released disputes", () => {
+    store.createOrder(
+      makeOrder({
+        id: "ord_reviewer_completed",
+        status: "completed",
+        auditLog: [
+          makeAuditEntry({
+            id: "aud_reviewer_resolved",
+            orderId: "ord_reviewer_completed",
+            actorId: "usr_reviewer",
+            actorRole: "reviewer",
+            action: "dispute.resolved",
+            event: "resolve_dispute_release",
+            description: "Reviewer released the funds.",
+            createdAt: "2026-11-02T09:00:00.000Z",
+          }),
+        ],
+      }),
+    );
+
+    reconcileSellerTrustEvents(store, NOW);
+
+    expect(
+      store
+        .getSellerTrustEvents()
+        .filter(
+          (event) => event.orderId === "ord_reviewer_completed",
+        ),
+    ).toHaveLength(0);
   });
 
   it("records a withdrawn dispute outcome privately without a completed order", () => {
@@ -180,10 +247,15 @@ describe("seller trust recording", () => {
 
     recordDisputeOutcome(store, dispute, NOW);
 
-    expect(store.getSellerTrustEvents()[0]).toMatchObject({
+    expect(
+      store
+        .getSellerTrustEvents()
+        .find(
+          (event) => event.sourceKey === "dispute:dis_withdrawn:outcome",
+        ),
+    ).toMatchObject({
       kind: "dispute",
       outcome: "withdrawn",
-      sourceKey: "dispute:dis_withdrawn:outcome",
       occurredAt: "2026-11-03T09:00:00.000Z",
     });
   });

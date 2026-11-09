@@ -357,13 +357,7 @@ export async function POST(
   const savedOrder = demoStore.updateOrder(result.order);
 
   if (eventType === "cancel_order") {
-    recordOrderCancelled({
-      store: demoStore,
-      order: savedOrder,
-      actorId: user.id,
-      fromStatus: result.auditEntry.fromStatus ?? order.status,
-      now: new Date().toISOString(),
-    });
+    recordOrderCancelled(demoStore, savedOrder, new Date().toISOString());
   }
 
   return Response.json({

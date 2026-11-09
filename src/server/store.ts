@@ -18,6 +18,10 @@ import {
   shiftUser,
   shiftVerification,
 } from "@/data/seedShift";
+import {
+  deriveSellerTrustEvents,
+  reconcileSellerTrustEvents,
+} from "@/server/sellerTrust";
 import { users as seedUsers } from "@/data/users";
 import { verifications as seedVerifications } from "@/data/verifications";
 import type {
@@ -100,13 +104,16 @@ export function buildSeedData(seedNow: string): DemoStoreData {
       auditLog: clone(auditLogsByOrderId[order.id] ?? []),
     })),
     ...clone(historicalOrders),
-  ];
+  ].map((order) => shiftOrder(order, seedNow));
+  const disputes = seedDisputes.map((dispute) =>
+    shiftDispute(clone(dispute), seedNow),
+  );
 
   return {
     version: STORE_VERSION,
     users: seedUsers.map((user) => shiftUser(clone(user), seedNow)),
     businesses: clone(seedBusinesses),
-    orders: orders.map((order) => shiftOrder(order, seedNow)),
+    orders,
     payments: seedPayments.map((payment) =>
       shiftPayment(clone(payment), seedNow),
     ),
@@ -114,13 +121,11 @@ export function buildSeedData(seedNow: string): DemoStoreData {
       shiftLedgerEntry(clone(entry), seedNow),
     ),
     evidence: [],
-    disputes: seedDisputes.map((dispute) =>
-      shiftDispute(clone(dispute), seedNow),
-    ),
+    disputes,
     verifications: seedVerifications.map((verification) =>
       shiftVerification(clone(verification), seedNow),
     ),
-    performanceEvents: [],
+    performanceEvents: deriveSellerTrustEvents(orders, disputes, seedNow),
   };
 }
 
@@ -179,7 +184,7 @@ export function createDemoStore(
     writeData(filePath, data);
   }
 
-  return {
+  const store: DemoStore = {
     getUsers: () => clone(data.users),
     getBusinesses: () => clone(data.businesses),
     getBusiness: (id) => {
@@ -339,6 +344,10 @@ export function createDemoStore(
     },
     getFilePath: () => filePath,
   };
+
+  reconcileSellerTrustEvents(store, new Date().toISOString());
+
+  return store;
 }
 
 const globalForStore = globalThis as typeof globalThis & {

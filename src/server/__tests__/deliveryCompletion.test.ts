@@ -193,7 +193,11 @@ describe("delivery and completion", () => {
     expect(body.order.status).toBe("completed");
     expect(ledger.summary.heldKobo).toBe(0);
     expect(ledger.summary.releasedKobo).toBe(100_000);
-    expect(demoStore.getSellerTrustEvents()).toEqual([
+    expect(
+      demoStore
+        .getSellerTrustEvents()
+        .filter((event) => event.orderId === "ord_delivery"),
+    ).toEqual([
       expect.objectContaining({
         sourceKey: "order:ord_delivery:completed",
         sellerId: seller.id,
