@@ -356,7 +356,7 @@ export async function POST(
 
   const savedOrder = demoStore.updateOrder(result.order);
 
-  if (eventType === "cancel_order") {
+  if (eventType === "cancel_order" || eventType === "decline_agreement") {
     recordOrderCancelled(demoStore, savedOrder, new Date().toISOString());
   }
 

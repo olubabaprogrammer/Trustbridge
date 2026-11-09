@@ -35,6 +35,28 @@ export function subtractCalendarMonths(
   )}`;
 }
 
+export function getSellerTrustWindow(now: string): {
+  startDate: string;
+  endDate: string;
+} {
+  const endDate = getDateOnlyInTimeZone(now, TRUST_TIME_ZONE);
+
+  return { startDate: subtractCalendarMonths(endDate, 12), endDate };
+}
+
+export function isSellerTrustEventInWindow(
+  event: SellerTrustEvent,
+  now: string,
+): boolean {
+  const { startDate, endDate } = getSellerTrustWindow(now);
+  const eventDate = getDateOnlyInTimeZone(
+    event.occurredAt,
+    TRUST_TIME_ZONE,
+  );
+
+  return eventDate >= startDate && eventDate <= endDate;
+}
+
 export function computeSellerTrustStats({
   events,
   sellerId,
@@ -44,8 +66,8 @@ export function computeSellerTrustStats({
   sellerId: string;
   now: string;
 }): SellerTrustStats {
-  const windowEndDate = getDateOnlyInTimeZone(now, TRUST_TIME_ZONE);
-  const windowStartDate = subtractCalendarMonths(windowEndDate, 12);
+  const { startDate: windowStartDate, endDate: windowEndDate } =
+    getSellerTrustWindow(now);
   const sellerEvents = events.filter((event) => event.sellerId === sellerId);
 
   let completedCount = 0;
@@ -62,12 +84,7 @@ export function computeSellerTrustStats({
       allTimeCompletedCount += 1;
     }
 
-    const eventDate = getDateOnlyInTimeZone(
-      event.occurredAt,
-      TRUST_TIME_ZONE,
-    );
-
-    if (eventDate < windowStartDate || eventDate > windowEndDate) {
+    if (!isSellerTrustEventInWindow(event, now)) {
       continue;
     }
 

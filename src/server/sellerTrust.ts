@@ -81,7 +81,8 @@ export function buildCancellationEvent(
   }
 
   const cancelled = order.auditLog?.find(
-    (item) => item.event === "cancel_order",
+    (item) =>
+      item.event === "cancel_order" || item.event === "decline_agreement",
   );
 
   if (!cancelled?.fromStatus) {
@@ -131,6 +132,41 @@ export function buildDisputeEvent(
   };
 }
 
+export type SellerTrustReconcileIssue = {
+  orderId: string;
+  code:
+    | "MISSING_SELLER_DELIVERY_MARK"
+    | "MISSING_DELIVERY_DEADLINE";
+};
+
+function findReconcileIssues(orders: Order[]): SellerTrustReconcileIssue[] {
+  const issues: SellerTrustReconcileIssue[] = [];
+
+  for (const order of orders) {
+    const confirmed = order.auditLog?.some(
+      (item) => item.event === "confirm_delivery",
+    );
+
+    if (order.status !== "completed" || !confirmed) {
+      continue;
+    }
+
+    if (!order.agreement?.deliveryDeadline) {
+      issues.push({
+        orderId: order.id,
+        code: "MISSING_DELIVERY_DEADLINE",
+      });
+    } else if (!firstSellerDeliveryAt(order)) {
+      issues.push({
+        orderId: order.id,
+        code: "MISSING_SELLER_DELIVERY_MARK",
+      });
+    }
+  }
+
+  return issues;
+}
+
 export function deriveSellerTrustEvents(
   orders: Order[],
   disputes: Dispute[],
@@ -172,12 +208,13 @@ export function deriveSellerTrustEvents(
 export function reconcileSellerTrustEvents(
   store: DemoStore,
   now: string,
-): { added: number; existing: number } {
-  const expected = deriveSellerTrustEvents(
-    store.getOrders(),
-    store.getDisputes(),
-    now,
-  );
+): {
+  added: number;
+  existing: number;
+  issues: SellerTrustReconcileIssue[];
+} {
+  const orders = store.getOrders();
+  const expected = deriveSellerTrustEvents(orders, store.getDisputes(), now);
   let added = 0;
   let existing = 0;
 
@@ -191,7 +228,7 @@ export function reconcileSellerTrustEvents(
     }
   }
 
-  return { added, existing };
+  return { added, existing, issues: findReconcileIssues(orders) };
 }
 
 export function recordOrderCompleted(
