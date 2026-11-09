@@ -77,7 +77,21 @@ function makeAwaitingDeliveryOrder(): Order {
     businessId: "biz_amara",
     totalAmountKobo: 100_000,
     status: "awaiting_delivery",
-    auditLog: [],
+    auditLog: [
+      {
+        id: "aud_delivery_marked",
+        orderId: "ord_delivery",
+        actorId: seller.id,
+        actorRole: "seller",
+        action: "delivery.marked",
+        event: "mark_delivered",
+        description: "Seller marked the order as delivered.",
+        milestoneId: null,
+        fromStatus: "in_progress",
+        toStatus: "awaiting_delivery",
+        createdAt: "2026-10-27T09:00:00.000Z",
+      },
+    ],
     agreement: {
       ...seed.agreement,
       id: "agr_delivery",
@@ -179,6 +193,14 @@ describe("delivery and completion", () => {
     expect(body.order.status).toBe("completed");
     expect(ledger.summary.heldKobo).toBe(0);
     expect(ledger.summary.releasedKobo).toBe(100_000);
+    expect(demoStore.getSellerTrustEvents()).toEqual([
+      expect.objectContaining({
+        sourceKey: "order:ord_delivery:completed",
+        sellerId: seller.id,
+        kind: "completed",
+        timing: "on_time",
+      }),
+    ]);
     expect(ledger.entries).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
