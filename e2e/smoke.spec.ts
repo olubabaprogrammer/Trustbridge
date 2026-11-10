@@ -1,0 +1,183 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function signIn(page: Page, userId: string) {
+  const response = await page.request.post("/api/demo-login", {
+    data: { userId },
+  });
+
+  expect(response.ok()).toBeTruthy();
+}
+
+test("home page hydrates and leaves the checking-session state", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  await expect(
+    page.getByRole("heading", {
+      name: "Verified commerce for small fashion businesses",
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Demo login" })).toBeVisible();
+  await expect(page.getByText("Checking session…")).toHaveCount(0);
+});
+
+test("/sellers shows three sellers while logged out", async ({ page }) => {
+  await page.goto("/sellers");
+
+  await expect(
+    page.getByRole("heading", { name: "Sellers on TrustBridge" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Amara Threads" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Tunde Studio" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Ngozi Atelier" }),
+  ).toBeVisible();
+});
+
+test("a seller profile shows its statistics", async ({ page }) => {
+  await page.goto("/sellers/biz_amara");
+
+  await expect(
+    page.getByRole("heading", { name: "Amara Threads" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Track record" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("On-time delivery", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Completed orders", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Member since November 2025")).toBeVisible();
+  await expect(
+    page.getByText("Account age, not a performance measure."),
+  ).toBeVisible();
+});
+
+test("demo login as a seller reaches the orders list", async ({ page }) => {
+  await page.goto("/demo-login");
+  await page
+    .getByRole("button", { name: "Use Amara Okafor demo account" })
+    .click();
+
+  await page.waitForURL("**/orders");
+  await expect(page.getByRole("heading", { name: "My orders" })).toBeVisible();
+});
+
+test("an order detail page opens", async ({ page }) => {
+  await signIn(page, "usr_seller_amara");
+  await page.goto("/orders/ord_1003");
+
+  await expect(
+    page.getByRole("heading", { name: "Ankara Two-Piece" }),
+  ).toBeVisible();
+  await expect(page.getByText("Order not found")).toHaveCount(0);
+});
+
+test("the create-order form rejects a past deadline with a clear message", async ({
+  page,
+}) => {
+  await signIn(page, "usr_seller_amara");
+  await page.goto("/orders/new");
+
+  await expect(
+    page.getByRole("combobox", { name: /^Buyer/ }),
+  ).toBeEnabled();
+  await page
+    .getByRole("combobox", { name: /^Buyer/ })
+    .selectOption("usr_buyer_chiamaka");
+  await page
+    .getByRole("textbox", { name: /^Title/ })
+    .fill("E2E past deadline");
+  await page
+    .getByRole("textbox", { name: /^Item description/ })
+    .fill("A smoke-test order.");
+  await page.getByRole("spinbutton", { name: /^Quantity/ }).fill("1");
+  await page
+    .getByRole("textbox", { name: /^Total price/ })
+    .fill("100000");
+  await page
+    .getByRole("textbox", { name: /^Delivery deadline/ })
+    .fill("2020-01-01");
+  await page
+    .getByRole("textbox", { name: /^Acceptance criteria/ })
+    .fill("The work is complete.");
+  await page
+    .getByRole("textbox", { name: /^Cancellation terms/ })
+    .fill("As agreed.");
+  await page
+    .getByRole("textbox", { name: /^Refund terms/ })
+    .fill("Simulated refund rules.");
+  await page
+    .getByRole("textbox", { name: /^Name/ })
+    .fill("Milestone one");
+  await page
+    .getByRole("textbox", { name: /^Amount/ })
+    .fill("100000");
+  await page
+    .getByRole("textbox", { name: /^Due date/ })
+    .fill("2020-01-01");
+
+  await page.getByRole("button", { name: "Create draft" }).click();
+
+  await expect(
+    page
+      .getByText(/Delivery deadline must be today or later/)
+      .first(),
+  ).toBeVisible();
+});
+
+test("the funding checkout moves the order to in progress", async ({
+  page,
+}) => {
+  await signIn(page, "usr_buyer_david");
+  await page.goto("/orders/ord_1002");
+
+  await page
+    .getByRole("button", { name: "Fund order", exact: true })
+    .click();
+  await page.waitForURL("**/checkout/**");
+  await page
+    .getByRole("button", { name: "Simulate successful payment" })
+    .click();
+  await page.waitForURL("**/orders/ord_1002");
+
+  await expect(
+    page.getByRole("heading", { name: "Bridal Party Robe Set" }),
+  ).toBeVisible();
+  await expect(page.getByText("In progress").first()).toBeVisible();
+});
+
+test("phone-width pages do not scroll horizontally at 375px", async ({
+  page,
+}) => {
+  await signIn(page, "usr_seller_amara");
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  const routes = ["/", "/sellers", "/orders/ord_1003"];
+
+  for (const route of routes) {
+    await page.goto(route);
+    await page.waitForLoadState("domcontentloaded");
+    await page.waitForTimeout(250);
+
+    const widths = await page.evaluate(() => ({
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+      viewport: window.innerWidth,
+    }));
+
+    expect(widths.document, `${route} document width`).toBeLessThanOrEqual(
+      widths.viewport + 1,
+    );
+    expect(widths.body, `${route} body width`).toBeLessThanOrEqual(
+      widths.viewport + 1,
+    );
+  }
+});

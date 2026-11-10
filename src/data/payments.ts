@@ -1,6 +1,8 @@
 import type { PaymentLedgerEntry, PaymentRecord } from "@/types";
 
-export const payments: PaymentRecord[] = [
+import { historicalLedger, historicalPayments } from "./historicalOrders";
+
+const basePayments: PaymentRecord[] = [
   {
     id: "pay_seed_1003_funding",
     orderId: "ord_1003",
@@ -133,7 +135,7 @@ export const payments: PaymentRecord[] = [
   },
 ];
 
-export const paymentLedger: PaymentLedgerEntry[] = [
+const basePaymentLedger: PaymentLedgerEntry[] = [
   {
     id: "led_seed_1003_funding",
     paymentReference: "pay_seed_1003_funding",
@@ -234,4 +236,14 @@ export const paymentLedger: PaymentLedgerEntry[] = [
     idempotencyKey: "refund:dis_1006",
     createdAt: "2026-11-05T14:30:00.000Z",
   },
+];
+
+export const payments: PaymentRecord[] = [
+  ...basePayments,
+  ...historicalPayments,
+];
+
+export const paymentLedger: PaymentLedgerEntry[] = [
+  ...basePaymentLedger,
+  ...historicalLedger,
 ];

@@ -286,7 +286,7 @@ export const auditLogsByOrderId: Record<string, AuditLogEntry[]> = {
       description: 'Seller submitted milestone "Tailoring and finishing".',
       fromStatus: "in_progress",
       toStatus: "in_progress",
-      createdAt: "2026-10-26T14:15:00.000Z",
+      createdAt: "2026-10-24T11:00:00.000Z",
       milestoneId: "ms_1004_2",
     }),
     entry("ord_1004", {
@@ -297,7 +297,7 @@ export const auditLogsByOrderId: Record<string, AuditLogEntry[]> = {
       description: 'Buyer approved milestone "Tailoring and finishing".',
       fromStatus: "in_progress",
       toStatus: "in_progress",
-      createdAt: "2026-10-28T10:05:00.000Z",
+      createdAt: "2026-10-25T09:00:00.000Z",
       milestoneId: "ms_1004_2",
     }),
     entry("ord_1004", {
@@ -308,7 +308,7 @@ export const auditLogsByOrderId: Record<string, AuditLogEntry[]> = {
       description: "Seller marked order TB-2026-1004 as delivered.",
       fromStatus: "in_progress",
       toStatus: "awaiting_delivery",
-      createdAt: "2026-11-02T12:40:00.000Z",
+      createdAt: "2026-10-26T09:00:00.000Z",
     }),
   ],
   ord_1005: [

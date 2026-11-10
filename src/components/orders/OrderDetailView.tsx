@@ -515,6 +515,30 @@ function OrderDetailContent({ id }: { id: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="warning">Simulated payment, no real money</Badge>
+          {user.role === "buyer" ? (
+            <Link
+              href={`/sellers/${order.businessId}`}
+              className={buttonStyles({ variant: "outline", size: "sm" })}
+            >
+              View seller profile
+            </Link>
+          ) : null}
+          {user.role === "seller" && order.sellerId === user.id ? (
+            <Link
+              href="/seller/track-record"
+              className={buttonStyles({ variant: "outline", size: "sm" })}
+            >
+              My track record
+            </Link>
+          ) : null}
+          {user.role === "reviewer" ? (
+            <Link
+              href={`/reviewer/sellers/${order.sellerId}/track-record`}
+              className={buttonStyles({ variant: "outline", size: "sm" })}
+            >
+              Seller track record
+            </Link>
+          ) : null}
           {canEdit ? (
             <Link
               href={`/orders/${order.id}/edit`}

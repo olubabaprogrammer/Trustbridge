@@ -12,12 +12,14 @@ import type { UserRole } from "@/types";
 type NavItem = { href: string; label: string };
 
 const homeItem: NavItem = { href: "/", label: "Home" };
+const sellersItem: NavItem = { href: "/sellers", label: "Sellers" };
 
 const roleNavItems: Record<UserRole, NavItem[]> = {
   buyer: [{ href: "/orders", label: "My orders" }],
   seller: [
     { href: "/orders", label: "My orders" },
     { href: "/orders/new", label: "New order" },
+    { href: "/seller/track-record", label: "Track record" },
   ],
   reviewer: [
     { href: "/orders", label: "All orders" },
@@ -52,8 +54,8 @@ export function AppHeader() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const navItems: NavItem[] = user
-    ? [homeItem, ...roleNavItems[user.role]]
-    : [homeItem];
+    ? [homeItem, sellersItem, ...roleNavItems[user.role]]
+    : [homeItem, sellersItem];
 
   async function handleLogout() {
     setLoggingOut(true);

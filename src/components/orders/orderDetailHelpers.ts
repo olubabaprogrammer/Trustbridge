@@ -137,7 +137,7 @@ export const eventAvailabilityLabels: Partial<
 };
 
 export function eventAvailabilityLabel(type: OrderEventType): string {
-  return eventAvailabilityLabels[type] ?? "Coming later";
+  return eventAvailabilityLabels[type] ?? "Not available";
 }
 
 export function getDeadline(order: Order): string | null {

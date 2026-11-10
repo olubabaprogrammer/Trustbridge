@@ -1,5 +1,6 @@
 import { demoStore } from "@/server/store";
 import { getOrderPaymentLedger, paymentProvider } from "@/server/payments";
+import { recordDisputeOutcome } from "@/server/sellerTrust";
 import { transition, type TransitionActor } from "@/domain/orderStateMachine";
 import { canViewOrder } from "@/server/orderAccess";
 import { formatDate } from "@/lib/format";
@@ -720,6 +721,8 @@ export async function decideDispute({
     };
   }
 
+  recordDisputeOutcome(demoStore, savedDispute, new Date().toISOString());
+
   return { ok: true, dispute: savedDispute, order: finalOrder };
 }
 
@@ -786,6 +789,8 @@ export function withdrawDispute({
 
   const savedDispute = demoStore.updateDispute(updatedDispute);
   const savedOrder = demoStore.updateOrder(result.order);
+
+  recordDisputeOutcome(demoStore, savedDispute, new Date().toISOString());
 
   return { ok: true, dispute: savedDispute, order: savedOrder };
 }
