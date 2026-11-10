@@ -112,7 +112,7 @@ looks fresh forever.
   `sellerTrustStats.test.ts` → `matches the approved on-time sentences exactly`.
 - Fix 2 split the old 1195-line `PROGRESS.md` into this block file, the other
   block files, and the docs under `docs/`. No information was deleted.
-- Gate 8b proof at completion: `npm test` passes 45 files / 449 tests;
+- Gate 8b proof at completion: `npm test` passes 47 files / 449 tests;
   `npx tsc --noEmit`, `npm run lint` and `npm run build` pass.
 
 ## Block 8 Gate 8b — public and private trust profile
@@ -218,7 +218,7 @@ whole JSON recursively and checks keys, strings and numbers.
 
 ### Verification recorded for Block 8 Gate 8b
 
-- `npm test` — 45 test files, 449 tests pass.
+- `npm test` — 47 test files, 449 tests pass.
 - `npx tsc --noEmit` — passes.
 - `npm run lint` — passes.
 - `npm run build` — passes. `/sellers`, `/seller/track-record` and the new API
