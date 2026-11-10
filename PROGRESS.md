@@ -74,6 +74,7 @@ responsive for now.
 - **Branch and commit rules:** branch from `main` per block; merge with
   `--no-ff` only when asked; do not push unless asked; commit after each
   numbered step; keep fixes, tests and docs in the commits the prompt requests.
+- Run `npm run test:e2e` before every merge.
 - **How to teach me:** explain a new concept in 2–3 sentences before using it.
   If I say I do not understand, explain or give hints first. Keep corrections
   concise and give direct working answers.
@@ -161,6 +162,13 @@ responsive for now.
       protection with real concurrency.
 - [ ] Make each trust-event append transactional with the order/dispute outcome
       it describes.
+- [ ] A seller trust event may only be stored if it references an existing order
+      or dispute and matches that record (seller, outcome, dates, value); change
+      the tampering test to assert it is **rejected**.
+- [ ] Public statistics must be derived from, or verified against, the orders
+      and disputes themselves, not only the stored event list.
+- [ ] Ledger entries get the same validation on write and on load.
+- [ ] Run `npm run test:e2e` as part of every block's wrap-up.
 
 ## Block 10 items
 
