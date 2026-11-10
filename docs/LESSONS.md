@@ -9,12 +9,41 @@
   connection meant React never hydrated, so the server-rendered
   “Checking session…” text stayed forever even though every route returned
   `200`.
-- Suggested, **not installed:** a small Playwright smoke test that loads the
-  home page, picks a demo user and opens the orders page. It would catch
-  dev-origin, hydration and session-flow regressions that unit tests miss. The
-  user will decide before Block 10.
+- **Installed:** a small Playwright smoke suite now loads the app in real
+  Chromium. It is separate from `npm test`, so the fast unit run is unchanged.
+  See "Browser smoke test" below.
 - Session checks now time out after 8 seconds and show a visible error with a
   “Try again” button, and logged-out users are redirected to `/demo-login`.
+
+## Browser smoke test
+
+Run:
+
+```bash
+npx playwright install chromium   # once per machine
+npm run test:e2e
+```
+
+Playwright starts its own dev server on port 3210 and deletes
+`.data/db.json` first, so every run starts from the seeded demo store. It uses
+one Chromium worker and stays out of `npm test`.
+
+Why it exists: the unit and route tests mock the session and API modules, so they
+cannot prove the browser hydrates. This suite caught exactly that class of bug on
+its first run: Chromium opened `127.0.0.1:3210`, Next blocked `/_next/hmr` as a
+cross-origin dev resource, and the header stayed on “Checking session…”. Adding
+`127.0.0.1` and `localhost` to `allowedDevOrigins` fixed hydration for the smoke
+server.
+
+The eight tests cover home hydration, the public seller directory, a public
+seller profile, demo seller login, order detail, past-deadline validation,
+funding checkout through to `in_progress`, and 375px horizontal overflow on the
+home, seller and order pages.
+
+Disk and time on this Windows machine: npm install added 3 packages in about
+93 seconds; Chromium and its support downloads took about 108 seconds. The
+browser cache under `%LOCALAPPDATA%\\ms-playwright` is about 740 MB, plus about
+13 MB for `playwright-core`.
 
 ## Findings recorded after the Block 7 merge
 
@@ -36,8 +65,9 @@ hydration, and never used a non-localhost origin. Every unit and API test could
 pass while the real browser never became interactive.
 
 **Lesson:** mocked component tests and route tests cannot prove the app
-hydrates. A small browser smoke test (suggested, not installed) is the gap
-closer.
+hydrates. The installed Playwright smoke suite is the gap closer; its first run
+found the missing `127.0.0.1` dev origin and reproduced the “Checking session…”
+hang against a real browser.
 
 ### 2. Block 5 was marked done with two missing routes
 

@@ -223,6 +223,7 @@ export default function DemoLoginPage() {
                           <Button
                             size="sm"
                             variant={isCurrent ? "outline" : "primary"}
+                            aria-label={`Use ${demoUser.fullName} demo account`}
                             disabled={isCurrent || submittingId !== null}
                             onClick={() => {
                               void handleSelect(demoUser.id);

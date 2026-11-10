@@ -1,9 +1,11 @@
 # TrustBridge — Progress
 
 **Current block:** Block 8 complete (trust profile, public/private APIs and UI,
-proof and break-it coverage). Block 9 is next and has not started.
+proof and break-it coverage). A browser smoke branch is being finished on
+`test/browser-smoke`. Block 9 is next and has not started.
 **Last updated:** 2026-11-09
-**Working branch:** `block-8-trust-profile` (not pushed)
+**Working branch:** `test/browser-smoke`, branched from `main` and merged with
+Block 8; not pushed.
 
 ## Contents
 
@@ -63,6 +65,8 @@ responsive for now.
   are simulated; no real money, escrow or fund protection is implied. The
   detailed contract is in [Block 6](docs/progress/block-6.md).
 - **No new packages**, including dev dependencies, unless explicitly approved.
+  Playwright (`@playwright/test`) is the one approved addition, used only by the
+  separate browser smoke suite.
 - **A named test for every rule.** A checked box or commit count is not proof.
   If no test can prove a claim, say so.
 - **No defaults for required fields.** Required inputs start empty and fail
@@ -172,7 +176,7 @@ responsive for now.
       pending payments, stuck `pendingDecision` records and ledger mismatches.
 - [ ] Replace the starter `README.md` and unused starter SVGs; record the final
       walkthrough.
-- [ ] Decide whether to add the suggested browser smoke test (not installed).
+- [ ] Run the browser smoke suite in CI or before a release.
 - [ ] Design polish, after Block 10. Keep styling simple until then.
 
 ## How to run the app
@@ -193,6 +197,19 @@ npm test
 npx tsc --noEmit
 npm run build
 ```
+
+Browser smoke test, separate from the fast unit run:
+
+```bash
+npx playwright install chromium   # once per machine
+npm run test:e2e
+```
+
+It starts its own dev server on port 3210 with a fresh demo store. It exists to
+prove real hydration, session flow, public pages, order detail, form validation,
+funding checkout and 375px layout in Chromium. Playwright cache is about 740 MB;
+installation took about 2 minutes for npm plus 2 minutes for Chromium on this
+machine.
 
 Phone/LAN dev access, the full route list and the dev-origin explanation are in
 [Running TrustBridge](docs/RUNNING.md).
