@@ -15,7 +15,7 @@ vi.mock("@/server/store", async (importOriginal) => {
 
   return {
     ...actual,
-    demoStore: actual.createDemoStore(filePath),
+    demoStore: actual.createDemoStore(filePath, "2026-11-06T12:00:00.000Z"),
   };
 });
 
@@ -47,7 +47,7 @@ beforeEach(() => {
     businessId: "biz_amara",
     createdAt: "2026-11-06T12:00:00.000Z",
   });
-  demoStore.reset();
+  demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
 afterEach(() => {

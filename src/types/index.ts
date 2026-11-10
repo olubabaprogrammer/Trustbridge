@@ -310,19 +310,74 @@ export type AuditLogEntry = {
   createdAt: string;
 };
 
-export type SellerPerformanceEventType =
-  | "order_completed"
-  | "order_cancelled"
-  | "dispute_opened"
-  | "dispute_lost"
-  | "on_time_delivery"
-  | "late_delivery";
+export type DemoVerificationCheckName =
+  | "identity"
+  | "business_registration"
+  | "phone";
 
-export type SellerPerformanceEvent = {
+export type DemoVerificationStatus = "demo_verified" | "unverified";
+
+export type DemoVerificationCheck = {
+  name: DemoVerificationCheckName;
+  status: DemoVerificationStatus;
+  checkedAt: string | null;
+  explanation: string;
+};
+
+export type SellerVerification = {
+  businessId: string;
+  checks: DemoVerificationCheck[];
+};
+
+export type CompletionTiming = "on_time" | "late";
+
+type SellerTrustEventBase = {
   id: string;
+  sourceKey: string;
   sellerId: string;
   orderId: string;
-  type: SellerPerformanceEventType;
-  note: string;
   occurredAt: string;
+  recordedAt: string;
+  note: string;
+};
+
+export type SellerTrustCompletionEvent = SellerTrustEventBase & {
+  kind: "completed";
+  timing: CompletionTiming;
+  deadlineDate: string;
+  deliveredDate: string;
+  completedDate: string;
+  orderValueKobo: number;
+};
+
+export type SellerTrustCancellationEvent = SellerTrustEventBase & {
+  kind: "cancelled";
+  cancelledBy: "buyer" | "seller";
+  fromStatus: OrderStatus;
+};
+
+export type SellerTrustDisputeEvent = SellerTrustEventBase & {
+  kind: "dispute";
+  disputeId: string;
+  outcome: DisputeOutcome;
+};
+
+export type SellerTrustEvent =
+  | SellerTrustCompletionEvent
+  | SellerTrustCancellationEvent
+  | SellerTrustDisputeEvent;
+
+export type SellerTrustStats = {
+  sellerId: string;
+  windowStartDate: string;
+  windowEndDate: string;
+  completedCount: number;
+  onTimeCount: number;
+  lateCount: number;
+  resolvedBuyerUpheld: number;
+  resolvedSellerUpheld: number;
+  resolvedSplit: number;
+  largestCompletedOrderKobo: number | null;
+  allTimeCompletedCount: number;
+  smallSample: boolean;
 };

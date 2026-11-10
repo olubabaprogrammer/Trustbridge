@@ -255,14 +255,65 @@ describe("seeded demo orders", () => {
 
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "trustbridge-ledger-"));
-    store = createDemoStore(path.join(tempDir, "db.json"));
+    store = createDemoStore(
+      path.join(tempDir, "db.json"),
+      "2026-11-06T12:00:00.000Z",
+    );
   });
 
   afterEach(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it.each(["ord_1003", "ord_1004", "ord_1005"])(
+  it.each([
+    "ord_hist_0901",
+    "ord_hist_0902",
+    "ord_hist_0903",
+    "ord_hist_0904",
+    "ord_hist_0905",
+    "ord_hist_0906",
+  ])("keeps %s fully consistent and auditable", (orderId) => {
+    const order = store.getOrder(orderId);
+    const audit = order?.auditLog ?? [];
+    const sellerDelivery = audit.find(
+      (entry) =>
+        entry.event === "mark_delivered" &&
+        entry.actorId === order?.sellerId,
+    );
+    const entries = store
+      .getLedgerEntries()
+      .filter((entry) => entry.orderId === orderId);
+    const summary = summarizeLedgerEntries(entries);
+
+    expect(order?.status).toBe("completed");
+    expect(audit.map((entry) => entry.action)).toEqual([
+      "order.created",
+      "agreement.sent",
+      "agreement.accepted",
+      "payment.funded",
+      "milestone.submitted",
+      "milestone.approved",
+      "delivery.marked",
+      "delivery.confirmed",
+    ]);
+    expect(sellerDelivery).toBeDefined();
+    expect(summary.heldKobo).toBe(0);
+    expect(summary.fundedKobo).toBe(order?.totalAmountKobo);
+    expect(summary.releasedKobo).toBe(order?.totalAmountKobo);
+    expect(summary.refundedKobo).toBe(0);
+  });
+
+  it.each([
+    "ord_1003",
+    "ord_1004",
+    "ord_1005",
+    "ord_hist_0901",
+    "ord_hist_0902",
+    "ord_hist_0903",
+    "ord_hist_0904",
+    "ord_hist_0905",
+    "ord_hist_0906",
+  ])(
     "keeps %s ledger, payments and approved milestones consistent",
     (orderId) => {
       const order = store.getOrder(orderId);
@@ -324,5 +375,8 @@ function createTempStore(): DemoStore {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "trustbridge-ledger-"));
   tempDirs.push(tempDir);
 
-  return createDemoStore(path.join(tempDir, "db.json"));
+  return createDemoStore(
+      path.join(tempDir, "db.json"),
+      "2026-11-06T12:00:00.000Z",
+    );
 }

@@ -1,0 +1,30 @@
+import { fetchJson } from "@/api/client";
+import type { PublicSellerProfile, SellerTrackRecord } from "@/types/sellers";
+
+export async function getSellers(): Promise<PublicSellerProfile[]> {
+  const data = await fetchJson<{ sellers: PublicSellerProfile[] }>(
+    "/api/sellers",
+  );
+
+  return data.sellers;
+}
+
+export async function getSellerProfile(
+  businessId: string,
+): Promise<PublicSellerProfile> {
+  return fetchJson<PublicSellerProfile>(
+    `/api/sellers/${encodeURIComponent(businessId)}/profile`,
+  );
+}
+
+export async function getSellerTrackRecord(
+  sellerId?: string,
+): Promise<SellerTrackRecord> {
+  const query = sellerId
+    ? `?sellerId=${encodeURIComponent(sellerId)}`
+    : "";
+
+  return fetchJson<SellerTrackRecord>(
+    `/api/seller/track-record${query}`,
+  );
+}

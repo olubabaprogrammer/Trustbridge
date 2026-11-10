@@ -9,7 +9,7 @@ import { getUsers } from "@/api/users";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { OrderStatusBadge } from "@/components/ui/OrderStatusBadge";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -140,6 +140,27 @@ function OrdersContent() {
             The route handler reads your demo cookie and returns only the orders
             your role may see. The browser never filters the full list.
           </p>
+          {user.role === "seller" ? (
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Link
+                href="/seller/track-record"
+                className={buttonStyles({ variant: "outline", size: "sm" })}
+              >
+                My track record
+              </Link>
+              {user.businessId ? (
+                <Link
+                  href={`/sellers/${user.businessId}`}
+                  className={buttonStyles({
+                    variant: "outline",
+                    size: "sm",
+                  })}
+                >
+                  Public profile
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-end lg:w-auto">

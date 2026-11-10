@@ -6,6 +6,10 @@ import {
   paymentProvider,
   type ReleaseFundsErrorCode,
 } from "@/server/payments";
+import {
+  recordOrderCancelled,
+  recordOrderCompleted,
+} from "@/server/sellerTrust";
 import { demoStore } from "@/server/store";
 import type { EvidenceItem } from "@/types";
 
@@ -329,6 +333,8 @@ export async function POST(
     try {
       const savedOrder = demoStore.updateOrder(result.order);
 
+      recordOrderCompleted(demoStore, savedOrder, new Date().toISOString());
+
       return Response.json({
         order: savedOrder,
         auditEntry: result.auditEntry,
@@ -349,6 +355,10 @@ export async function POST(
   }
 
   const savedOrder = demoStore.updateOrder(result.order);
+
+  if (eventType === "cancel_order" || eventType === "decline_agreement") {
+    recordOrderCancelled(demoStore, savedOrder, new Date().toISOString());
+  }
 
   return Response.json({
     order: savedOrder,

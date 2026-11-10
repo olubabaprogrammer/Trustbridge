@@ -14,7 +14,7 @@ vi.mock("@/server/store", async (importOriginal) => {
 
   return {
     ...actual,
-    demoStore: actual.createDemoStore(filePath),
+    demoStore: actual.createDemoStore(filePath, "2026-11-06T12:00:00.000Z"),
   };
 });
 
@@ -159,7 +159,7 @@ function refundLedgerEntries() {
 
 beforeEach(() => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  demoStore.reset();
+  demoStore.reset("2026-11-06T12:00:00.000Z");
   seedScenario();
 });
 
@@ -233,7 +233,7 @@ describe("refund through the payment boundary", () => {
   });
 
   it("rejects a refund before the order is funded", async () => {
-    demoStore.reset();
+    demoStore.reset("2026-11-06T12:00:00.000Z");
     seedScenario({ funded: false });
 
     const result = await paymentProvider.refundDispute({

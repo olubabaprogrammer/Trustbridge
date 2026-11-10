@@ -16,7 +16,7 @@ vi.mock("@/server/store", async (importOriginal) => {
 
   return {
     ...actual,
-    demoStore: actual.createDemoStore(filePath),
+    demoStore: actual.createDemoStore(filePath, "2026-11-06T12:00:00.000Z"),
   };
 });
 
@@ -124,7 +124,7 @@ async function decide(
 beforeEach(() => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
   auth.getDemoUser.mockReset();
-  demoStore.reset();
+  demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
 describe("Block 7 journey: buyer opens and the reviewer releases", () => {
