@@ -4,9 +4,9 @@
 
 ## Block 8 Gate 8a — Seller trust events
 
-Gate 8a stops before the public trust profile. No public route or UI was added
-in Gate 8a. Gate 8b (public profile by business, verification badge
-presentation and rate limiting) follows after the confirmation fixes below.
+Gate 8a stopped before the public trust profile. Gate 8b added the public
+directory and profile, private track-record views, proof and break-it coverage.
+Block 8 is complete; rate limiting remains a Block 10 item.
 
 ### Checklist
 
@@ -112,5 +112,116 @@ looks fresh forever.
   `sellerTrustStats.test.ts` → `matches the approved on-time sentences exactly`.
 - Fix 2 split the old 1195-line `PROGRESS.md` into this block file, the other
   block files, and the docs under `docs/`. No information was deleted.
-- Current proof before Gate 8b: `npm test` passes 38 files / 409 tests;
+- Gate 8b proof at completion: `npm test` passes 45 files / 449 tests;
   `npx tsc --noEmit`, `npm run lint` and `npm run build` pass.
+
+## Block 8 Gate 8b — public and private trust profile
+
+### Public API
+
+- `GET /api/sellers` returns the directory of all three businesses, no session
+  required.
+- `GET /api/sellers/[businessId]/profile` returns one profile, keyed by
+  `biz_...`, no session required.
+- Responses are mapped field by field from explicit allowlists, never by
+  spreading a business, user, verification, event or statistics object.
+- Public fields: business id, name, category, location, member since and its
+  month-year label, simulated verification checks with dates and explanations,
+  statistics with sample size and period, on-time/completed/dispute summaries,
+  largest-order band, labelled all-time total, small-sample message and
+  explanatory text.
+- Unknown business returns `404 BUSINESS_NOT_FOUND` with an action and fix.
+- A user id used as the profile key returns `404`.
+
+### Public privacy rule
+
+Public responses must not contain user ids, owner personal names, emails, buyer
+ids or names, order ids or titles, per-order amounts, dispute text, evidence,
+reviewer explanations, audit logs or milestones. The privacy test walks the
+whole JSON recursively and checks keys, strings and numbers.
+
+### Public pages
+
+- `/sellers` is the directory. It shows each business, verification summary,
+  completed/on-time summaries and the small-sample message.
+- `/sellers/[businessId]` shows the profile, verification checks, statistics,
+  sample size and period, small-sample message, account age and the explanation
+  of what the figures do and do not prove.
+- Both pages need no session. They render while the header session check is
+  slow, pending or failed. The profile route uses `<Suspense>` for route params.
+
+### Member since and small sample
+
+- Member since renders as `Member since {Month Year}` and is labelled
+  "Account age, not a performance measure."
+- Below three completions: `New seller, {n} completed orders so far`, with
+  singular `New seller, 1 completed order so far`.
+- Zero: `New seller, no completed orders yet`.
+- The approved on-time sentences remain unchanged.
+
+### Private API and pages
+
+- `GET /api/seller/track-record` requires a session. A seller reads their own
+  record; a reviewer must pass `?sellerId=usr_...`.
+- Anonymous gets `401`, buyer gets `403`, a seller asking for another seller
+  gets `403`, a reviewer without a seller id gets `400`, unknown seller gets
+  `404`.
+- Each event includes the order reference/title, order value, event and
+  recorded dates, `countedInPublicStats`, `countsToward` and a plain-language
+  reason.
+- `/seller/track-record` is the seller's private "My track record" page.
+- `/reviewer/sellers/[sellerId]/track-record` is the reviewer view.
+- The buyer sees a public-profile link on the order page. The seller sees
+  track-record and public-profile links on the order page and orders dashboard.
+  Reviewers see a seller track-record link on the order page.
+
+### Proof and break-it tests
+
+- `sellerTrustProfileJourney.test.ts`:
+  - `shows an on-time completion on the public profile and private view`
+  - `shows a late completion as late, not on time`
+  - `shows a buyer-upheld dispute in the public count and private view`
+  - `shows seller-upheld and split only in resolved disputes`
+  - `changes nothing public when a dispute is withdrawn`
+  - `shows the small-sample message for a new seller`
+  - `counts the same completion only once`
+  - `reports what happens when shape-valid store events are tampered`
+- `sellerPublicApi.test.ts` covers the directory, anonymous access, privacy,
+  cold start, unverified checks, derivation equality, unknown business and a
+  user id used as the key.
+- `sellerTrackRecordApi.test.ts` covers anonymous `401`, buyer `403`, another
+  seller `403`, reviewer access, missing seller id and unknown seller.
+- `publicSellerViews.test.tsx` covers slow/pending session, failed session,
+  exact member-since and small-sample sentences, simulated labels, error
+  wording and the directory.
+- `trackRecordView.test.tsx` covers the private order amount, reason and
+  reviewer request.
+- `OrderDetailView.test.tsx` covers the buyer public-profile link.
+- `ordersPage.test.tsx` covers the seller dashboard links.
+- `homePage.test.tsx` covers current home links and the absence of stale
+  foundation/coming-in-Block text.
+
+### MOVE TO BACKEND
+
+- Keep the public allowlist when the database replaces the mock store; never
+  serialize a full business, seller, event or verification row.
+- Rate-limit the public seller directory and profile routes in Block 10.
+- Keep private track-record authorization server-side; replace the demo session
+  with real auth in Block 10.
+- Make trust-event writes transactional with the order or dispute outcome in
+  Block 9.
+- Real verification is still out of scope; the simulated label must stay.
+- Tiers and order limits remain a later product decision. Appeals and seller
+  responses to reviews remain out of scope.
+
+### Verification recorded for Block 8 Gate 8b
+
+- `npm test` — 45 test files, 449 tests pass.
+- `npx tsc --noEmit` — passes.
+- `npm run lint` — passes.
+- `npm run build` — passes. `/sellers`, `/seller/track-record` and the new API
+  routes build; `/sellers/[businessId]` and the reviewer track-record page are
+  partial prerenders with Suspense around route params.
+- No browser visual/responsive test is installed; responsive layout is
+  implemented with Tailwind breakpoints. Adding Playwright would require a new
+  dev dependency and is deferred under the no-new-packages rule.

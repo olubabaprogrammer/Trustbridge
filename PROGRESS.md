@@ -1,7 +1,7 @@
 # TrustBridge — Progress
 
-**Current block:** Block 8 Gate 8b — public/private seller API (Checkpoint 1).
-Gate 8a is confirmed after the approved-wording and progress-docs fixes.
+**Current block:** Block 8 complete (trust profile, public/private APIs and UI,
+proof and break-it coverage). Block 9 is next and has not started.
 **Last updated:** 2026-11-09
 **Working branch:** `block-8-trust-profile` (not pushed)
 
@@ -44,9 +44,11 @@ real money" label. One category for now: fashion orders.
       delivery confirmation, simulated release of funds, ledger UI and proof.
 - [x] **Block 7 — Disputes:** disputes, evidence, reviewer decisions, refunds
       through the payment boundary, dispute UI and proof.
-- [ ] **Block 8 — Trust profile:** seller track record, public trust profile,
-      simulated verification badge. Gate 8a confirmed; Gate 8b in progress.
-- [ ] **Block 9 — Database:** Prisma and SQLite replace the mock data.
+- [x] **Block 8 — Trust profile:** seller track record, public trust profile,
+      simulated verification badge, public and private pages, proof and
+      break-it coverage.
+- [ ] **Block 9 — Database:** Prisma and SQLite replace the mock data. Next;
+      not started.
 - [ ] **Block 10 — Production hardening:** real auth, server-side role and state
       enforcement, idempotent payment events, validation, README, final
       walkthrough.
@@ -75,8 +77,13 @@ responsive for now.
 ## Key decisions
 
 - **Public identity is the business id** (`biz_...`), never a user id. Public
-  responses use an explicit field allowlist and never spread store objects.
-  Public seller routes need no session; private track-record routes do.
+  responses use an explicit field allowlist and never spread store objects. They
+  exclude user ids, personal names, emails, buyers, order ids/titles, per-order
+  amounts, disputes, evidence and reviewer explanations. Public seller routes
+  need no session; private track-record routes do.
+- **Public pages are session-independent.** `/sellers` and
+  `/sellers/[businessId]` render without login and must not wait for the header
+  session check, including when that request is slow or fails.
 - **Completed** means the buyer confirmed delivery. Reviewer `seller_upheld`
   and `split` decisions complete the order but do not count as completed or on
   time. A `buyer_upheld` refund records only the dispute outcome; it creates no
@@ -92,6 +99,11 @@ responsive for now.
   1–2 use `On-time delivery: {onTime} of {n} completed orders so far — too few
   to show a rate.` with singular `1 completed order`; zero uses
   `No completed orders yet, so there is no on-time rate.`
+- **Small-sample wording:** below three completions use
+  `New seller, {n} completed orders so far` with singular
+  `New seller, 1 completed order so far`; zero uses
+  `New seller, no completed orders yet`. `Member since {Month Year}` is account
+  age, not a performance measure.
 - **Simulated verification** is always labelled as a demo check. It is not a
   claim that a real identity or business check happened.
 - **Verification is per business**, keyed by `businessId`. The public profile
@@ -99,9 +111,12 @@ responsive for now.
 - **Deferred:** tiers and order limits are not built or enforced. There is no
   automatic delivery confirmation or timeout. Appeals and seller responses are
   out of scope. Real verification, real money and file uploads are out of scope.
+- **MOVE TO BACKEND:** public seller routes stay anonymous and read-only, with
+  the allowlist preserved and rate limiting added in Block 10. Private
+  track-record role checks move to real auth. Trust-event writes must join the
+  order/dispute outcome in one database transaction in Block 9.
 - **Demo session and mock store are temporary.** Real auth arrives in Block 10;
-  Prisma + SQLite arrive in Block 9. Trust-event writes must join the
-  order/dispute save in a database transaction in Block 9.
+  Prisma + SQLite arrive in Block 9.
 
 ## Before a real provider
 
