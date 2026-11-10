@@ -177,14 +177,16 @@ whole JSON recursively and checks keys, strings and numbers.
 
 ### Proof and break-it tests
 
-- `sellerTrustProfileJourney.test.ts`:
+- `sellerTrustProfileCompletion.test.ts`:
   - `shows an on-time completion on the public profile and private view`
   - `shows a late completion as late, not on time`
-  - `shows a buyer-upheld dispute in the public count and private view`
-  - `shows seller-upheld and split only in resolved disputes`
-  - `changes nothing public when a dispute is withdrawn`
   - `shows the small-sample message for a new seller`
   - `counts the same completion only once`
+- `sellerTrustProfileDisputes.test.ts`:
+  - `shows a buyer-upheld dispute in the public count and private view`
+  - `changes nothing public when a dispute is withdrawn`
+- `sellerTrustProfileOutcomes.test.ts`:
+  - `shows seller-upheld and split only in resolved disputes`
   - `reports what happens when shape-valid store events are tampered`
 - `sellerPublicApi.test.ts` covers the directory, anonymous access, privacy,
   cold start, unverified checks, derivation equality, unknown business and a
