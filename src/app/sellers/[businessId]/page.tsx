@@ -1,13 +1,20 @@
-import { SellerProfileView } from "@/components/sellers/SellerProfileView";
+import { Suspense } from "react";
+import { SellerProfileRouteView } from "@/components/sellers/SellerProfileRouteView";
+import { Card } from "@/components/ui/Card";
+import { PageContainer } from "@/components/ui/PageContainer";
 
-type SellerProfilePageProps = {
-  params: Promise<{ businessId: string }>;
-};
-
-export default async function SellerProfilePage({
-  params,
-}: SellerProfilePageProps) {
-  const { businessId } = await params;
-
-  return <SellerProfileView businessId={businessId} />;
+export default function SellerProfilePage() {
+  return (
+    <Suspense
+      fallback={
+        <PageContainer>
+          <Card className="text-sm text-ink-700" role="status">
+            Loading seller profile…
+          </Card>
+        </PageContainer>
+      }
+    >
+      <SellerProfileRouteView />
+    </Suspense>
+  );
 }

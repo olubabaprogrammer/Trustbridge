@@ -1,18 +1,20 @@
-import { RoleGuard } from "@/components/auth/RoleGuard";
-import { TrackRecordView } from "@/components/sellers/TrackRecordView";
+import { Suspense } from "react";
+import { ReviewerTrackRecordRouteView } from "@/components/sellers/ReviewerTrackRecordRouteView";
+import { Card } from "@/components/ui/Card";
+import { PageContainer } from "@/components/ui/PageContainer";
 
-type ReviewerTrackRecordPageProps = {
-  params: Promise<{ sellerId: string }>;
-};
-
-export default async function ReviewerTrackRecordPage({
-  params,
-}: ReviewerTrackRecordPageProps) {
-  const { sellerId } = await params;
-
+export default function ReviewerTrackRecordPage() {
   return (
-    <RoleGuard allowedRoles={["reviewer"]}>
-      <TrackRecordView sellerId={sellerId} reviewer />
-    </RoleGuard>
+    <Suspense
+      fallback={
+        <PageContainer>
+          <Card className="text-sm text-ink-700" role="status">
+            Loading seller track record…
+          </Card>
+        </PageContainer>
+      }
+    >
+      <ReviewerTrackRecordRouteView />
+    </Suspense>
   );
 }
