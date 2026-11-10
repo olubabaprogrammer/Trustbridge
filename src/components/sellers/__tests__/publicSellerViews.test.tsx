@@ -6,6 +6,7 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/api/client";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { CurrentUserProvider } from "@/components/providers/CurrentUserProvider";
 import { SellerDirectoryView } from "@/components/sellers/SellerDirectoryView";
@@ -149,6 +150,45 @@ describe("public seller pages", () => {
     expect(await screen.findByText("Amara Threads")).toBeTruthy();
     expect(
       await screen.findByText("Could not check your session."),
+    ).toBeTruthy();
+  });
+
+  it("labels verification as simulated and shows the limits explanation", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    api.getSellerProfile.mockResolvedValue(profile());
+
+    renderPublic(<SellerProfileView businessId="biz_amara" />);
+
+    expect(
+      await screen.findByText(
+        "Simulated demo checks, not a real identity or business verification.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Demo verified")).toBeTruthy();
+    expect(screen.getByText("What they do not prove")).toBeTruthy();
+    expect(
+      screen.getByText("These figures do not prove future delivery."),
+    ).toBeTruthy();
+  });
+
+  it("shows the standard not-found message for an unknown business", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    api.getSellerProfile.mockRejectedValue(
+      new ApiError(404, "Business not found."),
+    );
+
+    renderPublic(<SellerProfileView businessId="biz_missing" />);
+
+    expect(
+      await screen.findByText(
+        "Business not found. Check the business id and try again.",
+      ),
     ).toBeTruthy();
   });
 
