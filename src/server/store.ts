@@ -13,7 +13,7 @@ export const DEFAULT_DATABASE_URL = "file:./.data/trustbridge.db";
 function databasePathFromUrl(url: string): string {
   const filePath = url.startsWith("file:") ? url.slice("file:".length) : url;
 
-  return path.resolve(process.cwd(), filePath);
+  return path.resolve(/* turbopackIgnore: true */ process.cwd(), filePath);
 }
 
 const testStores = new Set<Repository>();

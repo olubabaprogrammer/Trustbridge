@@ -65,6 +65,7 @@ import {
 } from "./prisma/mappers";
 import {
   applyMigrations,
+  configurePrismaClient,
   createPrismaClient,
   removeDatabase,
 } from "./prisma/schema";
@@ -136,6 +137,7 @@ export async function createPrismaRepository(
   }
 
   let client = createPrismaClient(absolutePath);
+  await configurePrismaClient(client);
 
   if (shouldInitialize) {
     await seedPrisma(client, buildSeedData(seedNow));
@@ -919,6 +921,7 @@ export async function createPrismaRepository(
       removeDatabase(absolutePath);
       applyMigrations(absolutePath);
       client = createPrismaClient(absolutePath);
+      await configurePrismaClient(client);
       await seedPrisma(client, buildSeedData(nextSeedNow));
     },
     async close(): Promise<void> {

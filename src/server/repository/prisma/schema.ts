@@ -64,6 +64,14 @@ export function createPrismaClient(filePath: string): PrismaClient {
   });
 }
 
+export async function configurePrismaClient(
+  client: PrismaClient,
+): Promise<void> {
+  await client.$queryRawUnsafe("PRAGMA journal_mode = WAL");
+  await client.$executeRawUnsafe("PRAGMA busy_timeout = 5000");
+  await client.$executeRawUnsafe("PRAGMA foreign_keys = ON");
+}
+
 export function removeDatabase(filePath: string): void {
   for (const suffix of ["", "-journal", "-wal", "-shm"]) {
     fs.rmSync(`${filePath}${suffix}`, { force: true });
