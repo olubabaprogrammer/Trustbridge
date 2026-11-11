@@ -1,3 +1,4 @@
+import type { RepositoryClient } from "@/server/repository/types";
 import type { CurrencyCode, PaymentRecord } from "@/types";
 
 export type CreateFundingPaymentInput = {
@@ -12,6 +13,7 @@ export type ReleaseFundsInput = {
   amountKobo: number;
   reference?: string;
   idempotencyKey?: string;
+  store?: RepositoryClient;
 };
 
 export type ReleaseFundsErrorCode =

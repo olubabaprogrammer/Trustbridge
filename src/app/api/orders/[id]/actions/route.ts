@@ -5,6 +5,7 @@ import {
   getOrderPaymentLedger,
   paymentProvider,
   type ReleaseFundsErrorCode,
+  type ReleaseFundsResult,
 } from "@/server/payments";
 import {
   recordOrderCancelled,
@@ -38,6 +39,14 @@ const statusByErrorCode: Record<TransitionErrorCode, number> = {
   ACTOR_NOT_PARTY: 403,
   GUARD_FAILED: 409,
 };
+
+type ReleaseFailure = Extract<ReleaseFundsResult, { ok: false }>;
+
+class ReleaseAbort extends Error {
+  constructor(readonly failure: ReleaseFailure) {
+    super(failure.message);
+  }
+}
 
 const releaseStatusByErrorCode: Record<ReleaseFundsErrorCode, number> = {
   ORDER_NOT_FOUND: 404,
@@ -268,27 +277,32 @@ export async function POST(
       );
     }
 
-    const release = await paymentProvider.releaseFunds({
-      orderId: order.id,
-      milestoneId,
-      amountKobo: milestone.amountKobo,
-    });
-
-    if (!release.ok) {
-      return Response.json(
-        {
-          error: `Could not release ${formatCurrency(
-            milestone.amountKobo,
-            order.currency,
-          )} for "${milestone.title}". ${release.message} The milestone is still submitted, so no approval was saved. Fix the cause and retry.`,
-          code: release.code,
-        },
-        { status: releaseStatusByErrorCode[release.code] },
-      );
-    }
-
     try {
-      const savedOrder = await demoStore.updateOrder(result.order, order.version);
+      const savedOrder = await demoStore.transaction(async (tx) => {
+        const current = await tx.getOrder(order.id);
+
+        if (!current || current.version !== order.version) {
+          throw new VersionConflictError(
+            "order",
+            order.id,
+            order.version,
+            current?.version ?? -1,
+          );
+        }
+
+        const release = await paymentProvider.releaseFunds({
+          orderId: order.id,
+          milestoneId,
+          amountKobo: milestone.amountKobo,
+          store: tx,
+        });
+
+        if (!release.ok) {
+          throw new ReleaseAbort(release);
+        }
+
+        return tx.updateOrder(result.order, order.version);
+      });
 
       return Response.json({
         order: savedOrder,
@@ -296,6 +310,19 @@ export async function POST(
         evidence,
       });
     } catch (error) {
+      if (error instanceof ReleaseAbort) {
+        return Response.json(
+          {
+            error: `Could not release ${formatCurrency(
+              milestone.amountKobo,
+              order.currency,
+            )} for "${milestone.title}". ${error.failure.message} The milestone is still submitted, so no approval was saved. Fix the cause and retry.`,
+            code: error.failure.code,
+          },
+          { status: releaseStatusByErrorCode[error.failure.code] },
+        );
+      }
+
       if (error instanceof VersionConflictError) {
         return Response.json(
           {
@@ -312,7 +339,7 @@ export async function POST(
           error: `The ${formatCurrency(
             milestone.amountKobo,
             order.currency,
-          )} release for "${milestone.title}" succeeded, but the approval could not be saved. Retry "Approve milestone"; the retry will not release the money twice.`,
+          )} release for "${milestone.title}" could not be saved with the approval. No money was released; retry "Approve milestone".`,
           code: "APPROVAL_SAVE_FAILED",
         },
         { status: 500 },

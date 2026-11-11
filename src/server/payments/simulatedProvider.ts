@@ -8,7 +8,7 @@ import type {
   PaymentRecord,
 } from "@/types";
 import { signPaymentEvent } from "./config";
-import { paymentLedger } from "./ledger";
+import { createPaymentLedger, paymentLedger } from "./ledger";
 import type {
   CreateFundingPaymentInput,
   DisputeDecisionResult,
@@ -141,7 +141,8 @@ export const simulatedPaymentProvider: PaymentProvider = {
   async releaseFunds(
     input: ReleaseFundsInput,
   ): Promise<ReleaseFundsResult> {
-    const order = await demoStore.getOrder(input.orderId);
+    const store = input.store ?? demoStore;
+    const order = await store.getOrder(input.orderId);
 
     if (!order) {
       return {
@@ -151,7 +152,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
 
-    const openDispute = (await demoStore.getDisputesByOrderId(input.orderId)).find(
+    const openDispute = (await store.getDisputesByOrderId(input.orderId)).find(
       (dispute) => dispute.status === "open",
     );
 
@@ -200,7 +201,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
       (milestoneId
         ? `pay_release_${order.id}_${milestoneId}`
         : `pay_release_${order.id}_remaining`);
-    const existing = await demoStore.getPaymentByReference(reference);
+    const existing = await store.getPaymentByReference(reference);
 
     if (existing?.status === "succeeded") {
       if (existing.amountKobo !== input.amountKobo) {
@@ -214,7 +215,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
       return { ok: true, duplicate: true, payment: existing };
     }
 
-    const fundingPayment = (await demoStore.getPayments()).find(
+    const fundingPayment = (await store.getPayments()).find(
       (payment) =>
         payment.orderId === order.id &&
         payment.type === "funding" &&
@@ -229,7 +230,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
 
-    const summary = await paymentLedger.getSummary(order.id);
+    const summary = await createPaymentLedger(store).getSummary(order.id);
 
     if (summary.heldKobo < input.amountKobo) {
       return {
@@ -268,14 +269,14 @@ export const simulatedPaymentProvider: PaymentProvider = {
 
     try {
       savedPayment = existing
-        ? await demoStore.updatePayment(payment)
-        : await demoStore.createPayment(payment);
+        ? await store.updatePayment(payment)
+        : await store.createPayment(payment);
     } catch (error) {
       if (!(error instanceof UniqueConflictError)) {
         throw error;
       }
 
-      const raced = await demoStore.getPaymentByReference(reference);
+      const raced = await store.getPaymentByReference(reference);
 
       if (raced?.status === "succeeded" && raced.amountKobo === input.amountKobo) {
         return { ok: true, duplicate: true, payment: raced };
@@ -289,7 +290,11 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
     const { rawBody, signature } = createSimulatedReleaseEvent(savedPayment);
-    const eventResult = await handlePaymentEvent({ rawBody, signature });
+    const eventResult = await handlePaymentEvent({
+      rawBody,
+      signature,
+      store,
+    });
 
     if (eventResult.status !== 200) {
       const body = eventResult.body as {
@@ -305,7 +310,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
     }
 
     const savedAfterEvent =
-      (await demoStore.getPaymentByReference(reference)) ?? savedPayment;
+      (await store.getPaymentByReference(reference)) ?? savedPayment;
 
     return { ok: true, duplicate: false, payment: savedAfterEvent };
   },
