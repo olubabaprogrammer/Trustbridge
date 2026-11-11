@@ -554,8 +554,8 @@ function OrderDetailContent({ id }: { id: string }) {
         <Alert variant={actionMessage.variant}>{actionMessage.text}</Alert>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
           <OrderSummaryCard
             order={order}
             buyerName={buyerName}
@@ -597,7 +597,7 @@ function OrderDetailContent({ id }: { id: string }) {
           />
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <OrderPaymentCard
             order={order}
             orderPayment={orderPayment}
