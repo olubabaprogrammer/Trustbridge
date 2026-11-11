@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { Dispute, Order, PaymentRecord } from "@/types";
-import type { DisputeDecisionAttempt, Repository } from "../types";
+import type { Repository } from "../types";
 import { openReadOnlyDatabase } from "../prisma/schema";
 import {
   createTempPrisma,
