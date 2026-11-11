@@ -35,6 +35,7 @@ const ORDER: Order = {
   totalAmountKobo: 6_000_000,
   currency: "NGN",
   status: "disputed",
+  version: 1,
   createdAt: "2026-11-01T00:00:00.000Z",
   updatedAt: "2026-11-06T12:00:00.000Z",
   agreement: {
@@ -104,6 +105,7 @@ const DISPUTE: Dispute = {
   evidence: [],
   decision: null,
   outcome: null,
+  version: 1,
   createdAt: "2026-11-06T12:00:00.000Z",
   updatedAt: "2026-11-06T12:00:00.000Z",
   resolvedAt: null,

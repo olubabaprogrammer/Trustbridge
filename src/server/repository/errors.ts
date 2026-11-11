@@ -17,11 +17,16 @@ export class RepositoryError extends Error {
 }
 
 export class UniqueConflictError extends RepositoryError {
+  readonly resource: string;
   readonly field: string;
   readonly value: string;
 
-  constructor(field: string, value: string, message: string) {
-    super("REPOSITORY_UNIQUE_CONFLICT", message);
+  constructor(resource: string, field: string, value: string) {
+    super(
+      "REPOSITORY_UNIQUE_CONFLICT",
+      `Cannot save ${resource}: ${field} "${value}" is already in use. Use a different ${field} or load the existing record.`,
+    );
+    this.resource = resource;
     this.field = field;
     this.value = value;
   }
@@ -31,51 +36,70 @@ export class NotFoundError extends RepositoryError {
   readonly resource: string;
   readonly id: string;
 
-  constructor(resource: string, id: string, message: string) {
-    super("REPOSITORY_NOT_FOUND", message);
+  constructor(resource: string, id: string) {
+    super(
+      "REPOSITORY_NOT_FOUND",
+      `Cannot find ${resource} "${id}". Check the id and retry.`,
+    );
     this.resource = resource;
     this.id = id;
   }
 }
 
 export class ConstraintViolationError extends RepositoryError {
+  readonly resource: string;
   readonly constraint: string;
 
-  constructor(constraint: string, message: string) {
-    super("REPOSITORY_CONSTRAINT_VIOLATION", message);
+  constructor(resource: string, constraint: string) {
+    super(
+      "REPOSITORY_CONSTRAINT_VIOLATION",
+      `Cannot save ${resource}: ${constraint}. Fix the value and retry.`,
+    );
+    this.resource = resource;
     this.constraint = constraint;
   }
 }
 
 export class BusyError extends RepositoryError {
-  constructor(message: string) {
-    super("REPOSITORY_BUSY", message);
+  readonly resource: string;
+
+  constructor(resource: string) {
+    super(
+      "REPOSITORY_BUSY",
+      `Cannot save ${resource}: the data store is busy. Retry the operation.`,
+    );
+    this.resource = resource;
   }
 }
 
 export class VersionConflictError extends RepositoryError {
   readonly resource: string;
   readonly id: string;
-  readonly expectedUpdatedAt: string;
-  readonly actualUpdatedAt: string;
+  readonly expectedVersion: number;
+  readonly actualVersion: number;
 
   constructor(
     resource: string,
     id: string,
-    expectedUpdatedAt: string,
-    actualUpdatedAt: string,
-    message: string,
+    expectedVersion: number,
+    actualVersion: number,
   ) {
-    super("REPOSITORY_VERSION_CONFLICT", message);
+    super(
+      "REPOSITORY_VERSION_CONFLICT",
+      `Cannot update ${resource} "${id}": expected version ${expectedVersion}, but version ${actualVersion} is current. Reload the record and retry.`,
+    );
     this.resource = resource;
     this.id = id;
-    this.expectedUpdatedAt = expectedUpdatedAt;
-    this.actualUpdatedAt = actualUpdatedAt;
+    this.expectedVersion = expectedVersion;
+    this.actualVersion = actualVersion;
   }
 }
 
 export class NestedTransactionError extends RepositoryError {
-  constructor(message: string) {
-    super("REPOSITORY_NESTED_TRANSACTION", message);
+  constructor() {
+    super(
+      "REPOSITORY_NESTED_TRANSACTION",
+      "Cannot start a transaction inside another transaction. Use the transaction client supplied to the callback.",
+    );
   }
 }

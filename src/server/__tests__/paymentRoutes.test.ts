@@ -66,6 +66,7 @@ const order1003: Order = {
   totalAmountKobo: 9_500_000,
   currency: "NGN",
   status: "in_progress",
+  version: 1,
   createdAt: "2026-10-10T13:10:00.000Z",
   updatedAt: "2026-11-04T18:25:00.000Z",
   agreement: null,

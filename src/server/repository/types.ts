@@ -47,7 +47,7 @@ export type RepositoryClient = {
   getOrders(): Promise<Order[]>;
   getOrder(id: string): Promise<Order | null>;
   createOrder(order: Order): Promise<Order>;
-  updateOrder(order: Order, expectedUpdatedAt: string): Promise<Order>;
+  updateOrder(order: Order, expectedVersion: number): Promise<Order>;
 
   getPayments(): Promise<PaymentRecord[]>;
   getPaymentByReference(reference: string): Promise<PaymentRecord | null>;
@@ -67,7 +67,7 @@ export type RepositoryClient = {
   createDispute(dispute: Dispute): Promise<Dispute>;
   updateDispute(
     dispute: Dispute,
-    expectedUpdatedAt: string,
+    expectedVersion: number,
   ): Promise<Dispute>;
 
   getDisputeDecisionAttempt(

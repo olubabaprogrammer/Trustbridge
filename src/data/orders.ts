@@ -14,6 +14,7 @@ export const orders: Order[] = [
     totalAmountKobo: 18_500_000,
     currency: "NGN",
     status: "awaiting_acceptance",
+    version: 1,
     createdAt: "2026-10-28T09:15:00.000Z",
     updatedAt: "2026-10-28T09:15:00.000Z",
     agreement: {
@@ -87,6 +88,7 @@ export const orders: Order[] = [
     totalAmountKobo: 12_000_000,
     currency: "NGN",
     status: "awaiting_funding",
+    version: 1,
     createdAt: "2026-10-24T11:40:00.000Z",
     updatedAt: "2026-10-29T16:05:00.000Z",
     agreement: {
@@ -146,6 +148,7 @@ export const orders: Order[] = [
     totalAmountKobo: 9_500_000,
     currency: "NGN",
     status: "in_progress",
+    version: 1,
     createdAt: "2026-10-10T13:10:00.000Z",
     updatedAt: "2026-11-04T18:25:00.000Z",
     agreement: {
@@ -205,6 +208,7 @@ export const orders: Order[] = [
     totalAmountKobo: 15_000_000,
     currency: "NGN",
     status: "awaiting_delivery",
+    version: 1,
     createdAt: "2026-09-30T10:20:00.000Z",
     updatedAt: "2026-10-26T09:00:00.000Z",
     agreement: {
@@ -264,6 +268,7 @@ export const orders: Order[] = [
     totalAmountKobo: 21_000_000,
     currency: "NGN",
     status: "disputed",
+    version: 1,
     createdAt: "2026-09-15T08:05:00.000Z",
     updatedAt: "2026-11-03T09:20:00.000Z",
     agreement: {
@@ -323,6 +328,7 @@ export const orders: Order[] = [
     totalAmountKobo: 7_500_000,
     currency: "NGN",
     status: "cancelled",
+    version: 1,
     createdAt: "2026-10-20T09:00:00.000Z",
     updatedAt: "2026-11-05T14:30:00.000Z",
     agreement: {

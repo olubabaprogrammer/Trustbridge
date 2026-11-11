@@ -22,6 +22,7 @@ function makeDispute(overrides: Partial<Dispute>): Dispute {
     evidence: [],
     decision: null,
     outcome: null,
+    version: 1,
     createdAt: "2026-11-06T12:00:00.000Z",
     updatedAt: "2026-11-06T12:00:00.000Z",
     resolvedAt: null,
@@ -57,21 +58,25 @@ describe("reviewer dispute ordering", () => {
     const resolved = makeDispute({
       id: "dis_resolved",
       status: "resolved_buyer",
+      version: 1,
       createdAt: "2026-11-09T12:00:00.000Z",
     });
     const openNewer = makeDispute({
       id: "dis_open_newer",
       status: "under_review",
+      version: 1,
       createdAt: "2026-11-08T12:00:00.000Z",
     });
     const openOlder = makeDispute({
       id: "dis_open_older",
       status: "open",
+      version: 1,
       createdAt: "2026-11-07T12:00:00.000Z",
     });
     const withdrawn = makeDispute({
       id: "dis_withdrawn",
       status: "withdrawn",
+      version: 1,
       createdAt: "2026-11-10T12:00:00.000Z",
     });
 

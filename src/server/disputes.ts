@@ -185,6 +185,7 @@ export async function openDispute({
     evidence: [],
     decision: null,
     outcome: null,
+    version: 1,
     createdAt: now,
     updatedAt: now,
     resolvedAt: null,
