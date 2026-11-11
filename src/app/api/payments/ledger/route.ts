@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const order = demoStore.getOrder(orderId);
+  const order = await demoStore.getOrder(orderId);
 
   if (!order) {
     return Response.json(
@@ -45,5 +45,5 @@ export async function GET(request: Request) {
     );
   }
 
-  return Response.json(getOrderPaymentLedger(orderId));
+  return Response.json(await getOrderPaymentLedger(orderId));
 }

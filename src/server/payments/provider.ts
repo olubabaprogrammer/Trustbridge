@@ -22,6 +22,7 @@ export type ReleaseFundsErrorCode =
   | "RELEASE_NOT_FUNDED"
   | "RELEASE_EXCEEDS_HELD"
   | "RELEASE_EVENT_REJECTED"
+  | "RELEASE_CONFLICT"
   | "DISPUTE_OPEN";
 
 export type ReleaseFundsResult =

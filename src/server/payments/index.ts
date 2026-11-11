@@ -5,8 +5,10 @@ import { simulatedPaymentProvider } from "./simulatedProvider";
 
 export const paymentProvider: PaymentProvider = simulatedPaymentProvider;
 
-export function getOrderPaymentLedger(orderId: string): OrderPaymentLedger {
-  const entries = [...paymentLedger.getEntries(orderId)].sort((a, b) =>
+export async function getOrderPaymentLedger(
+  orderId: string,
+): Promise<OrderPaymentLedger> {
+  const entries = [...(await paymentLedger.getEntries(orderId))].sort((a, b) =>
     a.createdAt.localeCompare(b.createdAt),
   );
 

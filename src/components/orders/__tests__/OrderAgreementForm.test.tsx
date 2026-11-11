@@ -88,14 +88,14 @@ const editOrder = makeOrder({
   }),
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   userApi.getUsers.mockResolvedValue([buyer]);
   orderApi.createOrder.mockResolvedValue(editOrder);
   orderApi.updateOrder.mockResolvedValue(editOrder);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
 });
 

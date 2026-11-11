@@ -45,10 +45,8 @@ function signedRequest(event: PaymentEvent, secret = TEST_SECRET): Request {
   });
 }
 
-function releasedEntriesFor(orderId: string, milestoneId: string) {
-  return demoStore
-    .getLedgerEntries()
-    .filter(
+async function releasedEntriesFor(orderId: string, milestoneId: string) {
+  return (await demoStore.getLedgerEntries()).filter(
       (entry) =>
         entry.orderId === orderId &&
         entry.milestoneId === milestoneId &&
@@ -56,12 +54,12 @@ function releasedEntriesFor(orderId: string, milestoneId: string) {
     );
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  demoStore.reset("2026-11-06T12:00:00.000Z");
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
@@ -82,7 +80,7 @@ describe("simulated release through the payment boundary", () => {
       expect(result.payment.amountKobo).toBe(6_000_000);
     }
 
-    const entries = releasedEntriesFor("ord_1003", "ms_1003_2");
+    const entries = await releasedEntriesFor("ord_1003", "ms_1003_2");
 
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
@@ -91,12 +89,12 @@ describe("simulated release through the payment boundary", () => {
       idempotencyKey: "release:ord_1003:ms_1003_2",
     });
 
-    const orderEntries = demoStore
-      .getLedgerEntries()
-      .filter((entry) => entry.orderId === "ord_1003");
+    const orderEntries = (await demoStore.getLedgerEntries()).filter(
+      (entry) => entry.orderId === "ord_1003",
+    );
 
     expect(summarizeLedgerEntries(orderEntries).heldKobo).toBe(0);
-    expect(demoStore.getOrder("ord_1003")?.status).toBe("in_progress");
+    expect((await demoStore.getOrder("ord_1003"))?.status).toBe("in_progress");
   });
 
   it("ignores a duplicate release without writing a second entry", async () => {
@@ -118,11 +116,9 @@ describe("simulated release through the payment boundary", () => {
       expect(second.duplicate).toBe(true);
     }
 
-    expect(releasedEntriesFor("ord_1003", "ms_1003_2")).toHaveLength(1);
+    expect(await releasedEntriesFor("ord_1003", "ms_1003_2")).toHaveLength(1);
     expect(
-      demoStore
-        .getPayments()
-        .filter(
+      (await demoStore.getPayments()).filter(
           (payment) =>
             payment.orderId === "ord_1003" &&
             payment.milestoneId === "ms_1003_2" &&
@@ -159,7 +155,7 @@ describe("simulated release through the payment boundary", () => {
   });
 
   it("rejects a forged release event", async () => {
-    const payment = demoStore.getPaymentByReference(
+    const payment = await demoStore.getPaymentByReference(
       "pay_seed_1003_ms_1003_1",
     );
 
@@ -182,7 +178,7 @@ describe("simulated release through the payment boundary", () => {
     expect(await response.json()).toMatchObject({
       code: "INVALID_SIGNATURE",
     });
-    expect(releasedEntriesFor("ord_1003", "ms_1003_1")).toHaveLength(1);
+    expect(await releasedEntriesFor("ord_1003", "ms_1003_1")).toHaveLength(1);
   });
 
   it("does not append twice when a second signed release event is delivered", async () => {
@@ -194,7 +190,7 @@ describe("simulated release through the payment boundary", () => {
 
     expect(release.ok).toBe(true);
 
-    const payment = demoStore.getPaymentByReference(
+    const payment = await demoStore.getPaymentByReference(
       "pay_release_ord_1003_ms_1003_2",
     );
 
@@ -217,6 +213,6 @@ describe("simulated release through the payment boundary", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(releasedEntriesFor("ord_1003", "ms_1003_2")).toHaveLength(1);
+    expect(await releasedEntriesFor("ord_1003", "ms_1003_2")).toHaveLength(1);
   });
 });

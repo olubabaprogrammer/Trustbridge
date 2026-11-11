@@ -61,14 +61,14 @@ function request(query = "") {
   );
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(NOW));
   auth.getDemoUser.mockReset();
-  demoStore.reset(NOW);
+  await demoStore.reset(NOW);
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
 });
 
@@ -94,11 +94,11 @@ describe("GET /api/seller/track-record", () => {
 
     const response = await getTrackRecord(request());
     const body = (await response.json()) as SellerTrackRecord;
-    const sourceEvent = demoStore
-      .getSellerTrustEventsBySellerId(seller.id)
-      .find((event) => event.kind === "completed");
+    const sourceEvent = (
+      await demoStore.getSellerTrustEventsBySellerId(seller.id)
+    ).find((event) => event.kind === "completed");
     const order = sourceEvent
-      ? demoStore.getOrder(sourceEvent.orderId)
+      ? await demoStore.getOrder(sourceEvent.orderId)
       : null;
     const row = sourceEvent
       ? body.events.find((event) => event.id === sourceEvent.id)
@@ -111,7 +111,7 @@ describe("GET /api/seller/track-record", () => {
       sellerName: "Amara Okafor",
     });
     expect(body.events).toHaveLength(
-      demoStore.getSellerTrustEventsBySellerId(seller.id).length,
+      (await demoStore.getSellerTrustEventsBySellerId(seller.id)).length,
     );
     expect(row).toMatchObject({
       kind: "completed",

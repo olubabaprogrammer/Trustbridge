@@ -75,11 +75,11 @@ function makeDispute(overrides: Partial<Dispute> = {}): Dispute {
   };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
 });
 
@@ -265,7 +265,7 @@ describe("DisputeCard", () => {
     ],
   });
 
-  it("shows both sides in time order with roles and the shared disclaimer", () => {
+  it("shows both sides in time order with roles and the shared disclaimer", async () => {
     const { container } = render(
       <DisputeCard
         order={order}
@@ -295,7 +295,7 @@ describe("DisputeCard", () => {
     expect(screen.getByText("Buyer")).toBeTruthy();
   });
 
-  it("shows the reviewer decision and explanation once resolved", () => {
+  it("shows the reviewer decision and explanation once resolved", async () => {
     render(
       <DisputeCard
         order={order}
@@ -329,7 +329,7 @@ describe("DisputeCard", () => {
     expect(screen.queryByRole("button", { name: "Withdraw dispute" })).toBeNull();
   });
 
-  it("does not let a reviewer add evidence", () => {
+  it("does not let a reviewer add evidence", async () => {
     render(
       <DisputeCard
         order={order}
@@ -343,7 +343,7 @@ describe("DisputeCard", () => {
     expect(screen.queryByText("Add your evidence")).toBeNull();
   });
 
-  it("shows add evidence and the withdraw button to the opener while open", () => {
+  it("shows add evidence and the withdraw button to the opener while open", async () => {
     render(
       <DisputeCard
         order={order}
@@ -362,7 +362,7 @@ describe("DisputeCard", () => {
 });
 
 describe("OrderDisputeSection", () => {
-  it("shows the frozen-money banner and both-side evidence on a disputed order", () => {
+  it("shows the frozen-money banner and both-side evidence on a disputed order", async () => {
     render(
       <OrderDisputeSection
         order={{ ...order, status: "disputed" }}
@@ -392,7 +392,7 @@ describe("OrderDisputeSection", () => {
     ).toBeTruthy();
   });
 
-  it("offers the open form to a party when a dispute can be opened", () => {
+  it("offers the open form to a party when a dispute can be opened", async () => {
     render(
       <OrderDisputeSection
         order={{ ...order, status: "in_progress" }}
@@ -407,7 +407,7 @@ describe("OrderDisputeSection", () => {
     expect(screen.getByText("Open a dispute")).toBeTruthy();
   });
 
-  it("does not offer the open form when a dispute is already open", () => {
+  it("does not offer the open form when a dispute is already open", async () => {
     render(
       <OrderDisputeSection
         order={{ ...order, status: "disputed" }}

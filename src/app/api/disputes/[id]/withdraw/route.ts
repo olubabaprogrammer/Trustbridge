@@ -37,7 +37,7 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  const dispute = demoStore.getDispute(id);
+  const dispute = await demoStore.getDispute(id);
 
   if (!dispute) {
     return Response.json(
@@ -53,7 +53,7 @@ export async function POST(
     );
   }
 
-  const result = withdrawDispute({
+  const result = await withdrawDispute({
     disputeId: id,
     actorId: user.id,
     now: new Date().toISOString(),

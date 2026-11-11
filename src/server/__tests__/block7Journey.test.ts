@@ -121,10 +121,10 @@ async function decide(
   return response;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
   auth.getDemoUser.mockReset();
-  demoStore.reset("2026-11-06T12:00:00.000Z");
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
 describe("Block 7 journey: buyer opens and the reviewer releases", () => {
@@ -151,7 +151,7 @@ describe("Block 7 journey: buyer opens and the reviewer releases", () => {
     expect(body.dispute.status).toBe("resolved_seller");
     expect(body.dispute.outcome).toBe("seller_upheld");
 
-    const ledger = getOrderPaymentLedger(ORDER_ID);
+    const ledger = await getOrderPaymentLedger(ORDER_ID);
     expect(ledger.summary).toEqual({
       fundedKobo: 9_500_000,
       releasedKobo: 9_500_000,
@@ -192,7 +192,7 @@ describe("Block 7 journey: seller opens and the reviewer refunds", () => {
     expect(body.dispute.status).toBe("resolved_buyer");
     expect(body.dispute.outcome).toBe("buyer_upheld");
 
-    const ledger = getOrderPaymentLedger(ORDER_ID);
+    const ledger = await getOrderPaymentLedger(ORDER_ID);
     expect(ledger.summary).toEqual({
       fundedKobo: 9_500_000,
       releasedKobo: 3_500_000,
@@ -229,7 +229,7 @@ describe("Block 7 journey: split that adds up exactly", () => {
     expect(body.order.status).toBe("completed");
     expect(body.dispute.status).toBe("resolved_split");
 
-    const ledger = getOrderPaymentLedger(ORDER_ID);
+    const ledger = await getOrderPaymentLedger(ORDER_ID);
     expect(ledger.summary).toEqual({
       fundedKobo: 9_500_000,
       releasedKobo: 7_500_000,

@@ -123,13 +123,13 @@ const draft = {
   timeZone: "UTC",
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
   vi.clearAllMocks();
-  demoStore.reset("2026-11-06T12:00:00.000Z");
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
@@ -306,9 +306,7 @@ describe("full Block 6 journey", () => {
       guard: "MILESTONE_WRONG_STATUS",
     });
     expect(
-      demoStore
-        .getLedgerEntries()
-        .filter(
+      (await demoStore.getLedgerEntries()).filter(
           (entry) =>
             entry.orderId === "ord_1003" &&
             entry.milestoneId === "ms_1003_2" &&
@@ -327,7 +325,7 @@ describe("full Block 6 journey", () => {
 
     expect(approved.status).toBe(200);
 
-    const payment = demoStore.getPaymentByReference(
+    const payment = await demoStore.getPaymentByReference(
       "pay_release_ord_1003_ms_1003_2",
     );
 
@@ -351,9 +349,7 @@ describe("full Block 6 journey", () => {
 
     expect(response.status).toBe(200);
     expect(
-      demoStore
-        .getLedgerEntries()
-        .filter(
+      (await demoStore.getLedgerEntries()).filter(
           (entry) =>
             entry.orderId === "ord_1003" &&
             entry.milestoneId === "ms_1003_2" &&
@@ -390,7 +386,7 @@ describe("full Block 6 journey", () => {
   });
 
   it("rejects a forged release event", async () => {
-    const payment = demoStore.getPaymentByReference(
+    const payment = await demoStore.getPaymentByReference(
       "pay_seed_1003_ms_1003_1",
     );
 

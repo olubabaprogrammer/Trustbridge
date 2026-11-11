@@ -43,15 +43,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const payment = demoStore
-    .getPayments()
-    .find((item) => item.id === payload.paymentId);
+  const payment = (await demoStore.getPayments()).find(
+    (item) => item.id === payload.paymentId,
+  );
 
   if (!payment) {
     return Response.json({ error: "Payment not found." }, { status: 404 });
   }
 
-  const order = demoStore.getOrder(payment.orderId);
+  const order = await demoStore.getOrder(payment.orderId);
 
   if (!order) {
     return Response.json({ error: "Order not found." }, { status: 404 });

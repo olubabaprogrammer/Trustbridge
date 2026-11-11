@@ -92,8 +92,8 @@ function routeContext(id: string) {
   return { params: Promise.resolve({ id }) };
 }
 
-function makeMilestonePending() {
-  const order = demoStore.getOrder(orderId);
+async function makeMilestonePending() {
+  const order = await demoStore.getOrder(orderId);
 
   if (!order?.agreement) {
     throw new Error("Expected the seeded order to have an agreement.");
@@ -116,7 +116,7 @@ function makeMilestonePending() {
     },
   };
 
-  demoStore.updateOrder(updated);
+  await demoStore.updateOrder(updated, order.version);
 }
 
 async function submitEvidence() {
@@ -186,15 +186,15 @@ const fetchMock = vi.fn(
   },
 );
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   auth.getDemoUser.mockResolvedValue(seller);
-  demoStore.reset("2026-11-06T12:00:00.000Z");
-  makeMilestonePending();
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
+  await makeMilestonePending();
   vi.stubGlobal("fetch", fetchMock);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   vi.unstubAllGlobals();
 });

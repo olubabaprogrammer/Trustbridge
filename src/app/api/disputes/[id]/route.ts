@@ -20,7 +20,7 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const dispute = demoStore.getDispute(id);
+  const dispute = await demoStore.getDispute(id);
 
   if (!dispute) {
     return Response.json(
@@ -29,7 +29,7 @@ export async function GET(
     );
   }
 
-  if (!isDisputeVisible(dispute.orderId, user)) {
+  if (!(await isDisputeVisible(dispute.orderId, user))) {
     return Response.json(
       { error: "You do not have access to this dispute.", code: "FORBIDDEN" },
       { status: 403 },

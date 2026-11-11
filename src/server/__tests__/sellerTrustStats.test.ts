@@ -96,7 +96,7 @@ function dispute(
 }
 
 describe("seller trust statistics", () => {
-  it("computes the inclusive 12-month window in Lagos dates", () => {
+  it("computes the inclusive 12-month window in Lagos dates", async () => {
     expect(subtractCalendarMonths("2026-11-09", 12)).toBe("2025-11-09");
     expect(subtractCalendarMonths("2024-02-29", 12)).toBe("2023-02-28");
   });
@@ -156,7 +156,7 @@ describe("seller trust statistics", () => {
     },
   );
 
-  it("counts completions, timing, value and all-time totals", () => {
+  it("counts completions, timing, value and all-time totals", async () => {
     const stats = computeSellerTrustStats({
       events: [
         completion("2026-09-01T12:00:00.000Z", {
@@ -195,7 +195,7 @@ describe("seller trust statistics", () => {
     });
   });
 
-  it("counts resolved disputes but excludes withdrawn outcomes", () => {
+  it("counts resolved disputes but excludes withdrawn outcomes", async () => {
     const stats = computeSellerTrustStats({
       events: [
         dispute("2026-01-01T12:00:00.000Z", "buyer_upheld", "a"),
@@ -214,7 +214,7 @@ describe("seller trust statistics", () => {
     });
   });
 
-  it("never counts a withdrawn dispute in any resolved total", () => {
+  it("never counts a withdrawn dispute in any resolved total", async () => {
     const stats = computeSellerTrustStats({
       events: [
         dispute("2026-04-01T12:00:00.000Z", "withdrawn", "withdrawn_only"),
@@ -233,7 +233,7 @@ describe("seller trust statistics", () => {
     );
   });
 
-  it("marks three or more completed orders as a large enough sample", () => {
+  it("marks three or more completed orders as a large enough sample", async () => {
     const stats = computeSellerTrustStats({
       events: [
         completion("2026-08-01T12:00:00.000Z", { id: "a" }),
@@ -252,7 +252,7 @@ describe("seeded trust statistics aging", () => {
   let tempDir: string;
   let store: DemoStore;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "trustbridge-stats-"));
     store = createDemoStore(
       path.join(tempDir, "db.json"),
@@ -260,33 +260,33 @@ describe("seeded trust statistics aging", () => {
     );
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  function statsAt(now: string, sellerId = SELLER) {
+  async function statsAt(now: string, sellerId = SELLER) {
     return computeSellerTrustStats({
-      events: store.getSellerTrustEvents(),
+      events: await store.getSellerTrustEvents(),
       sellerId,
       now,
     });
   }
 
-  it("honestly drops old work with exact seeded counts as the seed ages", () => {
-    const seed = statsAt("2026-11-06T12:00:00.000Z");
-    const plusTwo = statsAt("2027-01-06T12:00:00.000Z");
-    const plusSix = statsAt("2027-05-06T12:00:00.000Z");
+  it("honestly drops old work with exact seeded counts as the seed ages", async () => {
+    const seed = await statsAt("2026-11-06T12:00:00.000Z");
+    const plusTwo = await statsAt("2027-01-06T12:00:00.000Z");
+    const plusSix = await statsAt("2027-05-06T12:00:00.000Z");
 
     expect([seed.completedCount, seed.onTimeCount]).toEqual([4, 3]);
     expect([plusTwo.completedCount, plusTwo.onTimeCount]).toEqual([3, 2]);
     expect([plusSix.completedCount, plusSix.onTimeCount]).toEqual([2, 1]);
 
-    const tundeAtSeed = statsAt(
+    const tundeAtSeed = await statsAt(
       "2026-11-06T12:00:00.000Z",
       "usr_seller_tunde",
     );
-    const tundePlusTwo = statsAt("2027-01-06T12:00:00.000Z", "usr_seller_tunde");
-    const tundePlusSix = statsAt("2027-05-06T12:00:00.000Z", "usr_seller_tunde");
+    const tundePlusTwo = await statsAt("2027-01-06T12:00:00.000Z", "usr_seller_tunde");
+    const tundePlusSix = await statsAt("2027-05-06T12:00:00.000Z", "usr_seller_tunde");
 
     expect([tundeAtSeed.completedCount, tundeAtSeed.onTimeCount]).toEqual([
       2, 1,
@@ -298,13 +298,13 @@ describe("seeded trust statistics aging", () => {
       1, 0,
     ]);
 
-    const ngozi = statsAt("2026-11-06T12:00:00.000Z", "usr_seller_ngozi");
+    const ngozi = await statsAt("2026-11-06T12:00:00.000Z", "usr_seller_ngozi");
     expect([ngozi.completedCount, ngozi.onTimeCount]).toEqual([0, 0]);
   });
 
-  it("keeps the all-time count independent of the window", () => {
-    expect(statsAt("2026-11-06T12:00:00.000Z").allTimeCompletedCount).toBe(4);
-    expect(statsAt("2027-05-06T12:00:00.000Z").allTimeCompletedCount).toBe(4);
+  it("keeps the all-time count independent of the window", async () => {
+    expect((await statsAt("2026-11-06T12:00:00.000Z")).allTimeCompletedCount).toBe(4);
+    expect((await statsAt("2027-05-06T12:00:00.000Z")).allTimeCompletedCount).toBe(4);
   });
 });
 
@@ -324,14 +324,14 @@ describe("seller trust public wording", () => {
     smallSample: false,
   };
 
-  it("formats member since as a labelled month and year", () => {
+  it("formats member since as a labelled month and year", async () => {
     expect(memberSinceLabel("2025-11-03")).toBe(
       "Member since November 2025",
     );
     expect(memberSinceLabel(null)).toBe("Member since not available");
   });
 
-  it("matches the approved small-sample sentences exactly", () => {
+  it("matches the approved small-sample sentences exactly", async () => {
     expect(smallSampleSummary(0)).toBe(
       "New seller, no completed orders yet",
     );
@@ -344,7 +344,7 @@ describe("seller trust public wording", () => {
     expect(smallSampleSummary(3)).toBeNull();
   });
 
-  it("matches the approved on-time sentences exactly", () => {
+  it("matches the approved on-time sentences exactly", async () => {
     expect(onTimeSummary(base)).toBe(
       "On time for 3 of 4 completed orders in the last 12 months (75%)",
     );
@@ -359,7 +359,7 @@ describe("seller trust public wording", () => {
     );
   });
 
-  it("states completed counts and all-time totals separately", () => {
+  it("states completed counts and all-time totals separately", async () => {
     expect(completedOrdersSummary(base)).toBe(
       "4 completed orders in the last 12 months",
     );
@@ -377,7 +377,7 @@ describe("seller trust public wording", () => {
     ).toBe("All time: 0 completed orders since joining");
   });
 
-  it("lists resolved dispute outcomes without percentages", () => {
+  it("lists resolved dispute outcomes without percentages", async () => {
     expect(disputeSummary(base)).toBe(
       "3 disputes resolved in the last 12 months: 1 for the buyer, 1 for the seller, 1 split. (4 completed orders in the same period)",
     );
@@ -414,7 +414,7 @@ describe("seller trust public wording", () => {
     );
   });
 
-  it("uses the approved largest-order bands at every boundary", () => {
+  it("uses the approved largest-order bands at every boundary", async () => {
     expect(largestOrderBand(null)).toBeNull();
     expect(largestOrderBand(4_999_900)).toBe("Under ₦50k");
     expect(largestOrderBand(5_000_000)).toBe("₦50k–₦99,999");

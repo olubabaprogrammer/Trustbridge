@@ -13,7 +13,7 @@ import { transition } from "../orderStateMachine";
 import { expectFailure, expectSuccess, orderInState } from "./orderStateMachine.helpers";
 
 describe("guards", () => {
-  it("rejects a missing agreement", () => {
+  it("rejects a missing agreement", async () => {
     const order = makeOrder({ status: "draft", agreement: null });
     const error = expectFailure(
       transition(order, { type: "send_agreement" }, sellerActor, NOW),
@@ -25,7 +25,7 @@ describe("guards", () => {
     });
   });
 
-  it("rejects an agreement with no milestones", () => {
+  it("rejects an agreement with no milestones", async () => {
     const order = makeOrder({
       status: "draft",
       agreement: makeAgreement({ milestones: [] }),
@@ -40,7 +40,7 @@ describe("guards", () => {
     });
   });
 
-  it("rejects a non-positive milestone amount", () => {
+  it("rejects a non-positive milestone amount", async () => {
     const order = makeOrder({
       status: "draft",
       agreement: makeAgreement({
@@ -57,7 +57,7 @@ describe("guards", () => {
     });
   });
 
-  it("rejects milestones that do not add up to the order total", () => {
+  it("rejects milestones that do not add up to the order total", async () => {
     const order = makeOrder({
       status: "draft",
       totalAmountKobo: 100_000,
@@ -75,7 +75,7 @@ describe("guards", () => {
     });
   });
 
-  it("rejects sending an agreement with non-pending milestones", () => {
+  it("rejects sending an agreement with non-pending milestones", async () => {
     const order = makeOrder({
       status: "draft",
       agreement: makeAgreement({
@@ -92,7 +92,7 @@ describe("guards", () => {
     });
   });
 
-  it("rejects accepting an already accepted agreement", () => {
+  it("rejects accepting an already accepted agreement", async () => {
     const order = makeOrder({
       status: "awaiting_acceptance",
       agreement: makeAgreement({
@@ -109,7 +109,7 @@ describe("guards", () => {
     });
   });
 
-  it("rejects funding an unaccepted agreement", () => {
+  it("rejects funding an unaccepted agreement", async () => {
     const order = makeOrder({
       status: "awaiting_funding",
       agreement: makeAgreement({ acceptedByBuyerAt: null }),
@@ -124,7 +124,7 @@ describe("guards", () => {
     });
   });
 
-  it("rejects a milestone event without a milestoneId", () => {
+  it("rejects a milestone event without a milestoneId", async () => {
     const error = expectFailure(
       transition(
         orderInState("in_progress"),
@@ -140,7 +140,7 @@ describe("guards", () => {
     });
   });
 
-  it("rejects a milestone event for a missing milestone", () => {
+  it("rejects a milestone event for a missing milestone", async () => {
     const error = expectFailure(
       transition(
         orderInState("in_progress"),
@@ -156,7 +156,7 @@ describe("guards", () => {
     });
   });
 
-  it("rejects milestone actions when the milestone is in the wrong status", () => {
+  it("rejects milestone actions when the milestone is in the wrong status", async () => {
     const startError = expectFailure(
       transition(
         orderInState("in_progress", ["approved"]),
@@ -220,7 +220,7 @@ describe("guards", () => {
 
   });
 
-  it("requires a written reason for a change request", () => {
+  it("requires a written reason for a change request", async () => {
     const order = orderInState("in_progress", ["submitted"]);
     const missing = expectFailure(
       transition(
@@ -255,7 +255,7 @@ describe("guards", () => {
     });
   });
 
-  it("limits a milestone to three change requests counted from the audit log", () => {
+  it("limits a milestone to three change requests counted from the audit log", async () => {
     const baseOrder = orderInState("in_progress", ["submitted"]);
     const requestEntry = (index: number) =>
       makeAuditEntry({
@@ -304,7 +304,7 @@ describe("guards", () => {
     expect(rejected.message).toContain("Approve it, or open a dispute in Block 7.");
   });
 
-  it("rejects delivery while milestones are not all approved", () => {
+  it("rejects delivery while milestones are not all approved", async () => {
     const markError = expectFailure(
       transition(
         orderInState("in_progress", ["approved", "pending"]),
@@ -335,7 +335,7 @@ describe("guards", () => {
 });
 
 describe("immutability", () => {
-  it("does not mutate the original order on success", () => {
+  it("does not mutate the original order on success", async () => {
     const order = orderInState("in_progress", ["submitted"]);
     const snapshot = structuredClone(order);
     const result = expectSuccess(
@@ -357,7 +357,7 @@ describe("immutability", () => {
     expect(result.order.auditLog).toHaveLength(1);
   });
 
-  it("does not mutate the original order on failure", () => {
+  it("does not mutate the original order on failure", async () => {
     const order = orderInState("cancelled");
     const snapshot = structuredClone(order);
     const result = transition(order, { type: "fund_order" }, buyerActor, NOW);
@@ -366,7 +366,7 @@ describe("immutability", () => {
     expect(order).toEqual(snapshot);
   });
 
-  it("keeps existing audit entries and appends to a copied log", () => {
+  it("keeps existing audit entries and appends to a copied log", async () => {
     const existing = makeAuditEntry();
     const order = makeOrder({
       status: "awaiting_acceptance",
@@ -385,7 +385,7 @@ describe("immutability", () => {
 });
 
 describe("audit entries", () => {
-  it("records the actor, role, event, states and time", () => {
+  it("records the actor, role, event, states and time", async () => {
     const order = orderInState("awaiting_acceptance");
     const result = expectSuccess(
       transition(order, { type: "accept_agreement" }, buyerActor, NOW),
@@ -406,7 +406,7 @@ describe("audit entries", () => {
     expect(result.order.auditLog).toEqual([result.auditEntry]);
   });
 
-  it("records the milestone id for milestone events", () => {
+  it("records the milestone id for milestone events", async () => {
     const order = orderInState("in_progress", ["submitted"]);
     const result = expectSuccess(
       transition(
@@ -426,7 +426,7 @@ describe("audit entries", () => {
     });
   });
 
-  it("does not create an audit entry when a transition fails", () => {
+  it("does not create an audit entry when a transition fails", async () => {
     const order = orderInState("cancelled");
     const result = transition(order, { type: "fund_order" }, buyerActor, NOW);
 

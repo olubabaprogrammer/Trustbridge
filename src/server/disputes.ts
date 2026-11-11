@@ -20,37 +20,29 @@ export const DISPUTE_RESPONSE_WINDOW_DAYS = 7;
 
 export { DISPUTE_EVIDENCE_DISCLAIMER };
 
-export function getDispute(id: string): Dispute | null {
-  return demoStore.getDispute(id);
+export async function getDispute(id: string): Promise<Dispute | null> {
+  return await demoStore.getDispute(id);
 }
 
-export function getDisputesByOrderId(orderId: string): Dispute[] {
-  return demoStore.getDisputesByOrderId(orderId);
+export async function getDisputesByOrderId(orderId: string): Promise<Dispute[]> {
+  return await demoStore.getDisputesByOrderId(orderId);
 }
 
-export function getDisputesForUser(user: User): Dispute[] {
-  const orders = demoStore
-    .getOrders()
-    .filter(
-      (order) =>
-        user.role === "reviewer" ||
-        order.buyerId === user.id ||
-        order.sellerId === user.id,
-    );
-
-  const visibleOrderIds = new Set(
-    orders
-      .map((order) => order.id)
-      .filter((id) => demoStore.getOrder(id) !== null),
+export async function getDisputesForUser(user: User): Promise<Dispute[]> {
+  const orders = (await demoStore.getOrders()).filter(
+    (order) =>
+      user.role === "reviewer" ||
+      order.buyerId === user.id ||
+      order.sellerId === user.id,
   );
+  const visibleOrderIds = new Set(orders.map((order) => order.id));
+  const disputes = await demoStore.getDisputes();
 
-  return demoStore
-    .getDisputes()
-    .filter((dispute) => visibleOrderIds.has(dispute.orderId));
+  return disputes.filter((dispute) => visibleOrderIds.has(dispute.orderId));
 }
 
-export function isDisputeVisible(orderId: string, user: User): boolean {
-  const order = demoStore.getOrder(orderId);
+export async function isDisputeVisible(orderId: string, user: User): Promise<boolean> {
+  const order = await demoStore.getOrder(orderId);
 
   if (!order) {
     return false;
@@ -59,12 +51,12 @@ export function isDisputeVisible(orderId: string, user: User): boolean {
   return canViewOrder(order, user);
 }
 
-export function getHeldKobo(orderId: string): number {
-  return getOrderPaymentLedger(orderId).summary.heldKobo;
+export async function getHeldKobo(orderId: string): Promise<number> {
+  return (await getOrderPaymentLedger(orderId)).summary.heldKobo;
 }
 
-export function getResponderId(dispute: Dispute): string {
-  const order = demoStore.getOrder(dispute.orderId);
+export async function getResponderId(dispute: Dispute): Promise<string> {
+  const order = await demoStore.getOrder(dispute.orderId);
 
   if (!order) {
     return dispute.raisedBy;
@@ -73,17 +65,17 @@ export function getResponderId(dispute: Dispute): string {
   return dispute.raisedBy === order.buyerId ? order.sellerId : order.buyerId;
 }
 
-export function hasResponderEvidence(dispute: Dispute): boolean {
-  const responderId = getResponderId(dispute);
+export async function hasResponderEvidence(dispute: Dispute): Promise<boolean> {
+  const responderId = await getResponderId(dispute);
 
   return dispute.evidence.some((item) => item.submittedBy === responderId);
 }
 
-export function canReviewerDecide(
+export async function canReviewerDecide(
   dispute: Dispute,
   reviewerId: string,
   now: string,
-): boolean {
+): Promise<boolean> {
   if (dispute.status !== "under_review") {
     return false;
   }
@@ -92,7 +84,7 @@ export function canReviewerDecide(
     return false;
   }
 
-  if (hasResponderEvidence(dispute)) {
+  if (await hasResponderEvidence(dispute)) {
     return true;
   }
 
@@ -119,13 +111,13 @@ export async function openDispute({
   description: string;
   now: string;
 }): Promise<OpenDisputeResult> {
-  const order = demoStore.getOrder(orderId);
+  const order = await demoStore.getOrder(orderId);
 
   if (!order) {
     return { ok: false, code: "ORDER_NOT_FOUND", message: "Order not found." };
   }
 
-  const existingDisputes = demoStore.getDisputesByOrderId(orderId);
+  const existingDisputes = await demoStore.getDisputesByOrderId(orderId);
   const hasOpenDispute = existingDisputes.some(
     (dispute) =>
       dispute.status === "open" || dispute.status === "under_review",
@@ -155,7 +147,7 @@ export async function openDispute({
     };
   }
 
-  const existing = demoStore.getDisputesByOrderId(orderId);
+  const existing = await demoStore.getDisputesByOrderId(orderId);
   if (existing.length >= 3) {
     return {
       ok: false,
@@ -181,7 +173,7 @@ export async function openDispute({
     responseDeadlineAt: new Date(
       Date.parse(now) + DISPUTE_RESPONSE_WINDOW_DAYS * 24 * 60 * 60 * 1000,
     ).toISOString(),
-    heldAtOpeningKobo: getHeldKobo(order.id),
+    heldAtOpeningKobo: await getHeldKobo(order.id),
     evidence: [],
     decision: null,
     outcome: null,
@@ -191,8 +183,8 @@ export async function openDispute({
     resolvedAt: null,
   };
 
-  const savedDispute = demoStore.createDispute(dispute);
-  demoStore.updateOrder(result.order);
+  const savedDispute = await demoStore.createDispute(dispute);
+  await demoStore.updateOrder(result.order, order.version);
 
   return { ok: true, dispute: savedDispute, order: result.order };
 }
@@ -201,7 +193,7 @@ export type SubmitEvidenceResult =
   | { ok: true; dispute: Dispute; disclaimer: string }
   | { ok: false; code: string; message: string };
 
-export function submitDisputeEvidence({
+export async function submitDisputeEvidence({
   disputeId,
   actor,
   description,
@@ -213,14 +205,14 @@ export function submitDisputeEvidence({
   description: string;
   url: string | null;
   now: string;
-}): SubmitEvidenceResult {
-  const dispute = demoStore.getDispute(disputeId);
+}): Promise<SubmitEvidenceResult> {
+  const dispute = await demoStore.getDispute(disputeId);
 
   if (!dispute) {
     return { ok: false, code: "DISPUTE_NOT_FOUND", message: "Dispute not found." };
   }
 
-  const order = demoStore.getOrder(dispute.orderId);
+  const order = await demoStore.getOrder(dispute.orderId);
   const actorIsParty =
     !!order && (order.buyerId === actor.id || order.sellerId === actor.id);
 
@@ -274,7 +266,7 @@ export function submitDisputeEvidence({
     updatedAt: now,
   };
 
-  const saved = demoStore.updateDispute(updatedDispute);
+  const saved = await demoStore.updateDispute(updatedDispute, dispute.version);
 
   return {
     ok: true,
@@ -287,7 +279,7 @@ export type TakeDisputeResult =
   | { ok: true; dispute: Dispute }
   | { ok: false; code: string; message: string };
 
-export function takeDisputeCase({
+export async function takeDisputeCase({
   disputeId,
   reviewerId,
   now,
@@ -295,8 +287,8 @@ export function takeDisputeCase({
   disputeId: string;
   reviewerId: string;
   now: string;
-}): TakeDisputeResult {
-  const dispute = demoStore.getDispute(disputeId);
+}): Promise<TakeDisputeResult> {
+  const dispute = await demoStore.getDispute(disputeId);
 
   if (!dispute) {
     return { ok: false, code: "DISPUTE_NOT_FOUND", message: "Dispute not found." };
@@ -313,9 +305,9 @@ export function takeDisputeCase({
     updatedAt: now,
   };
 
-  const saved = demoStore.updateDispute(updatedDispute);
+  const saved = await demoStore.updateDispute(updatedDispute, dispute.version);
 
-  const order = demoStore.getOrder(dispute.orderId);
+  const order = await demoStore.getOrder(dispute.orderId);
   const auditEntry = {
     id: `aud_${dispute.orderId}_disputed_${now}`,
     orderId: dispute.orderId,
@@ -332,7 +324,7 @@ export function takeDisputeCase({
 
   if (order) {
     const updatedOrder = { ...order, auditLog: [...(order.auditLog ?? []), auditEntry] };
-    demoStore.updateOrder(updatedOrder);
+    await demoStore.updateOrder(updatedOrder, order.version);
   }
 
   return { ok: true, dispute: saved };
@@ -410,7 +402,7 @@ export async function decideDispute({
   explanation: string;
   now: string;
 }): Promise<DecideDisputeResult> {
-  const dispute = demoStore.getDispute(disputeId);
+  const dispute = await demoStore.getDispute(disputeId);
 
   if (!dispute) {
     return { ok: false, code: "DISPUTE_NOT_FOUND", message: "Dispute not found." };
@@ -435,7 +427,7 @@ export async function decideDispute({
     return { ok: false, code: "DISPUTE_REVIEWER_MISMATCH", message: "Only the reviewer assigned to this dispute can decide." };
   }
 
-  const order = demoStore.getOrder(dispute.orderId);
+  const order = await demoStore.getOrder(dispute.orderId);
 
   if (!order) {
     return { ok: false, code: "ORDER_NOT_FOUND", message: "Order not found." };
@@ -449,7 +441,7 @@ export async function decideDispute({
     };
   }
 
-  if (!canReviewerDecide(dispute, reviewerId, now)) {
+  if (!(await canReviewerDecide(dispute, reviewerId, now))) {
     return {
       ok: false,
       code: "DISPUTE_RESPONSE_DEADLINE_PENDING",
@@ -518,7 +510,7 @@ export async function decideDispute({
       };
     }
 
-    const heldKobo = getHeldKobo(dispute.orderId);
+    const heldKobo = await getHeldKobo(dispute.orderId);
 
     if (action === "split") {
       const releaseValue = releaseKobo as number;
@@ -594,10 +586,13 @@ export async function decideDispute({
     };
   }
 
-  let currentDispute = demoStore.updateDispute({
-    ...dispute,
-    pendingDecision: progress,
-  });
+  let currentDispute = await demoStore.updateDispute(
+    {
+      ...dispute,
+      pendingDecision: progress,
+    },
+    dispute.version,
+  );
 
   if (progress.releaseLeg && !progress.releaseLeg.done) {
     const leg = progress.releaseLeg;
@@ -615,10 +610,13 @@ export async function decideDispute({
     }
 
     progress = { ...progress, releaseLeg: { ...leg, done: true } };
-    currentDispute = demoStore.updateDispute({
-      ...currentDispute,
-      pendingDecision: progress,
-    });
+    currentDispute = await demoStore.updateDispute(
+      {
+        ...currentDispute,
+        pendingDecision: progress,
+      },
+      currentDispute.version,
+    );
   }
 
   if (progress.refundLeg && !progress.refundLeg.done) {
@@ -638,10 +636,13 @@ export async function decideDispute({
     }
 
     progress = { ...progress, refundLeg: { ...leg, done: true } };
-    currentDispute = demoStore.updateDispute({
-      ...currentDispute,
-      pendingDecision: progress,
-    });
+    currentDispute = await demoStore.updateDispute(
+      {
+        ...currentDispute,
+        pendingDecision: progress,
+      },
+      currentDispute.version,
+    );
   }
 
   const event =
@@ -684,7 +685,7 @@ export async function decideDispute({
   }
 
   try {
-    demoStore.updateOrder(finalOrder);
+    await demoStore.updateOrder(finalOrder, order.version);
   } catch {
     return {
       ok: false,
@@ -708,15 +709,18 @@ export async function decideDispute({
   let savedDispute: Dispute;
 
   try {
-    savedDispute = demoStore.updateDispute({
-      ...currentDispute,
-      status: decisionStatus(action),
-      decision,
-      outcome,
-      updatedAt: now,
-      resolvedAt: progress.startedAt,
-      pendingDecision: null,
-    });
+    savedDispute = await demoStore.updateDispute(
+      {
+        ...currentDispute,
+        status: decisionStatus(action),
+        decision,
+        outcome,
+        updatedAt: now,
+        resolvedAt: progress.startedAt,
+        pendingDecision: null,
+      },
+      currentDispute.version,
+    );
   } catch {
     return {
       ok: false,
@@ -726,12 +730,12 @@ export async function decideDispute({
     };
   }
 
-  recordDisputeOutcome(demoStore, savedDispute, new Date().toISOString());
+  await recordDisputeOutcome(demoStore, savedDispute, new Date().toISOString());
 
   return { ok: true, dispute: savedDispute, order: finalOrder };
 }
 
-export function withdrawDispute({
+export async function withdrawDispute({
   disputeId,
   actorId,
   now,
@@ -739,10 +743,11 @@ export function withdrawDispute({
   disputeId: string;
   actorId: string;
   now: string;
-}):
+}): Promise<
   | { ok: true; dispute: Dispute; order: Order }
-  | { ok: false; code: string; message: string; guard?: string } {
-  const dispute = demoStore.getDispute(disputeId);
+  | { ok: false; code: string; message: string; guard?: string }
+> {
+  const dispute = await demoStore.getDispute(disputeId);
 
   if (!dispute) {
     return { ok: false, code: "DISPUTE_NOT_FOUND", message: "Dispute not found." };
@@ -757,7 +762,7 @@ export function withdrawDispute({
     };
   }
 
-  const order = demoStore.getOrder(dispute.orderId);
+  const order = await demoStore.getOrder(dispute.orderId);
 
   if (!order) {
     return { ok: false, code: "ORDER_NOT_FOUND", message: "Order not found." };
@@ -793,10 +798,13 @@ export function withdrawDispute({
     resolvedAt: now,
   };
 
-  const savedDispute = demoStore.updateDispute(updatedDispute);
-  const savedOrder = demoStore.updateOrder(result.order);
+  const savedDispute = await demoStore.updateDispute(
+    updatedDispute,
+    dispute.version,
+  );
+  const savedOrder = await demoStore.updateOrder(result.order, order.version);
 
-  recordDisputeOutcome(demoStore, savedDispute, new Date().toISOString());
+  await recordDisputeOutcome(demoStore, savedDispute, new Date().toISOString());
 
   return { ok: true, dispute: savedDispute, order: savedOrder };
 }

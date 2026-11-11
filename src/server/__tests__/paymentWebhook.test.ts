@@ -93,7 +93,7 @@ function signedRequest(event: PaymentEvent, secret = TEST_SECRET): Request {
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
   order = awaitingFundingOrder();
@@ -111,7 +111,7 @@ beforeEach(() => {
   }));
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
 });
 

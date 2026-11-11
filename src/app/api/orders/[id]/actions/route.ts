@@ -10,6 +10,7 @@ import {
   recordOrderCancelled,
   recordOrderCompleted,
 } from "@/server/sellerTrust";
+import { VersionConflictError } from "@/server/repository/errors";
 import { demoStore } from "@/server/store";
 import type { EvidenceItem } from "@/types";
 
@@ -46,6 +47,7 @@ const releaseStatusByErrorCode: Record<ReleaseFundsErrorCode, number> = {
   RELEASE_NOT_FUNDED: 409,
   RELEASE_EXCEEDS_HELD: 409,
   RELEASE_EVENT_REJECTED: 502,
+  RELEASE_CONFLICT: 409,
   DISPUTE_OPEN: 409,
 };
 
@@ -72,7 +74,7 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  const order = demoStore.getOrder(id);
+  const order = await demoStore.getOrder(id);
 
   if (!order) {
     return Response.json(
@@ -232,8 +234,9 @@ export async function POST(
     const milestone = order.agreement?.milestones.find(
       (item) => item.id === milestoneId,
     );
-    const previousSubmissions =
-      demoStore.getEvidenceByMilestoneId(milestoneId).length;
+    const previousSubmissions = (
+      await demoStore.getEvidenceByMilestoneId(milestoneId)
+    ).length;
 
     evidence = {
       id: `evi_${milestoneId}_${previousSubmissions + 1}_${Date.now()}`,
@@ -247,7 +250,7 @@ export async function POST(
       createdAt: new Date().toISOString(),
     };
 
-    demoStore.createEvidence(evidence);
+    await demoStore.createEvidence(evidence);
   }
 
   if (eventType === "approve_milestone" && milestoneId) {
@@ -285,14 +288,25 @@ export async function POST(
     }
 
     try {
-      const savedOrder = demoStore.updateOrder(result.order);
+      const savedOrder = await demoStore.updateOrder(result.order, order.version);
 
       return Response.json({
         order: savedOrder,
         auditEntry: result.auditEntry,
         evidence,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof VersionConflictError) {
+        return Response.json(
+          {
+            error:
+              "The order changed while this approval was being saved. Reload the order and retry.",
+            code: "ORDER_VERSION_CONFLICT",
+          },
+          { status: 409 },
+        );
+      }
+
       return Response.json(
         {
           error: `The ${formatCurrency(
@@ -307,7 +321,8 @@ export async function POST(
   }
 
   if (eventType === "confirm_delivery") {
-    const remainingHeldKobo = getOrderPaymentLedger(order.id).summary.heldKobo;
+    const remainingHeldKobo = (await getOrderPaymentLedger(order.id))
+      .summary.heldKobo;
 
     if (remainingHeldKobo > 0) {
       const release = await paymentProvider.releaseFunds({
@@ -331,16 +346,31 @@ export async function POST(
     }
 
     try {
-      const savedOrder = demoStore.updateOrder(result.order);
+      const savedOrder = await demoStore.updateOrder(result.order, order.version);
 
-      recordOrderCompleted(demoStore, savedOrder, new Date().toISOString());
+      await recordOrderCompleted(
+        demoStore,
+        savedOrder,
+        new Date().toISOString(),
+      );
 
       return Response.json({
         order: savedOrder,
         auditEntry: result.auditEntry,
         evidence,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof VersionConflictError) {
+        return Response.json(
+          {
+            error:
+              "The order changed while delivery confirmation was being saved. Reload the order and retry.",
+            code: "ORDER_VERSION_CONFLICT",
+          },
+          { status: 409 },
+        );
+      }
+
       return Response.json(
         {
           error: `The remaining ${formatCurrency(
@@ -354,10 +384,14 @@ export async function POST(
     }
   }
 
-  const savedOrder = demoStore.updateOrder(result.order);
+  const savedOrder = await demoStore.updateOrder(result.order, order.version);
 
   if (eventType === "cancel_order" || eventType === "decline_agreement") {
-    recordOrderCancelled(demoStore, savedOrder, new Date().toISOString());
+    await recordOrderCancelled(
+      demoStore,
+      savedOrder,
+      new Date().toISOString(),
+    );
   }
 
   return Response.json({

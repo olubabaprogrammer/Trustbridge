@@ -19,12 +19,12 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
 });
 
 describe("home page", () => {
-  it("links to the public sellers and orders pages", () => {
+  it("links to the public sellers and orders pages", async () => {
     render(<HomePage />);
 
     expect(
@@ -39,7 +39,7 @@ describe("home page", () => {
     ).toBe("/orders");
   });
 
-  it("does not show stale foundation or coming-in-Block text", () => {
+  it("does not show stale foundation or coming-in-Block text", async () => {
     render(<HomePage />);
 
     const text = document.body.textContent ?? "";

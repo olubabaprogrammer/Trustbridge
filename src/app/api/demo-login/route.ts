@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const user = findDemoUser(userId);
+  const user = await findDemoUser(userId);
 
   if (!user) {
     return NextResponse.json(

@@ -38,7 +38,7 @@ function withdrawContext(): { params: Promise<{ id: string }> } {
   return { params: Promise.resolve({ id: DISPUTE_ID }) };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   auth.getDemoUser.mockReset();
   auth.getDemoUser.mockResolvedValue({
     id: "usr_buyer_chiamaka",
@@ -46,14 +46,14 @@ beforeEach(() => {
     businessId: "biz_amara",
     createdAt: "2026-11-06T12:00:00.000Z",
   });
-  demoStore.reset("2026-11-06T12:00:00.000Z");
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
 describe("withdrawing a dispute while a decision is in progress", () => {
   it("rejects a withdrawal when a pending decision exists even with no leg done", async () => {
-    const dispute = demoStore.getDispute(DISPUTE_ID) as Dispute;
+    const dispute = await demoStore.getDispute(DISPUTE_ID) as Dispute;
 
-    demoStore.updateDispute({
+    await demoStore.updateDispute({
       ...dispute,
       status: "under_review",
       assignedReviewerId: "usr_reviewer_kemi",
@@ -78,7 +78,9 @@ describe("withdrawing a dispute while a decision is in progress", () => {
           done: false,
         },
       },
-    });
+      },
+      dispute.version,
+    );
 
     const response = await withdrawRoute(withdrawRequest(), withdrawContext());
 
@@ -87,8 +89,8 @@ describe("withdrawing a dispute while a decision is in progress", () => {
     expect(body.code).toBe("DISPUTE_DECISION_IN_PROGRESS");
     expect(body.error).toMatch(/already in progress/i);
 
-    const stored = demoStore.getDispute(DISPUTE_ID) as Dispute;
-    const order = demoStore.getOrder(stored.orderId) as Order;
+    const stored = await demoStore.getDispute(DISPUTE_ID) as Dispute;
+    const order = await demoStore.getOrder(stored.orderId) as Order;
     expect(stored.status).toBe("under_review");
     expect(order.status).toBe("disputed");
   });

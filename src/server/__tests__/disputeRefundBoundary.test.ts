@@ -91,15 +91,17 @@ const DISPUTE: Dispute = {
   resolvedAt: null,
 };
 
-function seedScenario({ funded = true }: { funded?: boolean } = {}): void {
-  demoStore.createOrder(ORDER);
-  demoStore.createDispute(DISPUTE);
+async function seedScenario(
+  { funded = true }: { funded?: boolean } = {},
+): Promise<void> {
+  await demoStore.createOrder(ORDER);
+  await demoStore.createDispute(DISPUTE);
 
   if (!funded) {
     return;
   }
 
-  demoStore.createPayment({
+  await demoStore.createPayment({
     id: "pay_refund_funding",
     orderId: ORDER.id,
     milestoneId: null,
@@ -112,7 +114,7 @@ function seedScenario({ funded = true }: { funded?: boolean } = {}): void {
     simulated: true,
     createdAt: "2026-11-01T00:00:00.000Z",
   });
-  demoStore.appendLedgerEntry({
+  await demoStore.appendLedgerEntry({
     id: "led_refund_funding",
     paymentReference: "pay_refund_funding",
     orderId: ORDER.id,
@@ -124,8 +126,8 @@ function seedScenario({ funded = true }: { funded?: boolean } = {}): void {
   });
 }
 
-function pendingRefundPayment(): PaymentRecord {
-  return demoStore.createPayment({
+async function pendingRefundPayment(): Promise<PaymentRecord> {
+  return await demoStore.createPayment({
     id: "pay_refund_dis_refund",
     orderId: ORDER.id,
     milestoneId: null,
@@ -154,19 +156,19 @@ function refundEventBody(
   });
 }
 
-function refundLedgerEntries() {
-  return getOrderPaymentLedger(ORDER.id).entries.filter(
+async function refundLedgerEntries() {
+  return (await getOrderPaymentLedger(ORDER.id)).entries.filter(
     (entry) => entry.type === "refunded",
   );
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  demoStore.reset("2026-11-06T12:00:00.000Z");
-  seedScenario();
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
+  await seedScenario();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
@@ -186,11 +188,11 @@ describe("refund through the payment boundary", () => {
       expect(result.payment.status).toBe("succeeded");
     }
 
-    const ledger = getOrderPaymentLedger(ORDER.id);
+    const ledger = await getOrderPaymentLedger(ORDER.id);
 
     expect(ledger.summary.refundedKobo).toBe(6_000_000);
     expect(ledger.summary.heldKobo).toBe(0);
-    expect(refundLedgerEntries()).toHaveLength(1);
+    expect(await refundLedgerEntries()).toHaveLength(1);
   });
 
   it("ignores a duplicate refund request and keeps one ledger entry", async () => {
@@ -214,8 +216,8 @@ describe("refund through the payment boundary", () => {
       expect(second.duplicate).toBe(true);
     }
 
-    expect(refundLedgerEntries()).toHaveLength(1);
-    expect(getOrderPaymentLedger(ORDER.id).summary.refundedKobo).toBe(6_000_000);
+    expect(await refundLedgerEntries()).toHaveLength(1);
+    expect((await getOrderPaymentLedger(ORDER.id)).summary.refundedKobo).toBe(6_000_000);
   });
 
   it("rejects a refund above the held balance without writing a ledger entry", async () => {
@@ -232,12 +234,12 @@ describe("refund through the payment boundary", () => {
       expect(result.code).toBe("DISPUTE_AMOUNT_MISMATCH");
     }
 
-    expect(refundLedgerEntries()).toHaveLength(0);
+    expect(await refundLedgerEntries()).toHaveLength(0);
   });
 
   it("rejects a refund before the order is funded", async () => {
-    demoStore.reset("2026-11-06T12:00:00.000Z");
-    seedScenario({ funded: false });
+    await demoStore.reset("2026-11-06T12:00:00.000Z");
+    await seedScenario({ funded: false });
 
     const result = await paymentProvider.refundDispute({
       disputeId: DISPUTE.id,
@@ -252,11 +254,11 @@ describe("refund through the payment boundary", () => {
       expect(result.code).toBe("RELEASE_NOT_FUNDED");
     }
 
-    expect(refundLedgerEntries()).toHaveLength(0);
+    expect(await refundLedgerEntries()).toHaveLength(0);
   });
 
   it("rejects a forged refund event and writes no ledger entry", async () => {
-    const payment = pendingRefundPayment();
+    const payment = await pendingRefundPayment();
     const rawBody = refundEventBody(payment);
 
     const result = await handlePaymentEvent({
@@ -265,14 +267,14 @@ describe("refund through the payment boundary", () => {
     });
 
     expect(result.status).toBe(401);
-    expect(refundLedgerEntries()).toHaveLength(0);
-    expect(demoStore.getPaymentByReference(payment.reference)?.status).toBe(
+    expect(await refundLedgerEntries()).toHaveLength(0);
+    expect((await demoStore.getPaymentByReference(payment.reference))?.status).toBe(
       "pending",
     );
   });
 
   it("rejects a stale refund event and writes no ledger entry", async () => {
-    const payment = pendingRefundPayment();
+    const payment = await pendingRefundPayment();
     const rawBody = refundEventBody(payment, "2020-01-01T00:00:00.000Z");
 
     const result = await handlePaymentEvent({
@@ -282,11 +284,14 @@ describe("refund through the payment boundary", () => {
 
     expect(result.status).toBe(400);
     expect((result.body as { code: string }).code).toBe("STALE_EVENT");
-    expect(refundLedgerEntries()).toHaveLength(0);
+    expect(await refundLedgerEntries()).toHaveLength(0);
   });
 
   it("rejects a refund without a valid decision", async () => {
-    demoStore.updateDispute({ ...DISPUTE, status: "open" });
+    await demoStore.updateDispute(
+      { ...DISPUTE, status: "open" },
+      DISPUTE.version,
+    );
 
     const notUnderReview = await paymentProvider.refundDispute({
       disputeId: DISPUTE.id,
@@ -323,15 +328,18 @@ describe("refund through the payment boundary", () => {
       expect(missing.code).toBe("DISPUTE_NOT_FOUND");
     }
 
-    expect(refundLedgerEntries()).toHaveLength(0);
+    expect(await refundLedgerEntries()).toHaveLength(0);
   });
 
   it("rejects a refund from a reviewer who is not the assigned reviewer", async () => {
-    demoStore.updateDispute({
-      ...DISPUTE,
-      status: "under_review",
-      assignedReviewerId: "usr_reviewer_tunde",
-    });
+    await demoStore.updateDispute(
+      {
+        ...DISPUTE,
+        status: "under_review",
+        assignedReviewerId: "usr_reviewer_tunde",
+      },
+      DISPUTE.version,
+    );
 
     const result = await paymentProvider.refundDispute({
       disputeId: DISPUTE.id,
@@ -346,6 +354,6 @@ describe("refund through the payment boundary", () => {
       expect(result.code).toBe("DISPUTE_REVIEWER_MISMATCH");
     }
 
-    expect(refundLedgerEntries()).toHaveLength(0);
+    expect(await refundLedgerEntries()).toHaveLength(0);
   });
 });

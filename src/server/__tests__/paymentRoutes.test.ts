@@ -110,7 +110,7 @@ function request(url: string, method = "GET"): Request {
   return new Request(url, { method });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   mocks.store.getOrders.mockReturnValue([]);
   mocks.store.getOrder.mockReturnValue(null);

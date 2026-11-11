@@ -30,7 +30,7 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  const order = demoStore.getOrder(id);
+  const order = await demoStore.getOrder(id);
 
   if (!order) {
     return Response.json(
@@ -53,14 +53,12 @@ export async function POST(
     );
   }
 
-  const existingPendingPayment = demoStore
-    .getPayments()
-    .find(
-      (payment) =>
-        payment.orderId === order.id &&
-        payment.type === "funding" &&
-        payment.status === "pending",
-    );
+  const existingPendingPayment = (await demoStore.getPayments()).find(
+    (payment) =>
+      payment.orderId === order.id &&
+      payment.type === "funding" &&
+      payment.status === "pending",
+  );
 
   if (existingPendingPayment) {
     return Response.json(existingPendingPayment, { status: 200 });

@@ -36,15 +36,15 @@ import {
   tunde,
 } from "./helpers/profileJourney";
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(NOW));
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", SECRET);
   auth.getDemoUser.mockReset();
-  resetStore();
+  await resetStore();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
 });
 
@@ -75,7 +75,7 @@ describe("seller profile completion journeys", () => {
   });
 
   it("shows a late completion as late, not on time", async () => {
-    const seed = demoStore.getOrder("ord_1004");
+    const seed = await demoStore.getOrder("ord_1004");
     if (!seed) {
       throw new Error("Expected the seeded order.");
     }
@@ -101,7 +101,7 @@ describe("seller profile completion journeys", () => {
         },
       ],
     };
-    demoStore.createOrder(lateOrder);
+    await demoStore.createOrder(lateOrder);
 
     const before = await publicProfile("biz_tunde");
     expect((await confirmDelivery("ord_late", david)).status).toBe(200);

@@ -30,7 +30,7 @@ export async function GET() {
     );
   }
 
-  return Response.json(getVisibleOrders(demoStore.getOrders(), user));
+  return Response.json(getVisibleOrders(await demoStore.getOrders(), user));
 }
 
 // MOVE TO BACKEND (replace with real auth in Block 10): the seller identity
@@ -105,11 +105,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const buyer = demoStore
-    .getUsers()
-    .find(
-      (item) => item.id === validation.value.buyerId && item.role === "buyer",
-    );
+  const buyer = (await demoStore.getUsers()).find(
+    (item) => item.id === validation.value.buyerId && item.role === "buyer",
+  );
 
   if (!buyer) {
     return Response.json(
@@ -131,11 +129,11 @@ export async function POST(request: Request) {
   const order = buildDraftOrder(
     validation.value,
     user,
-    demoStore.getOrders(),
+    await demoStore.getOrders(),
     now,
   );
 
-  demoStore.createOrder(order);
+  await demoStore.createOrder(order);
 
   return Response.json(order, { status: 201 });
 }

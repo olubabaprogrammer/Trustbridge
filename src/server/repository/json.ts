@@ -3,7 +3,7 @@ import {
   readStoreData,
   writeStoreData,
   type DemoStoreData,
-} from "@/server/store";
+} from "./jsonData";
 import type {
   Business,
   Dispute,
@@ -228,7 +228,6 @@ export function createJsonRepository(
 
           if (existing) {
             const same =
-              existing.id === entry.id &&
               existing.paymentReference === entry.paymentReference &&
               existing.orderId === entry.orderId &&
               existing.milestoneId === entry.milestoneId &&

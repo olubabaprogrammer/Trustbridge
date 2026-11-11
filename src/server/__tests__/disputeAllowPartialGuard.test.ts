@@ -87,10 +87,10 @@ const BASE_DISPUTE: Dispute = {
   resolvedAt: null,
 };
 
-function seedScenario(dispute: Dispute = BASE_DISPUTE): void {
-  demoStore.createOrder(ORDER);
-  demoStore.createDispute(dispute);
-  demoStore.createPayment({
+async function seedScenario(dispute: Dispute = BASE_DISPUTE): Promise<void> {
+  await demoStore.createOrder(ORDER);
+  await demoStore.createDispute(dispute);
+  await demoStore.createPayment({
     id: "pay_partial_funding",
     orderId: ORDER.id,
     milestoneId: null,
@@ -103,7 +103,7 @@ function seedScenario(dispute: Dispute = BASE_DISPUTE): void {
     simulated: true,
     createdAt: "2026-11-01T00:00:00.000Z",
   });
-  demoStore.appendLedgerEntry({
+  await demoStore.appendLedgerEntry({
     id: "led_partial_funding",
     paymentReference: "pay_partial_funding",
     orderId: ORDER.id,
@@ -142,18 +142,18 @@ function withPendingSplit(): Dispute {
   };
 }
 
-function ledger() {
+async function ledger() {
   return getOrderPaymentLedger(ORDER.id);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  demoStore.reset("2026-11-06T12:00:00.000Z");
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
 describe("allowPartial is only valid for a stored reviewer decision", () => {
   it("ignores allowPartial on an ordinary releaseFunds call and still requires the milestone amount", async () => {
-    seedScenario();
+    await seedScenario();
 
     const input = {
       orderId: ORDER.id,
@@ -169,11 +169,11 @@ describe("allowPartial is only valid for a stored reviewer decision", () => {
       expect(result.code).toBe("RELEASE_AMOUNT_MISMATCH");
     }
 
-    expect(ledger().summary.releasedKobo).toBe(0);
+    expect((await ledger()).summary.releasedKobo).toBe(0);
   });
 
   it("rejects a refund with no dispute even when allowPartial is requested", async () => {
-    seedScenario();
+    await seedScenario();
 
     const result = await paymentProvider.refundDispute({
       disputeId: "dis_missing",
@@ -189,11 +189,11 @@ describe("allowPartial is only valid for a stored reviewer decision", () => {
       expect(result.code).toBe("DISPUTE_NOT_FOUND");
     }
 
-    expect(ledger().summary.refundedKobo).toBe(0);
+    expect((await ledger()).summary.refundedKobo).toBe(0);
   });
 
   it("rejects a partial release that does not match the stored pending decision", async () => {
-    seedScenario(withPendingSplit());
+    await seedScenario(withPendingSplit());
 
     const result = await paymentProvider.releaseDisputeFunds({
       disputeId: DISPUTE_ID,
@@ -210,11 +210,11 @@ describe("allowPartial is only valid for a stored reviewer decision", () => {
       expect(result.code).toBe("DISPUTE_PARTIAL_NOT_ALLOWED");
     }
 
-    expect(ledger().summary.releasedKobo).toBe(0);
+    expect((await ledger()).summary.releasedKobo).toBe(0);
   });
 
   it("rejects a partial refund that does not match the stored pending decision", async () => {
-    seedScenario(withPendingSplit());
+    await seedScenario(withPendingSplit());
 
     const result = await paymentProvider.refundDispute({
       disputeId: DISPUTE_ID,
@@ -232,11 +232,11 @@ describe("allowPartial is only valid for a stored reviewer decision", () => {
       expect(result.code).toBe("DISPUTE_PARTIAL_NOT_ALLOWED");
     }
 
-    expect(ledger().summary.refundedKobo).toBe(0);
+    expect((await ledger()).summary.refundedKobo).toBe(0);
   });
 
   it("rejects a partial release with no stored decision in progress", async () => {
-    seedScenario();
+    await seedScenario();
 
     const result = await paymentProvider.releaseDisputeFunds({
       disputeId: DISPUTE_ID,
@@ -253,11 +253,11 @@ describe("allowPartial is only valid for a stored reviewer decision", () => {
       expect(result.code).toBe("DISPUTE_PARTIAL_NOT_ALLOWED");
     }
 
-    expect(ledger().summary.releasedKobo).toBe(0);
+    expect((await ledger()).summary.releasedKobo).toBe(0);
   });
 
   it("rejects a partial refund with no stored decision in progress", async () => {
-    seedScenario();
+    await seedScenario();
 
     const result = await paymentProvider.refundDispute({
       disputeId: DISPUTE_ID,
@@ -275,6 +275,6 @@ describe("allowPartial is only valid for a stored reviewer decision", () => {
       expect(result.code).toBe("DISPUTE_PARTIAL_NOT_ALLOWED");
     }
 
-    expect(ledger().summary.refundedKobo).toBe(0);
+    expect((await ledger()).summary.refundedKobo).toBe(0);
   });
 });

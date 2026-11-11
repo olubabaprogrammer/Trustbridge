@@ -154,6 +154,6 @@ export async function takeAndDecide(disputeId: string, body: unknown) {
   );
 }
 
-export function resetStore() {
-  demoStore.reset(NOW);
+export async function resetStore() {
+  await demoStore.reset(NOW);
 }

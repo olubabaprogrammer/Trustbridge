@@ -97,12 +97,11 @@ export async function handlePaymentEvent({
     timestamp: record.timestamp,
   };
 
-  const payment = demoStore.getPaymentByReference(event.paymentReference);
-  const outcome = processPaymentEvent({
-    event,
-    payment,
-    order: payment ? demoStore.getOrder(payment.orderId) : null,
-  });
+  const payment = await demoStore.getPaymentByReference(
+    event.paymentReference,
+  );
+  const order = payment ? await demoStore.getOrder(payment.orderId) : null;
+  const outcome = processPaymentEvent({ event, payment, order });
 
   if (!outcome.ok) {
     return {
@@ -122,7 +121,7 @@ export async function handlePaymentEvent({
     if (payment) {
       payment.eventId = event.eventId;
       payment.status = "failed";
-      demoStore.updatePayment(payment);
+      await demoStore.updatePayment(payment);
     }
 
     return {
@@ -157,7 +156,7 @@ export async function handlePaymentEvent({
         `release:${payment.orderId}:${payment.milestoneId ?? "order"}`,
       createdAt: event.timestamp,
     };
-    const releaseResult = paymentLedger.record({
+    const releaseResult = await paymentLedger.record({
       entry: releaseEntry,
       payment,
     });
@@ -169,7 +168,7 @@ export async function handlePaymentEvent({
       };
     }
 
-    demoStore.updatePayment(payment);
+    await demoStore.updatePayment(payment);
 
     return {
       status: 200,
@@ -189,7 +188,7 @@ export async function handlePaymentEvent({
         payment.idempotencyKey ?? `refund:${payment.reference}`,
       createdAt: event.timestamp,
     };
-    const refundResult = paymentLedger.record({
+    const refundResult = await paymentLedger.record({
       entry: refundEntry,
       payment,
     });
@@ -201,7 +200,7 @@ export async function handlePaymentEvent({
       };
     }
 
-    demoStore.updatePayment(payment);
+    await demoStore.updatePayment(payment);
 
     return {
       status: 200,
@@ -219,7 +218,7 @@ export async function handlePaymentEvent({
     idempotencyKey: `funding:${payment.reference}`,
     createdAt: event.timestamp,
   };
-  const ledgerResult = paymentLedger.record({
+  const ledgerResult = await paymentLedger.record({
     entry: ledgerEntry,
     payment,
   });
@@ -231,8 +230,11 @@ export async function handlePaymentEvent({
     };
   }
 
-  demoStore.updatePayment(payment);
-  demoStore.updateOrder(outcome.order);
+  await demoStore.updatePayment(payment);
+
+  if (order) {
+    await demoStore.updateOrder(outcome.order, order.version);
+  }
 
   return {
     status: 200,

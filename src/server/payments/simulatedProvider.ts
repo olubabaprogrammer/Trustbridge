@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { UniqueConflictError } from "@/server/repository/errors";
 import { demoStore } from "@/server/store";
 import type {
   Dispute,
@@ -128,7 +129,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
       createdAt: now,
     };
 
-    return demoStore.createPayment(payment);
+    return await demoStore.createPayment(payment);
   },
 
   async receiveEvent(
@@ -140,7 +141,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
   async releaseFunds(
     input: ReleaseFundsInput,
   ): Promise<ReleaseFundsResult> {
-    const order = demoStore.getOrder(input.orderId);
+    const order = await demoStore.getOrder(input.orderId);
 
     if (!order) {
       return {
@@ -150,9 +151,9 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
 
-    const openDispute = demoStore
-      .getDisputesByOrderId(input.orderId)
-      .find((dispute) => dispute.status === "open");
+    const openDispute = (await demoStore.getDisputesByOrderId(input.orderId)).find(
+      (dispute) => dispute.status === "open",
+    );
 
     if (openDispute) {
       return {
@@ -199,7 +200,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
       (milestoneId
         ? `pay_release_${order.id}_${milestoneId}`
         : `pay_release_${order.id}_remaining`);
-    const existing = demoStore.getPaymentByReference(reference);
+    const existing = await demoStore.getPaymentByReference(reference);
 
     if (existing?.status === "succeeded") {
       if (existing.amountKobo !== input.amountKobo) {
@@ -213,14 +214,12 @@ export const simulatedPaymentProvider: PaymentProvider = {
       return { ok: true, duplicate: true, payment: existing };
     }
 
-    const fundingPayment = demoStore
-      .getPayments()
-      .find(
-        (payment) =>
-          payment.orderId === order.id &&
-          payment.type === "funding" &&
-          payment.status === "succeeded",
-      );
+    const fundingPayment = (await demoStore.getPayments()).find(
+      (payment) =>
+        payment.orderId === order.id &&
+        payment.type === "funding" &&
+        payment.status === "succeeded",
+    );
 
     if (!fundingPayment) {
       return {
@@ -230,7 +229,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
 
-    const summary = paymentLedger.getSummary(order.id);
+    const summary = await paymentLedger.getSummary(order.id);
 
     if (summary.heldKobo < input.amountKobo) {
       return {
@@ -265,9 +264,30 @@ export const simulatedPaymentProvider: PaymentProvider = {
           simulated: true,
           createdAt: now,
         };
-    const savedPayment = existing
-      ? demoStore.updatePayment(payment)
-      : demoStore.createPayment(payment);
+    let savedPayment: PaymentRecord;
+
+    try {
+      savedPayment = existing
+        ? await demoStore.updatePayment(payment)
+        : await demoStore.createPayment(payment);
+    } catch (error) {
+      if (!(error instanceof UniqueConflictError)) {
+        throw error;
+      }
+
+      const raced = await demoStore.getPaymentByReference(reference);
+
+      if (raced?.status === "succeeded" && raced.amountKobo === input.amountKobo) {
+        return { ok: true, duplicate: true, payment: raced };
+      }
+
+      return {
+        ok: false,
+        code: "RELEASE_CONFLICT",
+        message:
+          "Another release for this milestone is already in progress. Reload the order and retry.",
+      };
+    }
     const { rawBody, signature } = createSimulatedReleaseEvent(savedPayment);
     const eventResult = await handlePaymentEvent({ rawBody, signature });
 
@@ -285,7 +305,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
     }
 
     const savedAfterEvent =
-      demoStore.getPaymentByReference(reference) ?? savedPayment;
+      (await demoStore.getPaymentByReference(reference)) ?? savedPayment;
 
     return { ok: true, duplicate: false, payment: savedAfterEvent };
   },
@@ -293,7 +313,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
   async releaseDisputeFunds(
     input: ReleaseDisputeFundsInput,
   ): Promise<DisputeDecisionResult> {
-    const dispute = demoStore.getDispute(input.disputeId);
+    const dispute = await demoStore.getDispute(input.disputeId);
 
     if (!dispute) {
       return {
@@ -328,7 +348,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
 
     const reference =
       input.reference ?? `pay_release_${dispute.orderId}_remaining`;
-    const existing = demoStore.getPaymentByReference(reference);
+    const existing = await demoStore.getPaymentByReference(reference);
 
     if (existing?.status === "succeeded") {
       if (existing.amountKobo !== input.amountKobo) {
@@ -342,7 +362,8 @@ export const simulatedPaymentProvider: PaymentProvider = {
       return { ok: true, duplicate: true, payment: existing };
     }
 
-    const heldKobo = paymentLedger.getSummary(dispute.orderId).heldKobo;
+    const heldKobo = (await paymentLedger.getSummary(dispute.orderId))
+      .heldKobo;
     const amountIsAllowed = input.allowPartial
       ? input.amountKobo <= heldKobo
       : input.amountKobo === heldKobo;
@@ -371,7 +392,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
   },
 
   async refundDispute(input: RefundDisputeInput): Promise<DisputeDecisionResult> {
-    const dispute = demoStore.getDispute(input.disputeId);
+    const dispute = await demoStore.getDispute(input.disputeId);
 
     if (!dispute) {
       return {
@@ -405,7 +426,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
     }
 
     const reference = input.reference ?? `pay_refund_${dispute.id}`;
-    const existing = demoStore.getPaymentByReference(reference);
+    const existing = await demoStore.getPaymentByReference(reference);
 
     if (existing?.status === "succeeded") {
       if (existing.amountKobo !== input.amountKobo) {
@@ -419,15 +440,13 @@ export const simulatedPaymentProvider: PaymentProvider = {
       return { ok: true, duplicate: true, payment: existing };
     }
 
-    const order = demoStore.getOrder(dispute.orderId);
-    const fundingPayment = demoStore
-      .getPayments()
-      .find(
-        (payment) =>
-          payment.orderId === dispute.orderId &&
-          payment.type === "funding" &&
-          payment.status === "succeeded",
-      );
+    const order = await demoStore.getOrder(dispute.orderId);
+    const fundingPayment = (await demoStore.getPayments()).find(
+      (payment) =>
+        payment.orderId === dispute.orderId &&
+        payment.type === "funding" &&
+        payment.status === "succeeded",
+    );
 
     if (!fundingPayment) {
       return {
@@ -437,7 +456,8 @@ export const simulatedPaymentProvider: PaymentProvider = {
       };
     }
 
-    const heldKobo = paymentLedger.getSummary(dispute.orderId).heldKobo;
+    const heldKobo = (await paymentLedger.getSummary(dispute.orderId))
+      .heldKobo;
     const amountIsAllowed = input.allowPartial
       ? input.amountKobo <= heldKobo
       : input.amountKobo === heldKobo;
@@ -476,8 +496,8 @@ export const simulatedPaymentProvider: PaymentProvider = {
           createdAt: now,
         };
     const savedPayment = existing
-      ? demoStore.updatePayment(refundPayment)
-      : demoStore.createPayment(refundPayment);
+      ? await demoStore.updatePayment(refundPayment)
+      : await demoStore.createPayment(refundPayment);
     const { rawBody, signature } = createSimulatedRefundEvent(savedPayment);
     const eventResult = await handlePaymentEvent({ rawBody, signature });
 
@@ -495,7 +515,7 @@ export const simulatedPaymentProvider: PaymentProvider = {
     }
 
     const savedAfterEvent =
-      demoStore.getPaymentByReference(reference) ?? savedPayment;
+      (await demoStore.getPaymentByReference(reference)) ?? savedPayment;
 
     return { ok: true, duplicate: false, payment: savedAfterEvent };
   },

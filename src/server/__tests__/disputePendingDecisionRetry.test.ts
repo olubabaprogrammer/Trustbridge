@@ -102,10 +102,10 @@ const DISPUTE: Dispute = {
   resolvedAt: null,
 };
 
-function seedScenario(): void {
-  demoStore.createOrder(ORDER);
-  demoStore.createDispute(DISPUTE);
-  demoStore.createPayment({
+async function seedScenario(): Promise<void> {
+  await demoStore.createOrder(ORDER);
+  await demoStore.createDispute(DISPUTE);
+  await demoStore.createPayment({
     id: "pay_pending_funding",
     orderId: ORDER.id,
     milestoneId: null,
@@ -118,7 +118,7 @@ function seedScenario(): void {
     simulated: true,
     createdAt: "2026-11-01T00:00:00.000Z",
   });
-  demoStore.appendLedgerEntry({
+  await demoStore.appendLedgerEntry({
     id: "led_pending_funding",
     paymentReference: "pay_pending_funding",
     orderId: ORDER.id,
@@ -130,17 +130,17 @@ function seedScenario(): void {
   });
 }
 
-function ledger() {
+async function ledger() {
   return getOrderPaymentLedger(ORDER.id);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  demoStore.reset("2026-11-06T12:00:00.000Z");
-  seedScenario();
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
+  await seedScenario();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
@@ -167,8 +167,8 @@ describe("a stored pending decision can only be finished with its own amounts", 
     });
 
     expect(started.ok).toBe(false);
-    expect(ledger().summary.releasedKobo).toBe(4_000_000);
-    expect(ledger().summary.refundedKobo).toBe(0);
+    expect((await ledger()).summary.releasedKobo).toBe(4_000_000);
+    expect((await ledger()).summary.refundedKobo).toBe(0);
 
     refundSpy.mockRestore();
 
@@ -188,8 +188,8 @@ describe("a stored pending decision can only be finished with its own amounts", 
       expect(differentAction.message).toContain("already in progress");
     }
 
-    expect(ledger().summary.releasedKobo).toBe(4_000_000);
-    expect(ledger().summary.refundedKobo).toBe(0);
+    expect((await ledger()).summary.releasedKobo).toBe(4_000_000);
+    expect((await ledger()).summary.refundedKobo).toBe(0);
   });
 
   it("rejects a retry with different split amounts and moves no further money", async () => {
@@ -231,8 +231,8 @@ describe("a stored pending decision can only be finished with its own amounts", 
       expect(differentAmounts.code).toBe("DISPUTE_DECISION_IN_PROGRESS");
     }
 
-    expect(ledger().summary.releasedKobo).toBe(4_000_000);
-    expect(ledger().summary.refundedKobo).toBe(0);
+    expect((await ledger()).summary.releasedKobo).toBe(4_000_000);
+    expect((await ledger()).summary.refundedKobo).toBe(0);
   });
 
   it("finishes the stored decision on a matching retry", async () => {
@@ -269,7 +269,7 @@ describe("a stored pending decision can only be finished with its own amounts", 
     });
 
     expect(retry.ok).toBe(true);
-    expect(ledger().summary).toEqual({
+    expect((await ledger()).summary).toEqual({
       fundedKobo: 6_000_000,
       releasedKobo: 4_000_000,
       refundedKobo: 2_000_000,

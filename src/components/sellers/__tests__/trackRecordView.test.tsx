@@ -57,12 +57,12 @@ const record: SellerTrackRecord = {
   ],
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   api.getSellerTrackRecord.mockResolvedValue(record);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
 });
 

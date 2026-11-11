@@ -68,8 +68,8 @@ async function performAction(orderId: string, body: unknown) {
   );
 }
 
-function makeAwaitingDeliveryOrder(): Order {
-  const seed = demoStore.getOrder("ord_1004");
+async function makeAwaitingDeliveryOrder(): Promise<Order> {
+  const seed = await demoStore.getOrder("ord_1004");
 
   if (!seed?.agreement) {
     throw new Error("Expected the seeded order.");
@@ -121,7 +121,7 @@ function makeAwaitingDeliveryOrder(): Order {
   };
 }
 
-function addFunding(order: Order) {
+async function addFunding(order: Order): Promise<void> {
   const reference = "pay_delivery_funding";
   const payment: PaymentRecord = {
     id: reference,
@@ -137,8 +137,8 @@ function addFunding(order: Order) {
     createdAt: "2026-11-01T08:00:00.000Z",
   };
 
-  demoStore.createPayment(payment);
-  demoStore.appendLedgerEntry({
+  await demoStore.createPayment(payment);
+  await demoStore.appendLedgerEntry({
     id: "led_delivery_funding",
     paymentReference: reference,
     orderId: order.id,
@@ -150,24 +150,27 @@ function addFunding(order: Order) {
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  demoStore.reset("2026-11-06T12:00:00.000Z");
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
 describe("delivery and completion", () => {
   it("lets the seller mark a fully approved order delivered", async () => {
-    const seed = demoStore.getOrder("ord_1004");
+    const seed = await demoStore.getOrder("ord_1004");
 
     if (!seed) {
       throw new Error("Expected the seeded order.");
     }
 
-    demoStore.updateOrder({ ...seed, status: "in_progress" });
+    await demoStore.updateOrder(
+      { ...seed, status: "in_progress" },
+      seed.version,
+    );
     auth.getDemoUser.mockResolvedValue({
       ...seller,
       id: "usr_seller_tunde",
@@ -185,25 +188,25 @@ describe("delivery and completion", () => {
   });
 
   it("confirms delivery and releases the remaining held balance", async () => {
-    const order = makeAwaitingDeliveryOrder();
-    demoStore.createOrder(order);
-    addFunding(order);
+    const order = await makeAwaitingDeliveryOrder();
+    await demoStore.createOrder(order);
+    await addFunding(order);
     auth.getDemoUser.mockResolvedValue(buyer);
 
     const response = await performAction(order.id, {
       type: "confirm_delivery",
     });
     const body = (await response.json()) as { order: Order };
-    const ledger = getOrderPaymentLedger(order.id);
+    const ledger = await getOrderPaymentLedger(order.id);
 
     expect(response.status).toBe(200);
     expect(body.order.status).toBe("completed");
     expect(ledger.summary.heldKobo).toBe(0);
     expect(ledger.summary.releasedKobo).toBe(100_000);
     expect(
-      demoStore
-        .getSellerTrustEvents()
-        .filter((event) => event.orderId === "ord_delivery"),
+      (await demoStore.getSellerTrustEvents()).filter(
+        (event) => event.orderId === "ord_delivery",
+      ),
     ).toEqual([
       expect.objectContaining({
         sourceKey: "order:ord_delivery:completed",
@@ -234,9 +237,9 @@ describe("delivery and completion", () => {
       type: "confirm_delivery",
     });
     const body = (await first.json()) as { order: Order };
-    const events = demoStore
-      .getSellerTrustEvents()
-      .filter((event) => event.orderId === "ord_1004");
+    const events = (await demoStore.getSellerTrustEvents()).filter(
+      (event) => event.orderId === "ord_1004",
+    );
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(409);
@@ -257,9 +260,9 @@ describe("delivery and completion", () => {
 
     const first = await performAction("ord_1002", { type: "cancel_order" });
     const second = await performAction("ord_1002", { type: "cancel_order" });
-    const events = demoStore
-      .getSellerTrustEvents()
-      .filter((event) => event.orderId === "ord_1002");
+    const events = (await demoStore.getSellerTrustEvents()).filter(
+      (event) => event.orderId === "ord_1002",
+    );
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(409);
@@ -278,9 +281,9 @@ describe("delivery and completion", () => {
 
     const first = await performAction("ord_1001", { type: "cancel_order" });
     const second = await performAction("ord_1001", { type: "cancel_order" });
-    const events = demoStore
-      .getSellerTrustEvents()
-      .filter((event) => event.orderId === "ord_1001");
+    const events = (await demoStore.getSellerTrustEvents()).filter(
+      (event) => event.orderId === "ord_1001",
+    );
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(409);
@@ -303,9 +306,9 @@ describe("delivery and completion", () => {
     const second = await performAction("ord_1001", {
       type: "decline_agreement",
     });
-    const events = demoStore
-      .getSellerTrustEvents()
-      .filter((event) => event.orderId === "ord_1001");
+    const events = (await demoStore.getSellerTrustEvents()).filter(
+      (event) => event.orderId === "ord_1001",
+    );
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(409);
@@ -320,7 +323,7 @@ describe("delivery and completion", () => {
   });
 
   it("rejects confirming delivery before every milestone is approved", async () => {
-    const order = makeAwaitingDeliveryOrder();
+    const order = await makeAwaitingDeliveryOrder();
     const notReady: Order = {
       ...order,
       id: "ord_not_ready",
@@ -340,7 +343,7 @@ describe("delivery and completion", () => {
         : null,
     };
 
-    demoStore.createOrder(notReady);
+    await demoStore.createOrder(notReady);
     auth.getDemoUser.mockResolvedValue(buyer);
 
     const response = await performAction(notReady.id, {
@@ -356,6 +359,6 @@ describe("delivery and completion", () => {
       code: "GUARD_FAILED",
       guard: "MILESTONES_NOT_APPROVED",
     });
-    expect(demoStore.getOrder(notReady.id)?.status).toBe("awaiting_delivery");
+    expect((await demoStore.getOrder(notReady.id))?.status).toBe("awaiting_delivery");
   });
 });

@@ -37,15 +37,15 @@ import {
   trackRecord,
 } from "./helpers/profileJourney";
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(NOW));
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", SECRET);
   auth.getDemoUser.mockReset();
-  resetStore();
+  await resetStore();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
 });
 

@@ -4,7 +4,7 @@ import { appendAuditEntry } from "../auditLog";
 import { makeAuditEntry, makeOrder } from "./fixtures";
 
 describe("appendAuditEntry", () => {
-  it("returns a new order with the entry appended", () => {
+  it("returns a new order with the entry appended", async () => {
     const order = makeOrder();
     const entry = makeAuditEntry();
     const updatedOrder = appendAuditEntry(order, entry);
@@ -14,7 +14,7 @@ describe("appendAuditEntry", () => {
     expect(order.auditLog).toBeUndefined();
   });
 
-  it("keeps existing entries without mutating the original log", () => {
+  it("keeps existing entries without mutating the original log", async () => {
     const firstEntry = makeAuditEntry({ id: "aud_first" });
     const secondEntry = makeAuditEntry({ id: "aud_second" });
     const order = makeOrder({ auditLog: [firstEntry] });

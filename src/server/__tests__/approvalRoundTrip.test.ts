@@ -64,8 +64,8 @@ async function performAction(body: unknown) {
   return orderAction(actionRequest(body), routeContext(orderId));
 }
 
-function setMilestoneStatus(status: MilestoneStatus) {
-  const order = demoStore.getOrder(orderId);
+async function setMilestoneStatus(status: MilestoneStatus) {
+  const order = await demoStore.getOrder(orderId);
 
   if (!order?.agreement) {
     throw new Error("Expected the seeded order to have an agreement.");
@@ -88,13 +88,11 @@ function setMilestoneStatus(status: MilestoneStatus) {
     },
   };
 
-  demoStore.updateOrder(updated);
+  await demoStore.updateOrder(updated, order.version);
 }
 
-function releasedEntries() {
-  return demoStore
-    .getLedgerEntries()
-    .filter(
+async function releasedEntries() {
+  return (await demoStore.getLedgerEntries()).filter(
       (entry) =>
         entry.orderId === orderId &&
         entry.milestoneId === milestoneId &&
@@ -102,12 +100,12 @@ function releasedEntries() {
     );
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  demoStore.reset("2026-11-06T12:00:00.000Z");
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -145,7 +143,7 @@ describe("milestone changes and approval", () => {
     ).toBe("in_progress");
     expect(requestedBody.auditEntry.reason).toBe("The hem is unfinished.");
     expect(
-      demoStore.getEvidenceByMilestoneId(milestoneId),
+      await demoStore.getEvidenceByMilestoneId(milestoneId),
     ).toHaveLength(1);
 
     auth.getDemoUser.mockResolvedValue(seller);
@@ -158,7 +156,7 @@ describe("milestone changes and approval", () => {
 
     expect(secondSubmit.status).toBe(200);
 
-    const submissions = demoStore.getEvidenceByMilestoneId(milestoneId);
+    const submissions = await demoStore.getEvidenceByMilestoneId(milestoneId);
 
     expect(submissions).toHaveLength(2);
     expect(submissions.map((item) => item.description)).toEqual([
@@ -180,16 +178,16 @@ describe("milestone changes and approval", () => {
         (milestone) => milestone.id === milestoneId,
       )?.status,
     ).toBe("approved");
-    expect(releasedEntries()).toHaveLength(1);
-    expect(releasedEntries()[0]?.amountKobo).toBe(6_000_000);
+    expect(await releasedEntries()).toHaveLength(1);
+    expect((await releasedEntries())[0]?.amountKobo).toBe(6_000_000);
     expect(
       summarizeLedgerEntries(
-        demoStore
-          .getLedgerEntries()
-          .filter((entry) => entry.orderId === orderId),
+        (await demoStore.getLedgerEntries()).filter(
+          (entry) => entry.orderId === orderId,
+        ),
       ).heldKobo,
     ).toBe(0);
-    expect(demoStore.getEvidenceByMilestoneId(milestoneId)).toHaveLength(2);
+    expect(await demoStore.getEvidenceByMilestoneId(milestoneId)).toHaveLength(2);
   });
 
   it("rejects change requests from the seller and an unrelated buyer", async () => {
@@ -224,9 +222,7 @@ describe("milestone changes and approval", () => {
     expect(unrelatedResponse.status).toBe(403);
     expect(unrelatedBody.code).toBe("ACTOR_NOT_PARTY");
     expect(
-      demoStore
-        .getOrder(orderId)
-        ?.agreement?.milestones.find(
+      (await demoStore.getOrder(orderId))?.agreement?.milestones.find(
           (milestone) => milestone.id === milestoneId,
         )?.status,
     ).toBe("submitted");
@@ -245,11 +241,9 @@ describe("milestone changes and approval", () => {
     );
     expect(first.status === 200 || first.status === 409).toBe(true);
     expect(second.status === 200 || second.status === 409).toBe(true);
-    expect(releasedEntries()).toHaveLength(1);
+    expect(await releasedEntries()).toHaveLength(1);
     expect(
-      demoStore
-        .getPayments()
-        .filter(
+      (await demoStore.getPayments()).filter(
           (payment) =>
             payment.orderId === orderId &&
             payment.milestoneId === milestoneId &&
@@ -257,9 +251,7 @@ describe("milestone changes and approval", () => {
         ),
     ).toHaveLength(1);
     expect(
-      demoStore
-        .getOrder(orderId)
-        ?.agreement?.milestones.find(
+      (await demoStore.getOrder(orderId))?.agreement?.milestones.find(
           (milestone) => milestone.id === milestoneId,
         )?.status,
     ).toBe("approved");
@@ -283,11 +275,9 @@ describe("milestone changes and approval", () => {
     expect(first.status).toBe(500);
     expect(firstBody.code).toBe("APPROVAL_SAVE_FAILED");
     expect(firstBody.error).toContain("will not release the money twice");
-    expect(releasedEntries()).toHaveLength(1);
+    expect(await releasedEntries()).toHaveLength(1);
     expect(
-      demoStore
-        .getOrder(orderId)
-        ?.agreement?.milestones.find(
+      (await demoStore.getOrder(orderId))?.agreement?.milestones.find(
           (milestone) => milestone.id === milestoneId,
         )?.status,
     ).toBe("submitted");
@@ -306,6 +296,6 @@ describe("milestone changes and approval", () => {
         (milestone) => milestone.id === milestoneId,
       )?.status,
     ).toBe("approved");
-    expect(releasedEntries()).toHaveLength(1);
+    expect(await releasedEntries()).toHaveLength(1);
   });
 });

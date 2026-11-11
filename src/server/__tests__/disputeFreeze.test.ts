@@ -38,7 +38,7 @@ import { demoStore } from "@/server/store";
 
 const TEST_SECRET = "test-payment-webhook-secret";
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
   auth.getDemoUser.mockReset();
   auth.getDemoUser.mockResolvedValue({
@@ -47,14 +47,16 @@ beforeEach(() => {
     businessId: "biz_amara",
     createdAt: "2026-11-06T12:00:00.000Z",
   });
-  demoStore.reset("2026-11-06T12:00:00.000Z");
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-function makeOpenDispute(overrides: Partial<Dispute> = {}): Dispute {
+async function makeOpenDispute(
+  overrides: Partial<Dispute> = {},
+): Promise<Dispute> {
   const dispute: Dispute = {
     id: "dis_1003",
     orderId: "ord_1003",
@@ -76,13 +78,13 @@ function makeOpenDispute(overrides: Partial<Dispute> = {}): Dispute {
     ...overrides,
   };
 
-  demoStore.createDispute(dispute);
+  await demoStore.createDispute(dispute);
 
   return dispute;
 }
 
-function markOrderDisputed(actorId: string): void {
-  const order = demoStore.getOrder("ord_1003");
+async function markOrderDisputed(actorId: string): Promise<void> {
+  const order = await demoStore.getOrder("ord_1003");
 
   if (!order) {
     throw new Error("ord_1003 is missing");
@@ -109,12 +111,12 @@ function markOrderDisputed(actorId: string): void {
     ],
   };
 
-  demoStore.updateOrder(updated);
+  await demoStore.updateOrder(updated, order.version);
 }
 
 describe("dispute money freeze and decision path", () => {
   it("refuses an ordinary release while the order has an open dispute", async () => {
-    makeOpenDispute();
+    await makeOpenDispute();
 
     const result = await paymentProvider.releaseFunds({
       orderId: "ord_1003",
@@ -159,7 +161,7 @@ describe("dispute money freeze and decision path", () => {
   });
 
   it("rejects a decision for a dispute that is not under review", async () => {
-    makeOpenDispute();
+    await makeOpenDispute();
 
     const result = await paymentProvider.releaseDisputeFunds({
       disputeId: "dis_1003",
@@ -175,7 +177,7 @@ describe("dispute money freeze and decision path", () => {
   });
 
   it("rejects a decision from the wrong reviewer", async () => {
-    makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_tunde" });
+    await makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_tunde" });
 
     const result = await paymentProvider.releaseDisputeFunds({
       disputeId: "dis_1003",
@@ -191,7 +193,7 @@ describe("dispute money freeze and decision path", () => {
   });
 
   it("rejects a decision when the amount does not equal the held balance", async () => {
-    makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_kemi" });
+    await makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_kemi" });
 
     const result = await paymentProvider.refundDispute({
       disputeId: "dis_1003",
@@ -208,7 +210,7 @@ describe("dispute money freeze and decision path", () => {
   });
 
   it("releases through the dispute decision path when the dispute is under review", async () => {
-    makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_kemi" });
+    await makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_kemi" });
 
     const result = await paymentProvider.releaseDisputeFunds({
       disputeId: "dis_1003",
@@ -224,7 +226,7 @@ describe("dispute money freeze and decision path", () => {
       expect(result.payment.status).toBe("succeeded");
     }
 
-    const ledger = getOrderPaymentLedger("ord_1003");
+    const ledger = await getOrderPaymentLedger("ord_1003");
 
     expect(ledger.summary.heldKobo).toBe(0);
     expect(ledger.summary.releasedKobo).toBe(9_500_000);
@@ -233,7 +235,7 @@ describe("dispute money freeze and decision path", () => {
 
 describe("dispute opening", () => {
   it("rejects opening a second dispute while an open dispute exists", async () => {
-    makeOpenDispute();
+    await makeOpenDispute();
 
     const second = await openDispute({
       orderId: "ord_1003",
@@ -250,7 +252,7 @@ describe("dispute opening", () => {
   });
 
   it("treats an under review dispute as open for the next dispute", async () => {
-    makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_kemi" });
+    await makeOpenDispute({ status: "under_review", assignedReviewerId: "usr_reviewer_kemi" });
 
     const second = await openDispute({
       orderId: "ord_1003",
@@ -352,9 +354,9 @@ describe("dispute opening", () => {
 
 describe("dispute limits, actors and withdrawal", () => {
   it("reaches the three dispute limit even when disputes were withdrawn", async () => {
-    makeOpenDispute({ id: "dis_a", status: "withdrawn" });
-    makeOpenDispute({ id: "dis_b", status: "withdrawn" });
-    makeOpenDispute({ id: "dis_c", status: "resolved_buyer" });
+    await makeOpenDispute({ id: "dis_a", status: "withdrawn" });
+    await makeOpenDispute({ id: "dis_b", status: "withdrawn" });
+    await makeOpenDispute({ id: "dis_c", status: "resolved_buyer" });
 
     const result = await openDispute({
       orderId: "ord_1003",
@@ -401,27 +403,27 @@ describe("dispute limits, actors and withdrawal", () => {
     }
   });
 
-  it("lets a seller who opened the dispute withdraw it", () => {
-    markOrderDisputed("usr_seller_amara");
-    makeOpenDispute({ id: "dis_1003", status: "open", raisedBy: "usr_seller_amara" });
+  it("lets a seller who opened the dispute withdraw it", async () => {
+    await markOrderDisputed("usr_seller_amara");
+    await makeOpenDispute({ id: "dis_1003", status: "open", raisedBy: "usr_seller_amara" });
 
-    const result = withdrawDispute({
+    const result = await withdrawDispute({
       disputeId: "dis_1003",
       actorId: "usr_seller_amara",
       now: "2026-11-07T12:00:00.000Z",
     });
 
     expect(result.ok).toBe(true);
-    expect(demoStore.getOrder("ord_1003")?.status).toBe("in_progress");
-    expect(demoStore.getDispute("dis_1003")?.status).toBe("withdrawn");
-    expect(demoStore.getDispute("dis_1003")?.outcome).toBe("withdrawn");
+    expect((await demoStore.getOrder("ord_1003"))?.status).toBe("in_progress");
+    expect((await demoStore.getDispute("dis_1003"))?.status).toBe("withdrawn");
+    expect((await demoStore.getDispute("dis_1003"))?.outcome).toBe("withdrawn");
   });
 
-  it("rejects a withdrawal by the counterpart", () => {
-    markOrderDisputed("usr_buyer_chiamaka");
-    makeOpenDispute({ id: "dis_1003", status: "open", raisedBy: "usr_buyer_chiamaka" });
+  it("rejects a withdrawal by the counterpart", async () => {
+    await markOrderDisputed("usr_buyer_chiamaka");
+    await makeOpenDispute({ id: "dis_1003", status: "open", raisedBy: "usr_buyer_chiamaka" });
 
-    const result = withdrawDispute({
+    const result = await withdrawDispute({
       disputeId: "dis_1003",
       actorId: "usr_seller_amara",
       now: "2026-11-07T12:00:00.000Z",
@@ -433,14 +435,15 @@ describe("dispute limits, actors and withdrawal", () => {
     }
   });
 
-  it("rejects a withdrawal after the dispute was decided", () => {
-    const order = demoStore.getOrder("ord_1003");
+  it("rejects a withdrawal after the dispute was decided", async () => {
+    const order = await demoStore.getOrder("ord_1003");
 
     if (!order) {
       throw new Error("ord_1003 is missing");
     }
 
-    demoStore.updateOrder({
+    await demoStore.updateOrder(
+      {
       ...order,
       status: "cancelled",
       auditLog: [
@@ -459,10 +462,12 @@ describe("dispute limits, actors and withdrawal", () => {
           createdAt: "2026-11-06T12:00:00.000Z",
         },
       ],
-    });
-    makeOpenDispute({ id: "dis_1003", status: "resolved_buyer" });
+      },
+      order.version,
+    );
+    await makeOpenDispute({ id: "dis_1003", status: "resolved_buyer" });
 
-    const result = withdrawDispute({
+    const result = await withdrawDispute({
       disputeId: "dis_1003",
       actorId: "usr_buyer_chiamaka",
       now: "2026-11-07T12:00:00.000Z",
@@ -476,36 +481,36 @@ describe("dispute limits, actors and withdrawal", () => {
 });
 
 describe("taking a dispute case", () => {
-  it("lets a reviewer who is not a party take an open dispute and assigns them", () => {
-    makeOpenDispute({ id: "dis_1003", status: "open" });
+  it("lets a reviewer who is not a party take an open dispute and assigns them", async () => {
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
 
-    const result = takeDisputeCase({
+    const result = await takeDisputeCase({
       disputeId: "dis_1003",
       reviewerId: "usr_reviewer_kemi",
       now: "2026-11-07T12:00:00.000Z",
     });
 
     expect(result.ok).toBe(true);
-    expect(demoStore.getDispute("dis_1003")?.status).toBe("under_review");
-    expect(demoStore.getDispute("dis_1003")?.assignedReviewerId).toBe(
+    expect((await demoStore.getDispute("dis_1003"))?.status).toBe("under_review");
+    expect((await demoStore.getDispute("dis_1003"))?.assignedReviewerId).toBe(
       "usr_reviewer_kemi",
     );
     expect(
-      demoStore
-        .getOrder("ord_1003")
-        ?.auditLog?.some((entry) => entry.event === "take_dispute_case"),
+      (await demoStore.getOrder("ord_1003"))?.auditLog?.some(
+        (entry) => entry.event === "take_dispute_case",
+      ),
     ).toBe(true);
   });
 
-  it("rejects a second reviewer taking a case that is already under review", () => {
-    makeOpenDispute({ id: "dis_1003", status: "open" });
-    takeDisputeCase({
+  it("rejects a second reviewer taking a case that is already under review", async () => {
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
+    await takeDisputeCase({
       disputeId: "dis_1003",
       reviewerId: "usr_reviewer_kemi",
       now: "2026-11-07T12:00:00.000Z",
     });
 
-    const second = takeDisputeCase({
+    const second = await takeDisputeCase({
       disputeId: "dis_1003",
       reviewerId: "usr_reviewer_tunde",
       now: "2026-11-07T12:05:00.000Z",
@@ -518,8 +523,8 @@ describe("taking a dispute case", () => {
   });
 
   it("rejects a reviewer who is not assigned from deciding the case", async () => {
-    makeOpenDispute({ id: "dis_1003", status: "open" });
-    takeDisputeCase({
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
+    await takeDisputeCase({
       disputeId: "dis_1003",
       reviewerId: "usr_reviewer_kemi",
       now: "2026-11-07T12:00:00.000Z",
@@ -541,7 +546,7 @@ describe("taking a dispute case", () => {
   });
 
   it("rejects a buyer taking a dispute case at the route", async () => {
-    makeOpenDispute({ id: "dis_1003", status: "open" });
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
 
     const response = await takeDisputeRoute(
       new Request("http://localhost/api/disputes/dis_1003/take", {
@@ -556,7 +561,7 @@ describe("taking a dispute case", () => {
   });
 
   it("lets a reviewer take a dispute case at the route", async () => {
-    makeOpenDispute({ id: "dis_1003", status: "open" });
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
     auth.getDemoUser.mockResolvedValue({
       id: "usr_reviewer_kemi",
       role: "reviewer",
@@ -572,7 +577,7 @@ describe("taking a dispute case", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(demoStore.getDispute("dis_1003")?.assignedReviewerId).toBe(
+    expect((await demoStore.getDispute("dis_1003"))?.assignedReviewerId).toBe(
       "usr_reviewer_kemi",
     );
   });
@@ -580,8 +585,8 @@ describe("taking a dispute case", () => {
 
 describe("responder rule", () => {
   it("rejects a decision before the responder's evidence and before the deadline", async () => {
-    markOrderDisputed("usr_buyer_chiamaka");
-    makeOpenDispute({
+    await markOrderDisputed("usr_buyer_chiamaka");
+    await makeOpenDispute({
       id: "dis_1003",
       status: "under_review",
       assignedReviewerId: "usr_reviewer_kemi",
@@ -604,13 +609,13 @@ describe("responder rule", () => {
   });
 
   it("does not unlock a decision when the opener submits their own evidence", async () => {
-    markOrderDisputed("usr_buyer_chiamaka");
-    makeOpenDispute({
+    await markOrderDisputed("usr_buyer_chiamaka");
+    await makeOpenDispute({
       id: "dis_1003",
       status: "under_review",
       assignedReviewerId: "usr_reviewer_kemi",
     });
-    submitDisputeEvidence({
+    await submitDisputeEvidence({
       disputeId: "dis_1003",
       actor: { id: "usr_buyer_chiamaka", role: "buyer" },
       description: "The opener's own account of events.",
@@ -634,13 +639,13 @@ describe("responder rule", () => {
   });
 
   it("allows a decision after the responder submits evidence", async () => {
-    markOrderDisputed("usr_buyer_chiamaka");
-    makeOpenDispute({
+    await markOrderDisputed("usr_buyer_chiamaka");
+    await makeOpenDispute({
       id: "dis_1003",
       status: "under_review",
       assignedReviewerId: "usr_reviewer_kemi",
     });
-    submitDisputeEvidence({
+    await submitDisputeEvidence({
       disputeId: "dis_1003",
       actor: { id: "usr_seller_amara", role: "seller" },
       description: "Here is my side of the story.",
@@ -666,8 +671,8 @@ describe("responder rule", () => {
   });
 
   it("allows a decision after the seven day deadline with an injected clock", async () => {
-    markOrderDisputed("usr_buyer_chiamaka");
-    makeOpenDispute({
+    await markOrderDisputed("usr_buyer_chiamaka");
+    await makeOpenDispute({
       id: "dis_1003",
       status: "under_review",
       assignedReviewerId: "usr_reviewer_kemi",
@@ -706,7 +711,7 @@ function evidenceContext(): { params: Promise<{ id: string }> } {
 
 describe("dispute evidence route", () => {
   it("lets the buyer who opened the dispute submit evidence and returns the disclaimer", async () => {
-    makeOpenDispute({ id: "dis_1003", status: "open" });
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
 
     const response = await disputeEvidenceRoute(
       evidenceRequest("The seller never delivered the work."),
@@ -727,7 +732,7 @@ describe("dispute evidence route", () => {
   });
 
   it("lets the other party submit evidence and keeps evidence append-only", async () => {
-    makeOpenDispute({ id: "dis_1003", status: "open" });
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
     await disputeEvidenceRoute(
       evidenceRequest("The buyer's account."),
       evidenceContext(),
@@ -746,7 +751,7 @@ describe("dispute evidence route", () => {
     );
 
     expect(response.status).toBe(200);
-    const evidence = demoStore.getDispute("dis_1003")?.evidence ?? [];
+    const evidence = (await demoStore.getDispute("dis_1003"))?.evidence ?? [];
     expect(evidence).toHaveLength(2);
     expect(evidence[0]?.submittedBy).toBe("usr_buyer_chiamaka");
     expect(evidence[1]?.submittedBy).toBe("usr_seller_amara");
@@ -755,7 +760,7 @@ describe("dispute evidence route", () => {
   });
 
   it("rejects a reviewer submitting evidence", async () => {
-    makeOpenDispute({ id: "dis_1003", status: "open" });
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
     auth.getDemoUser.mockResolvedValue({
       id: "usr_reviewer_kemi",
       role: "reviewer",
@@ -774,7 +779,7 @@ describe("dispute evidence route", () => {
   });
 
   it("rejects an unrelated user with ACTOR_NOT_PARTY", async () => {
-    makeOpenDispute({ id: "dis_1003", status: "open" });
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
     auth.getDemoUser.mockResolvedValue({
       id: "usr_other_buyer",
       role: "buyer",
@@ -793,7 +798,7 @@ describe("dispute evidence route", () => {
   });
 
   it("accepts a one character description and rejects an empty one", async () => {
-    makeOpenDispute({ id: "dis_1003", status: "open" });
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
 
     const oneChar = await disputeEvidenceRoute(
       evidenceRequest("x"),
@@ -811,7 +816,7 @@ describe("dispute evidence route", () => {
   });
 
   it("rejects a description longer than 2000 characters", async () => {
-    makeOpenDispute({ id: "dis_1003", status: "open" });
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
 
     const response = await disputeEvidenceRoute(
       evidenceRequest("x".repeat(2001)),
@@ -824,7 +829,7 @@ describe("dispute evidence route", () => {
   });
 
   it("rejects evidence on a resolved dispute with a clear message", async () => {
-    makeOpenDispute({ id: "dis_1003", status: "resolved_buyer" });
+    await makeOpenDispute({ id: "dis_1003", status: "resolved_buyer" });
 
     const response = await disputeEvidenceRoute(
       evidenceRequest("Too late."),
@@ -840,8 +845,8 @@ describe("dispute evidence route", () => {
 
 describe("dispute outcomes", () => {
   it("stores seller_upheld when the reviewer releases to the seller", async () => {
-    markOrderDisputed("usr_buyer_chiamaka");
-    makeOpenDispute({
+    await markOrderDisputed("usr_buyer_chiamaka");
+    await makeOpenDispute({
       id: "dis_1003",
       status: "under_review",
       assignedReviewerId: "usr_reviewer_kemi",
@@ -857,15 +862,15 @@ describe("dispute outcomes", () => {
     });
 
     expect(result.ok).toBe(true);
-    const stored = demoStore.getDispute("dis_1003");
+    const stored = await demoStore.getDispute("dis_1003");
     expect(stored?.outcome).toBe("seller_upheld");
     expect(stored?.status).toBe("resolved_seller");
     expect(stored?.decision?.outcome).toBe("seller_upheld");
   });
 
   it("stores buyer_upheld when the reviewer refunds the buyer", async () => {
-    markOrderDisputed("usr_buyer_chiamaka");
-    makeOpenDispute({
+    await markOrderDisputed("usr_buyer_chiamaka");
+    await makeOpenDispute({
       id: "dis_1003",
       status: "under_review",
       assignedReviewerId: "usr_reviewer_kemi",
@@ -881,15 +886,15 @@ describe("dispute outcomes", () => {
     });
 
     expect(result.ok).toBe(true);
-    const stored = demoStore.getDispute("dis_1003");
+    const stored = await demoStore.getDispute("dis_1003");
     expect(stored?.outcome).toBe("buyer_upheld");
     expect(stored?.status).toBe("resolved_buyer");
     expect(stored?.decision?.outcome).toBe("buyer_upheld");
   });
 
   it("stores split when the reviewer splits the held money", async () => {
-    markOrderDisputed("usr_buyer_chiamaka");
-    makeOpenDispute({
+    await markOrderDisputed("usr_buyer_chiamaka");
+    await makeOpenDispute({
       id: "dis_1003",
       status: "under_review",
       assignedReviewerId: "usr_reviewer_kemi",
@@ -907,7 +912,7 @@ describe("dispute outcomes", () => {
     });
 
     expect(result.ok).toBe(true);
-    const stored = demoStore.getDispute("dis_1003");
+    const stored = await demoStore.getDispute("dis_1003");
     expect(stored?.outcome).toBe("split");
     expect(stored?.status).toBe("resolved_split");
     expect(stored?.decision?.outcome).toBe("split");
@@ -915,18 +920,18 @@ describe("dispute outcomes", () => {
     expect(stored?.decision?.refundKobo).toBe(3_000_000);
   });
 
-  it("stores withdrawn when the opener withdraws the dispute", () => {
-    markOrderDisputed("usr_buyer_chiamaka");
-    makeOpenDispute({ id: "dis_1003", status: "open" });
+  it("stores withdrawn when the opener withdraws the dispute", async () => {
+    await markOrderDisputed("usr_buyer_chiamaka");
+    await makeOpenDispute({ id: "dis_1003", status: "open" });
 
-    const result = withdrawDispute({
+    const result = await withdrawDispute({
       disputeId: "dis_1003",
       actorId: "usr_buyer_chiamaka",
       now: "2026-11-07T12:00:00.000Z",
     });
 
     expect(result.ok).toBe(true);
-    const stored = demoStore.getDispute("dis_1003");
+    const stored = await demoStore.getDispute("dis_1003");
     expect(stored?.outcome).toBe("withdrawn");
     expect(stored?.status).toBe("withdrawn");
     expect(stored?.decision?.outcome).toBe("withdrawn");
@@ -934,15 +939,15 @@ describe("dispute outcomes", () => {
 });
 
 describe("seeded disputes", () => {
-  it("keeps every seeded dispute's ledger balanced and non-negative", () => {
-    const disputes = demoStore.getDisputes();
+  it("keeps every seeded dispute's ledger balanced and non-negative", async () => {
+    const disputes = await demoStore.getDisputes();
 
     expect(disputes.length).toBeGreaterThanOrEqual(2);
 
     for (const dispute of disputes) {
-      const entries = demoStore
-        .getLedgerEntries()
-        .filter((entry) => entry.orderId === dispute.orderId);
+      const entries = (await demoStore.getLedgerEntries()).filter(
+        (entry) => entry.orderId === dispute.orderId,
+      );
       const summary = summarizeLedgerEntries(entries);
 
       expect(
@@ -958,12 +963,12 @@ describe("seeded disputes", () => {
     }
   });
 
-  it("keeps the ord_1006 seed order, milestones and dispute consistent", () => {
-    const order = demoStore.getOrder("ord_1006");
-    const dispute = demoStore
-      .getDisputes()
-      .find((item) => item.orderId === "ord_1006");
-    const ledger = getOrderPaymentLedger("ord_1006");
+  it("keeps the ord_1006 seed order, milestones and dispute consistent", async () => {
+    const order = await demoStore.getOrder("ord_1006");
+    const dispute = (await demoStore.getDisputes()).find(
+      (item) => item.orderId === "ord_1006",
+    );
+    const ledger = await getOrderPaymentLedger("ord_1006");
 
     expect(order?.status).toBe("cancelled");
     expect(
@@ -983,7 +988,7 @@ describe("seeded disputes", () => {
 
 describe("approval and dispute races", () => {
   it("lets the approval finish first and freezes only the remaining held amount", async () => {
-    demoStore.createOrder({
+    await demoStore.createOrder({
       id: "ord_race",
       reference: "TB-RACE-2001",
       buyerId: "usr_buyer_chiamaka",
@@ -1051,7 +1056,7 @@ describe("approval and dispute races", () => {
       },
     });
 
-    demoStore.createPayment({
+    await demoStore.createPayment({
       id: "pay_race_funding",
       orderId: "ord_race",
       milestoneId: null,
@@ -1064,7 +1069,7 @@ describe("approval and dispute races", () => {
       simulated: true,
       createdAt: "2026-11-01T00:00:00.000Z",
     });
-    demoStore.appendLedgerEntry({
+    await demoStore.appendLedgerEntry({
       id: "led_race_funding",
       paymentReference: "pay_race_funding",
       orderId: "ord_race",
@@ -1074,7 +1079,7 @@ describe("approval and dispute races", () => {
       idempotencyKey: "funding:pay_race_funding",
       createdAt: "2026-11-01T00:00:00.000Z",
     });
-    demoStore.appendLedgerEntry({
+    await demoStore.appendLedgerEntry({
       id: "led_race_ms_a",
       paymentReference: "pay_race_ms_a",
       orderId: "ord_race",
@@ -1085,7 +1090,7 @@ describe("approval and dispute races", () => {
       createdAt: "2026-11-02T10:00:00.000Z",
     });
 
-    const order = demoStore.getOrder("ord_race");
+    const order = await demoStore.getOrder("ord_race");
 
     if (!order) {
       throw new Error("ord_race is missing");
@@ -1102,7 +1107,7 @@ describe("approval and dispute races", () => {
       throw new Error(approved.error.message);
     }
 
-    demoStore.updateOrder(approved.order);
+    await demoStore.updateOrder(approved.order, order.version);
 
     const release = await paymentProvider.releaseFunds({
       orderId: "ord_race",
@@ -1122,7 +1127,7 @@ describe("approval and dispute races", () => {
 
     expect(opened.ok).toBe(true);
 
-    const ledger = getOrderPaymentLedger("ord_race");
+    const ledger = await getOrderPaymentLedger("ord_race");
     expect(ledger.summary.releasedKobo).toBe(4_000_000);
     expect(ledger.summary.heldKobo).toBe(2_000_000);
 
@@ -1133,9 +1138,9 @@ describe("approval and dispute races", () => {
   });
 
   it("refuses the release when the dispute arrives first", async () => {
-    makeOpenDispute();
+    await makeOpenDispute();
 
-    const releasedBefore = getOrderPaymentLedger("ord_1003").summary.releasedKobo;
+    const releasedBefore = (await getOrderPaymentLedger("ord_1003")).summary.releasedKobo;
 
     const release = await paymentProvider.releaseFunds({
       orderId: "ord_1003",
@@ -1148,7 +1153,7 @@ describe("approval and dispute races", () => {
       expect(release.code).toBe("DISPUTE_OPEN");
     }
 
-    const ledger = getOrderPaymentLedger("ord_1003");
+    const ledger = await getOrderPaymentLedger("ord_1003");
     expect(ledger.summary.releasedKobo).toBe(releasedBefore);
     expect(ledger.summary.heldKobo).toBe(6_000_000);
   });

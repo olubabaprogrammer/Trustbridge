@@ -53,41 +53,41 @@ describe("demo store", () => {
   let filePath: string;
   let store: DemoStore;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "trustbridge-store-"));
     filePath = path.join(tempDir, "db.json");
     store = createDemoStore(filePath, "2026-11-06T12:00:00.000Z");
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it("seeds users, businesses, verifications, orders and audit logs", () => {
-    expect(store.getUsers()).toHaveLength(6);
-    expect(store.getBusinesses()).toHaveLength(3);
-    expect(store.getVerifications()).toHaveLength(3);
-    expect(store.getOrders()).toHaveLength(12);
-    expect(store.getOrder("ord_1001")?.auditLog?.length).toBeGreaterThan(0);
+  it("seeds users, businesses, verifications, orders and audit logs", async () => {
+    expect(await store.getUsers()).toHaveLength(6);
+    expect(await store.getBusinesses()).toHaveLength(3);
+    expect(await store.getVerifications()).toHaveLength(3);
+    expect(await store.getOrders()).toHaveLength(12);
+    expect((await store.getOrder("ord_1001"))?.auditLog?.length).toBeGreaterThan(0);
     expect(fs.existsSync(filePath)).toBe(true);
   });
 
-  it("seeds the third seller with no orders or trust events", () => {
+  it("seeds the third seller with no orders or trust events", async () => {
     expect(
-      store.getOrders().filter((order) => order.sellerId === "usr_seller_ngozi"),
+      (await store.getOrders()).filter((order) => order.sellerId === "usr_seller_ngozi"),
     ).toHaveLength(0);
     expect(
-      store.getSellerTrustEventsBySellerId("usr_seller_ngozi"),
+      await store.getSellerTrustEventsBySellerId("usr_seller_ngozi"),
     ).toHaveLength(0);
-    expect(store.getBusiness("biz_ngozi")?.ownerId).toBe("usr_seller_ngozi");
+    expect((await store.getBusiness("biz_ngozi"))?.ownerId).toBe("usr_seller_ngozi");
   });
 
-  it("shifts every seeded date by the injected seed now", () => {
+  it("shifts every seeded date by the injected seed now", async () => {
     const laterSeedNow = "2027-01-06T12:00:00.000Z";
     const laterFile = path.join(tempDir, "db-later.json");
     const later = createDemoStore(laterFile, laterSeedNow);
-    const baseOrder = store.getOrder("ord_hist_0901");
-    const laterOrder = later.getOrder("ord_hist_0901");
+    const baseOrder = await store.getOrder("ord_hist_0901");
+    const laterOrder = await later.getOrder("ord_hist_0901");
     const delta =
       new Date(laterSeedNow).getTime() -
       new Date("2026-11-06T12:00:00.000Z").getTime();
@@ -104,23 +104,23 @@ describe("demo store", () => {
     ).toBe(delta);
     expect(
       new Date(
-        later.getVerificationByBusinessId("biz_amara")?.checks[0]?.checkedAt ??
-          0,
+        (await later.getVerificationByBusinessId("biz_amara"))?.checks[0]
+          ?.checkedAt ?? 0,
       ).getTime() - new Date("2026-05-06T10:00:00.000Z").getTime(),
     ).toBe(new Date(laterSeedNow).getTime() - new Date("2026-11-06T12:00:00.000Z").getTime());
   });
 
-  it("stores verifications keyed by business id", () => {
-    const verification = store.getVerificationByBusinessId("biz_ngozi");
+  it("stores verifications keyed by business id", async () => {
+    const verification = await store.getVerificationByBusinessId("biz_ngozi");
 
     expect(verification?.checks).toHaveLength(3);
     expect(
       verification?.checks.filter((check) => check.status === "demo_verified"),
     ).toHaveLength(1);
-    expect(store.getVerificationByBusinessId("biz_missing")).toBeNull();
+    expect(await store.getVerificationByBusinessId("biz_missing")).toBeNull();
   });
 
-  it("appends trust events and ignores duplicate source keys", () => {
+  it("appends trust events and ignores duplicate source keys", async () => {
     const event = {
       id: "trust_test_1",
       sellerId: "usr_seller_amara",
@@ -137,8 +137,8 @@ describe("demo store", () => {
       orderValueKobo: 7_500_000,
     };
 
-    const first = store.appendSellerTrustEvent(event);
-    const second = store.appendSellerTrustEvent({
+    const first = await store.appendSellerTrustEvent(event);
+    const second = await store.appendSellerTrustEvent({
       ...event,
       id: "trust_test_duplicate",
     });
@@ -147,31 +147,31 @@ describe("demo store", () => {
     expect(second.appended).toBe(false);
     expect(second.event.id).toBe("trust_test_1");
     expect(
-      store
-        .getSellerTrustEvents()
-        .filter((item) => item.sourceKey === event.sourceKey),
+      (await store.getSellerTrustEvents()).filter(
+        (item) => item.sourceKey === event.sourceKey,
+      ),
     ).toHaveLength(1);
     expect(
-      store
-        .getSellerTrustEventsBySellerId("usr_seller_amara")
-        .filter((item) => item.orderId === "ord_test_trust"),
+      (
+        await store.getSellerTrustEventsBySellerId("usr_seller_amara")
+      ).filter((item) => item.orderId === "ord_test_trust"),
     ).toHaveLength(1);
   });
 
-  it("does not expose internal objects to callers", () => {
-    const firstOrder = store.getOrders()[0];
+  it("does not expose internal objects to callers", async () => {
+    const firstOrder = (await store.getOrders())[0];
     firstOrder.title = "Mutated outside the store";
 
-    expect(store.getOrder(firstOrder.id)?.title).not.toBe(
+    expect((await store.getOrder(firstOrder.id))?.title).not.toBe(
       "Mutated outside the store",
     );
   });
 
-  it("creates a draft order and persists it", () => {
+  it("creates a draft order and persists it", async () => {
     const order = buildDraftOrder(
       validatedAgreement(),
       seller,
-      store.getOrders(),
+      await store.getOrders(),
       NOW,
     );
 
@@ -181,21 +181,23 @@ describe("demo store", () => {
     expect(order.agreement?.milestones[0]?.id).toBe("ms_1007_1");
     expect(order.auditLog?.[0]?.action).toBe("order.created");
 
-    store.createOrder(order);
+    await store.createOrder(order);
 
-    expect(store.getOrder(order.id)?.title).toBe("Test agreement");
-    expect(createDemoStore(filePath, "2026-11-06T12:00:00.000Z").getOrder(order.id)?.reference).toBe(
-      "TB-2026-1007",
-    );
+    expect((await store.getOrder(order.id))?.title).toBe("Test agreement");
+    expect(
+      (await createDemoStore(filePath, "2026-11-06T12:00:00.000Z").getOrder(
+        order.id,
+      ))?.reference,
+    ).toBe("TB-2026-1007");
   });
 
-  it("saves an edited draft and persists the changes", () => {
+  it("saves an edited draft and persists the changes", async () => {
     const order = makeOrder({
       id: "ord_1007",
       reference: "TB-2026-1007",
       status: "draft",
     });
-    store.createOrder(order);
+    await store.createOrder(order);
 
     const updated = applyAgreementEdit(
       order,
@@ -215,9 +217,12 @@ describe("demo store", () => {
       NOW,
     );
 
-    store.updateOrder(updated);
+    await store.updateOrder(updated, order.version);
 
-    const saved = createDemoStore(filePath, "2026-11-06T12:00:00.000Z").getOrder(order.id);
+    const saved = await createDemoStore(
+      filePath,
+      "2026-11-06T12:00:00.000Z",
+    ).getOrder(order.id);
 
     expect(saved?.title).toBe("Edited title");
     expect(saved?.buyerId).toBe("usr_buyer_david");
@@ -227,13 +232,13 @@ describe("demo store", () => {
     expect(saved?.agreement?.milestones[0]?.title).toBe("New milestone");
   });
 
-  it("saves a transitioned order with its audit entry", () => {
+  it("saves a transitioned order with its audit entry", async () => {
     const order = makeOrder({
       id: "ord_1008",
       reference: "TB-2026-1008",
       status: "draft",
     });
-    store.createOrder(order);
+    await store.createOrder(order);
 
     const result = transition(
       order,
@@ -248,9 +253,12 @@ describe("demo store", () => {
       return;
     }
 
-    store.updateOrder(result.order);
+    await store.updateOrder(result.order, order.version);
 
-    const saved = createDemoStore(filePath, "2026-11-06T12:00:00.000Z").getOrder(order.id);
+    const saved = await createDemoStore(
+      filePath,
+      "2026-11-06T12:00:00.000Z",
+    ).getOrder(order.id);
 
     expect(saved?.status).toBe("awaiting_acceptance");
     expect(saved?.auditLog).toHaveLength(1);
@@ -258,7 +266,7 @@ describe("demo store", () => {
     expect(saved?.auditLog?.[0]?.event).toBe("send_agreement");
   });
 
-  it("appends ledger entries, persists them and ignores duplicate keys", () => {
+  it("appends ledger entries, persists them and ignores duplicate keys", async () => {
     const entry: PaymentLedgerEntry = {
       id: "led_test_1",
       paymentReference: "pay_test_1",
@@ -270,8 +278,8 @@ describe("demo store", () => {
       createdAt: NOW,
     };
 
-    const first = store.appendLedgerEntry(entry);
-    const second = store.appendLedgerEntry({
+    const first = await store.appendLedgerEntry(entry);
+    const second = await store.appendLedgerEntry({
       ...entry,
       id: "led_test_duplicate",
     });
@@ -279,15 +287,18 @@ describe("demo store", () => {
     expect(first.appended).toBe(true);
     expect(second.appended).toBe(false);
     expect(second.entry.id).toBe("led_test_1");
-    expect(store.getLedgerEntries()).toHaveLength(23);
+    expect(await store.getLedgerEntries()).toHaveLength(23);
     expect(
-      createDemoStore(filePath, "2026-11-06T12:00:00.000Z").getLedgerEntries().filter(
-        (item) => item.idempotencyKey === entry.idempotencyKey,
-      ),
+      (
+        await createDemoStore(
+          filePath,
+          "2026-11-06T12:00:00.000Z",
+        ).getLedgerEntries()
+      ).filter((item) => item.idempotencyKey === entry.idempotencyKey),
     ).toHaveLength(1);
   });
 
-  it("does not expose mutable ledger state to callers", () => {
+  it("does not expose mutable ledger state to callers", async () => {
     const entry: PaymentLedgerEntry = {
       id: "led_test_2",
       paymentReference: "pay_test_2",
@@ -299,16 +310,16 @@ describe("demo store", () => {
       createdAt: NOW,
     };
 
-    store.appendLedgerEntry(entry);
+    await store.appendLedgerEntry(entry);
 
-    const returned = store.getLedgerEntries();
+    const returned = await store.getLedgerEntries();
     returned[0].amountKobo = 1;
 
-    expect(store.getLedgerEntries()[0].amountKobo).not.toBe(1);
+    expect((await store.getLedgerEntries())[0].amountKobo).not.toBe(1);
   });
 
-  it("creates and reads milestone evidence", () => {
-    store.createEvidence({
+  it("creates and reads milestone evidence", async () => {
+    await store.createEvidence({
       id: "evi_1001_1_1",
       orderId: "ord_1001",
       milestoneId: "ms_1001_1",
@@ -320,27 +331,30 @@ describe("demo store", () => {
       createdAt: NOW,
     });
 
-    expect(store.getEvidenceByOrderId("ord_1001")).toHaveLength(1);
-    expect(store.getEvidenceByMilestoneId("ms_1001_1")).toHaveLength(1);
-    expect(store.getEvidenceByOrderId("ord_1002")).toHaveLength(0);
+    expect(await store.getEvidenceByOrderId("ord_1001")).toHaveLength(1);
+    expect(await store.getEvidenceByMilestoneId("ms_1001_1")).toHaveLength(1);
+    expect(await store.getEvidenceByOrderId("ord_1002")).toHaveLength(0);
   });
 
-  it("resets back to the original mock data", () => {
-    store.createOrder(
+  it("resets back to the original mock data", async () => {
+    await store.createOrder(
       makeOrder({ id: "ord_1009", reference: "TB-2026-1009" }),
     );
-    expect(store.getOrders()).toHaveLength(13);
+    expect(await store.getOrders()).toHaveLength(13);
 
-    store.reset("2026-11-06T12:00:00.000Z");
+    await store.reset("2026-11-06T12:00:00.000Z");
 
-    expect(store.getOrders()).toHaveLength(12);
-    expect(store.getOrder("ord_1009")).toBeNull();
+    expect(await store.getOrders()).toHaveLength(12);
+    expect(await store.getOrder("ord_1009")).toBeNull();
     expect(
-      createDemoStore(filePath, "2026-11-06T12:00:00.000Z").getOrders(),
+      await createDemoStore(
+        filePath,
+        "2026-11-06T12:00:00.000Z",
+      ).getOrders(),
     ).toHaveLength(12);
   });
 
-  it("reseeds a file with a stale version", () => {
+  it("reseeds a file with a stale version", async () => {
     fs.writeFileSync(
       filePath,
       JSON.stringify({ version: 0, users: [], orders: [] }),
@@ -349,11 +363,11 @@ describe("demo store", () => {
 
     const reloaded = createDemoStore(filePath, "2026-11-06T12:00:00.000Z");
 
-    expect(reloaded.getUsers()).toHaveLength(6);
-    expect(reloaded.getOrders()).toHaveLength(12);
+    expect(await reloaded.getUsers()).toHaveLength(6);
+    expect(await reloaded.getOrders()).toHaveLength(12);
   });
 
-  it("reseeds a version 3 file that predates the ledger", () => {
+  it("reseeds a version 3 file that predates the ledger", async () => {
     fs.writeFileSync(
       filePath,
       JSON.stringify({
@@ -368,15 +382,15 @@ describe("demo store", () => {
 
     const reloaded = createDemoStore(filePath, "2026-11-06T12:00:00.000Z");
 
-    expect(reloaded.getUsers()).toHaveLength(6);
-    expect(reloaded.getLedgerEntries()).toHaveLength(22);
+    expect(await reloaded.getUsers()).toHaveLength(6);
+    expect(await reloaded.getLedgerEntries()).toHaveLength(22);
   });
 
-  it("reseeds a malformed file", () => {
+  it("reseeds a malformed file", async () => {
     fs.writeFileSync(filePath, "{not valid json", "utf8");
 
     const reloaded = createDemoStore(filePath, "2026-11-06T12:00:00.000Z");
 
-    expect(reloaded.getOrders()).toHaveLength(12);
+    expect(await reloaded.getOrders()).toHaveLength(12);
   });
 });

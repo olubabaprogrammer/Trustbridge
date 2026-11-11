@@ -37,15 +37,15 @@ import {
   trackRecord,
 } from "./helpers/profileJourney";
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(NOW));
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", SECRET);
   auth.getDemoUser.mockReset();
-  resetStore();
+  await resetStore();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
 });
 
@@ -82,7 +82,7 @@ describe("seller profile resolved-outcome journeys", () => {
       countsToward: ["resolved_dispute"],
     });
 
-    resetStore();
+    await resetStore();
     const splitBefore = await publicProfile("biz_amara");
     const splitId = await openDisputeOnThirdOrder();
     await addSellerEvidence(splitId);
@@ -132,8 +132,8 @@ describe("seller profile resolved-outcome journeys", () => {
       orderValueKobo: 1_000_000,
     };
 
-    expect(demoStore.appendSellerTrustEvent(tampered).appended).toBe(true);
-    expect(demoStore.appendSellerTrustEvent(tampered).appended).toBe(false);
+    expect((await demoStore.appendSellerTrustEvent(tampered)).appended).toBe(true);
+    expect((await demoStore.appendSellerTrustEvent(tampered)).appended).toBe(false);
 
     const after = await publicProfile("biz_amara");
     expect(after.statistics.completedCount).toBe(

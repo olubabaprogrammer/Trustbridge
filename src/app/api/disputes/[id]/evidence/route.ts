@@ -20,7 +20,7 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  const dispute = demoStore.getDispute(id);
+  const dispute = await demoStore.getDispute(id);
 
   if (!dispute) {
     return Response.json(
@@ -29,7 +29,7 @@ export async function POST(
     );
   }
 
-  const order = demoStore.getOrder(dispute.orderId);
+  const order = await demoStore.getOrder(dispute.orderId);
 
   if (!order) {
     return Response.json(
@@ -96,7 +96,7 @@ export async function POST(
       ? payload.url.trim()
       : null;
 
-  const result = submitDisputeEvidence({
+  const result = await submitDisputeEvidence({
     disputeId: id,
     actor: { id: user.id, role: user.role },
     description,

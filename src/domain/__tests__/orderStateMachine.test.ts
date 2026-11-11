@@ -14,7 +14,7 @@ import { transition } from "../orderStateMachine";
 import { expectFailure, expectSuccess, orderInState } from "./orderStateMachine.helpers";
 
 describe("legal order transitions", () => {
-  it("sends an agreement from draft", () => {
+  it("sends an agreement from draft", async () => {
     const order = orderInState("draft");
     const result = expectSuccess(
       transition(order, { type: "send_agreement" }, sellerActor, NOW),
@@ -25,7 +25,7 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.action).toBe("agreement.sent");
   });
 
-  it("accepts an agreement from awaiting acceptance", () => {
+  it("accepts an agreement from awaiting acceptance", async () => {
     const order = orderInState("awaiting_acceptance");
     const result = expectSuccess(
       transition(order, { type: "accept_agreement" }, buyerActor, NOW),
@@ -36,7 +36,7 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.action).toBe("agreement.accepted");
   });
 
-  it("declines an agreement from awaiting acceptance", () => {
+  it("declines an agreement from awaiting acceptance", async () => {
     const order = orderInState("awaiting_acceptance");
     const result = expectSuccess(
       transition(order, { type: "decline_agreement" }, buyerActor, NOW),
@@ -48,7 +48,7 @@ describe("legal order transitions", () => {
     expect(result.order.agreement?.acceptedByBuyerAt).toBeNull();
   });
 
-  it("funds an accepted order", () => {
+  it("funds an accepted order", async () => {
     const order = orderInState("awaiting_funding", ["pending"], {
       acceptedByBuyerAt: "2026-10-03T00:00:00.000Z",
     });
@@ -60,7 +60,7 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.action).toBe("payment.funded");
   });
 
-  it("starts a pending milestone", () => {
+  it("starts a pending milestone", async () => {
     const order = orderInState("in_progress");
     const result = expectSuccess(
       transition(
@@ -95,7 +95,7 @@ describe("legal order transitions", () => {
     },
   );
 
-  it("approves a submitted milestone", () => {
+  it("approves a submitted milestone", async () => {
     const order = orderInState("in_progress", ["submitted"]);
     const result = expectSuccess(
       transition(
@@ -111,7 +111,7 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.action).toBe("milestone.approved");
   });
 
-  it("requests changes for a submitted milestone and returns it to in progress", () => {
+  it("requests changes for a submitted milestone and returns it to in progress", async () => {
     const order = orderInState("in_progress", ["submitted"]);
     const result = expectSuccess(
       transition(
@@ -141,7 +141,7 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.description).toContain("The hem is unfinished.");
   });
 
-  it("marks a fully approved order as delivered", () => {
+  it("marks a fully approved order as delivered", async () => {
     const order = orderInState("in_progress", ["approved", "approved"]);
     const result = expectSuccess(
       transition(order, { type: "mark_delivered" }, sellerActor, NOW),
@@ -151,7 +151,7 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.action).toBe("delivery.marked");
   });
 
-  it("confirms delivery", () => {
+  it("confirms delivery", async () => {
     const order = orderInState("awaiting_delivery", ["approved"]);
     const result = expectSuccess(
       transition(order, { type: "confirm_delivery" }, buyerActor, NOW),
@@ -161,7 +161,7 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.action).toBe("delivery.confirmed");
   });
 
-  it("opens a milestone dispute", () => {
+  it("opens a milestone dispute", async () => {
     const order = orderInState("in_progress", ["submitted"]);
     const result = expectSuccess(
       transition(
@@ -183,7 +183,7 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.milestoneId).toBe("ms_1");
   });
 
-  it("opens a whole-order dispute from awaiting delivery", () => {
+  it("opens a whole-order dispute from awaiting delivery", async () => {
     const order = makeOrder({
       status: "awaiting_delivery",
       totalAmountKobo: 100_000,
@@ -219,7 +219,7 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.milestoneId).toBeNull();
   });
 
-  it("resolves a milestone dispute to the seller and completes the order", () => {
+  it("resolves a milestone dispute to the seller and completes the order", async () => {
     const order = orderInState("disputed", ["approved", "disputed"]);
     const result = expectSuccess(
       transition(
@@ -236,7 +236,7 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.action).toBe("dispute.resolved");
   });
 
-  it("resumes work after a release when milestones remain", () => {
+  it("resumes work after a release when milestones remain", async () => {
     const order = orderInState("disputed", ["disputed", "pending"]);
     const result = expectSuccess(
       transition(
@@ -252,7 +252,7 @@ describe("legal order transitions", () => {
     expect(result.order.agreement?.milestones[1]?.status).toBe("closed_by_dispute");
   });
 
-  it("resolves a whole-order dispute to the seller", () => {
+  it("resolves a whole-order dispute to the seller", async () => {
     const order = orderInState("disputed", ["approved"]);
     const result = expectSuccess(
       transition(order, { type: "resolve_dispute_release" }, reviewerActor, NOW),
@@ -261,7 +261,7 @@ describe("legal order transitions", () => {
     expect(result.order.status).toBe("completed");
   });
 
-  it("refunds the buyer after a milestone dispute", () => {
+  it("refunds the buyer after a milestone dispute", async () => {
     const order = orderInState("disputed", ["disputed"]);
     const result = expectSuccess(
       transition(
@@ -277,7 +277,7 @@ describe("legal order transitions", () => {
     expect(result.auditEntry.action).toBe("dispute.resolved");
   });
 
-  it("refunds the buyer after a whole-order dispute", () => {
+  it("refunds the buyer after a whole-order dispute", async () => {
     const order = orderInState("disputed", ["approved"]);
     const result = expectSuccess(
       transition(order, { type: "resolve_dispute_refund" }, reviewerActor, NOW),
@@ -299,7 +299,7 @@ describe("legal order transitions", () => {
     },
   );
 
-  it("lets the seller cancel before funding", () => {
+  it("lets the seller cancel before funding", async () => {
     const order = orderInState("awaiting_acceptance");
     const result = expectSuccess(
       transition(order, { type: "cancel_order" }, sellerActor, NOW),
@@ -310,7 +310,7 @@ describe("legal order transitions", () => {
 });
 
 describe("illegal transitions", () => {
-  it("rejects funding a cancelled order", () => {
+  it("rejects funding a cancelled order", async () => {
     const error = expectFailure(
       transition(orderInState("cancelled"), { type: "fund_order" }, buyerActor, NOW),
     );
@@ -318,7 +318,7 @@ describe("illegal transitions", () => {
     expect(error.code).toBe("INVALID_TRANSITION");
   });
 
-  it("rejects confirming delivery before the order is delivered", () => {
+  it("rejects confirming delivery before the order is delivered", async () => {
     const order = orderInState("in_progress", ["approved"]);
     const error = expectFailure(
       transition(order, { type: "confirm_delivery" }, buyerActor, NOW),
@@ -327,7 +327,7 @@ describe("illegal transitions", () => {
     expect(error.code).toBe("INVALID_TRANSITION");
   });
 
-  it("rejects declining an agreement after it was accepted", () => {
+  it("rejects declining an agreement after it was accepted", async () => {
     const error = expectFailure(
       transition(
         orderInState("awaiting_funding", ["pending"], {
@@ -342,7 +342,7 @@ describe("illegal transitions", () => {
     expect(error.code).toBe("INVALID_TRANSITION");
   });
 
-  it("rejects opening a dispute before funding", () => {
+  it("rejects opening a dispute before funding", async () => {
     const error = expectFailure(
       transition(
         orderInState("awaiting_funding"),
@@ -355,7 +355,7 @@ describe("illegal transitions", () => {
     expect(error.code).toBe("INVALID_TRANSITION");
   });
 
-  it("rejects starting a milestone outside in-progress", () => {
+  it("rejects starting a milestone outside in-progress", async () => {
     const error = expectFailure(
       transition(
         orderInState("awaiting_funding"),
@@ -370,7 +370,7 @@ describe("illegal transitions", () => {
 });
 
 describe("role and ownership checks", () => {
-  it("rejects a buyer trying to submit a milestone", () => {
+  it("rejects a buyer trying to submit a milestone", async () => {
     const order = orderInState("in_progress", ["pending"]);
     const error = expectFailure(
       transition(
@@ -384,7 +384,7 @@ describe("role and ownership checks", () => {
     expect(error.code).toBe("NOT_ALLOWED_FOR_ROLE");
   });
 
-  it("rejects a seller requesting milestone changes", () => {
+  it("rejects a seller requesting milestone changes", async () => {
     const error = expectFailure(
       transition(
         orderInState("in_progress", ["submitted"]),
@@ -401,7 +401,7 @@ describe("role and ownership checks", () => {
     expect(error.code).toBe("NOT_ALLOWED_FOR_ROLE");
   });
 
-  it("rejects an unrelated buyer requesting milestone changes", () => {
+  it("rejects an unrelated buyer requesting milestone changes", async () => {
     const error = expectFailure(
       transition(
         orderInState("in_progress", ["submitted"]),
@@ -418,7 +418,7 @@ describe("role and ownership checks", () => {
     expect(error.code).toBe("ACTOR_NOT_PARTY");
   });
 
-  it("rejects a reviewer requesting milestone changes", () => {
+  it("rejects a reviewer requesting milestone changes", async () => {
     const error = expectFailure(
       transition(
         orderInState("in_progress", ["submitted"]),
@@ -435,7 +435,7 @@ describe("role and ownership checks", () => {
     expect(error.code).toBe("NOT_ALLOWED_FOR_ROLE");
   });
 
-  it("rejects a seller accepting the agreement", () => {
+  it("rejects a seller accepting the agreement", async () => {
     const error = expectFailure(
       transition(
         orderInState("awaiting_acceptance"),
@@ -448,7 +448,7 @@ describe("role and ownership checks", () => {
     expect(error.code).toBe("NOT_ALLOWED_FOR_ROLE");
   });
 
-  it("rejects a seller declining the agreement", () => {
+  it("rejects a seller declining the agreement", async () => {
     const error = expectFailure(
       transition(
         orderInState("awaiting_acceptance"),
@@ -461,7 +461,7 @@ describe("role and ownership checks", () => {
     expect(error.code).toBe("NOT_ALLOWED_FOR_ROLE");
   });
 
-  it("rejects a buyer resolving a dispute", () => {
+  it("rejects a buyer resolving a dispute", async () => {
     const error = expectFailure(
       transition(
         orderInState("disputed", ["approved"]),
@@ -474,7 +474,7 @@ describe("role and ownership checks", () => {
     expect(error.code).toBe("NOT_ALLOWED_FOR_ROLE");
   });
 
-  it("rejects a reviewer cancelling an order", () => {
+  it("rejects a reviewer cancelling an order", async () => {
     const error = expectFailure(
       transition(orderInState("draft"), { type: "cancel_order" }, reviewerActor, NOW),
     );
@@ -482,7 +482,7 @@ describe("role and ownership checks", () => {
     expect(error.code).toBe("NOT_ALLOWED_FOR_ROLE");
   });
 
-  it("rejects a different buyer acting on the order", () => {
+  it("rejects a different buyer acting on the order", async () => {
     const error = expectFailure(
       transition(
         orderInState("awaiting_acceptance"),
@@ -495,7 +495,7 @@ describe("role and ownership checks", () => {
     expect(error.code).toBe("ACTOR_NOT_PARTY");
   });
 
-  it("rejects a different seller acting on the order", () => {
+  it("rejects a different seller acting on the order", async () => {
     const error = expectFailure(
       transition(
         orderInState("draft"),

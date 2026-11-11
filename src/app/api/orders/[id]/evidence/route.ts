@@ -30,7 +30,7 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const order = demoStore.getOrder(id);
+  const order = await demoStore.getOrder(id);
 
   if (!order) {
     return Response.json({ error: "Order not found." }, { status: 404 });
@@ -43,7 +43,7 @@ export async function GET(
     );
   }
 
-  const evidence: EvidenceItem[] = demoStore.getEvidenceByOrderId(id);
+  const evidence: EvidenceItem[] = await demoStore.getEvidenceByOrderId(id);
 
   return Response.json(evidence);
 }

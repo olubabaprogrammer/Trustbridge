@@ -31,11 +31,11 @@ function makeDispute(overrides: Partial<Dispute>): Dispute {
 }
 
 describe("dispute labels", () => {
-  it("labels a milestone closed by dispute as Closed by dispute", () => {
+  it("labels a milestone closed by dispute as Closed by dispute", async () => {
     expect(milestoneStatusLabels.closed_by_dispute).toBe("Closed by dispute");
   });
 
-  it("has a label for every dispute status", () => {
+  it("has a label for every dispute status", async () => {
     expect(disputeStatusLabels).toEqual({
       open: "Open",
       under_review: "Under review",
@@ -46,7 +46,7 @@ describe("dispute labels", () => {
     });
   });
 
-  it("no longer shows any Coming in Block 7 action labels", () => {
+  it("no longer shows any Coming in Block 7 action labels", async () => {
     expect(Object.values(eventAvailabilityLabels)).not.toContain(
       "Coming in Block 7",
     );
@@ -54,7 +54,7 @@ describe("dispute labels", () => {
 });
 
 describe("reviewer dispute ordering", () => {
-  it("shows open cases first, then resolved, then withdrawn", () => {
+  it("shows open cases first, then resolved, then withdrawn", async () => {
     const resolved = makeDispute({
       id: "dis_resolved",
       status: "resolved_buyer",

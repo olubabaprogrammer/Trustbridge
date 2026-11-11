@@ -1,4 +1,5 @@
-import { demoStore, type DemoStore } from "@/server/store";
+import { demoStore } from "@/server/store";
+import type { RepositoryClient } from "@/server/repository/types";
 import type {
   PaymentLedgerEntry,
   PaymentLedgerEntryType,
@@ -30,7 +31,10 @@ export type LedgerRecordResult =
     }
   | { ok: false; code: LedgerErrorCode; message: string };
 
-type LedgerStore = Pick<DemoStore, "getLedgerEntries" | "appendLedgerEntry">;
+type LedgerStore = Pick<
+  RepositoryClient,
+  "getLedgerEntries" | "appendLedgerEntry"
+>;
 
 const ledgerTypeByPaymentType: Record<
   PaymentType,
@@ -163,11 +167,11 @@ export function validateLedgerEntry(input: {
 
 export function createPaymentLedger(store: LedgerStore) {
   return {
-    record(input: {
+    async record(input: {
       entry: PaymentLedgerEntry;
       payment: PaymentRecord | null;
-    }): LedgerRecordResult {
-      const existingEntries = store.getLedgerEntries();
+    }): Promise<LedgerRecordResult> {
+      const existingEntries = await store.getLedgerEntries();
       const validation = validateLedgerEntry({
         entry: input.entry,
         payment: input.payment,
@@ -186,7 +190,7 @@ export function createPaymentLedger(store: LedgerStore) {
         };
       }
 
-      const result = store.appendLedgerEntry(input.entry);
+      const result = await store.appendLedgerEntry(input.entry);
 
       return {
         ok: true,
@@ -195,19 +199,19 @@ export function createPaymentLedger(store: LedgerStore) {
       };
     },
 
-    getEntries(orderId?: string): PaymentLedgerEntry[] {
-      const entries = store.getLedgerEntries();
+    async getEntries(orderId?: string): Promise<PaymentLedgerEntry[]> {
+      const entries = await store.getLedgerEntries();
 
       return orderId
         ? entries.filter((entry) => entry.orderId === orderId)
         : entries;
     },
 
-    getSummary(orderId: string): PaymentLedgerSummary {
+    async getSummary(orderId: string): Promise<PaymentLedgerSummary> {
+      const entries = await store.getLedgerEntries();
+
       return summarizeLedgerEntries(
-        store
-          .getLedgerEntries()
-          .filter((entry) => entry.orderId === orderId),
+        entries.filter((entry) => entry.orderId === orderId),
       );
     },
   };
