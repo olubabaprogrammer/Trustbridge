@@ -289,6 +289,43 @@ describe.each(implementations)("$name repository contract", ({ create }) => {
     expect((await repo.getOrder(order.id))?.title).toBe("Committed");
   });
 
+  it("reads its own uncommitted writes inside a transaction", async () => {
+    const repo = await setup();
+    const order = makeOrder();
+
+    await repo.transaction(async (tx) => {
+      await tx.createOrder(order);
+
+      expect((await tx.getOrder(order.id))?.title).toBe(order.title);
+      expect(
+        (await tx.getOrders()).some((item) => item.id === order.id),
+      ).toBe(true);
+    });
+
+    expect((await repo.getOrder(order.id))?.title).toBe(order.title);
+  });
+
+  it("rolls back every write when an error happens mid-operation", async () => {
+    const repo = await setup();
+    const order = makeOrder();
+
+    await repo.createOrder(order);
+    const paymentsBefore = (await repo.getPayments()).length;
+
+    await expect(
+      repo.transaction(async (tx) => {
+        await tx.updateOrder({ ...order, title: "Changed" }, 1);
+        await tx.createPayment(makePayment());
+
+        throw new Error("mid-operation rollback");
+      }),
+    ).rejects.toThrow("mid-operation rollback");
+
+    expect((await repo.getOrder(order.id))?.version).toBe(1);
+    expect((await repo.getOrder(order.id))?.title).toBe(order.title);
+    expect(await repo.getPayments()).toHaveLength(paymentsBefore);
+  });
+
   it("rejects nested transactions", async () => {
     const repo = await setup();
 

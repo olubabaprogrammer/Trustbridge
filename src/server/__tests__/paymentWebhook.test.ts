@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
     updateOrder: vi.fn(),
     getLedgerEntries: vi.fn(),
     appendLedgerEntry: vi.fn(),
+    transaction: vi.fn(),
   },
 }));
 
@@ -109,6 +110,7 @@ beforeEach(async () => {
     entry,
     appended: true,
   }));
+  mocks.store.transaction.mockImplementation((work) => work(mocks.store));
 });
 
 afterEach(async () => {

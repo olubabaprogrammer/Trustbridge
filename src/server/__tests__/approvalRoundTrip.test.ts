@@ -260,11 +260,19 @@ describe("milestone changes and approval", () => {
   it("retries approval without releasing twice when the first save fails", async () => {
     auth.getDemoUser.mockResolvedValue(buyer);
 
-    const updateOrder = vi
-      .spyOn(demoStore, "updateOrder")
-      .mockImplementationOnce(() => {
-        throw new Error("Simulated save failure.");
-      });
+    const originalTransaction = demoStore.transaction.bind(demoStore);
+    const transaction = vi
+      .spyOn(demoStore, "transaction")
+      .mockImplementationOnce(async (work) =>
+        originalTransaction(async (tx) =>
+          work({
+            ...tx,
+            updateOrder: async () => {
+              throw new Error("Simulated save failure.");
+            },
+          }),
+        ),
+      );
 
     const first = await performAction({
       type: "approve_milestone",
@@ -274,15 +282,15 @@ describe("milestone changes and approval", () => {
 
     expect(first.status).toBe(500);
     expect(firstBody.code).toBe("APPROVAL_SAVE_FAILED");
-    expect(firstBody.error).toContain("will not release the money twice");
-    expect(await releasedEntries()).toHaveLength(1);
+    expect(firstBody.error).toContain("No money was released");
+    expect(await releasedEntries()).toHaveLength(0);
     expect(
       (await demoStore.getOrder(orderId))?.agreement?.milestones.find(
           (milestone) => milestone.id === milestoneId,
         )?.status,
     ).toBe("submitted");
 
-    updateOrder.mockRestore();
+    transaction.mockRestore();
 
     const second = await performAction({
       type: "approve_milestone",
