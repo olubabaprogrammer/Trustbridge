@@ -24,6 +24,7 @@ import {
 } from "@/server/sellerTrust";
 import { users as seedUsers } from "@/data/users";
 import { verifications as seedVerifications } from "@/data/verifications";
+import type { DisputeDecisionAttempt } from "@/server/repository/types";
 import type {
   Business,
   Dispute,
@@ -41,7 +42,7 @@ import type {
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "db.json");
-const STORE_VERSION = 6;
+const STORE_VERSION = 7;
 
 export type DemoStoreData = {
   version: number;
@@ -52,6 +53,7 @@ export type DemoStoreData = {
   ledger: PaymentLedgerEntry[];
   evidence: EvidenceItem[];
   disputes: Dispute[];
+  decisionAttempts: DisputeDecisionAttempt[];
   verifications: SellerVerification[];
   performanceEvents: SellerTrustEvent[];
 };
@@ -122,6 +124,7 @@ export function buildSeedData(seedNow: string): DemoStoreData {
     ),
     evidence: [],
     disputes,
+    decisionAttempts: [],
     verifications: seedVerifications.map((verification) =>
       shiftVerification(clone(verification), seedNow),
     ),
@@ -145,17 +148,18 @@ function isStoreData(value: unknown): value is DemoStoreData {
     Array.isArray(data.ledger) &&
     Array.isArray(data.evidence) &&
     Array.isArray(data.disputes) &&
+    Array.isArray(data.decisionAttempts) &&
     Array.isArray(data.verifications) &&
     Array.isArray(data.performanceEvents)
   );
 }
 
-function writeData(filePath: string, data: DemoStoreData): void {
+export function writeStoreData(filePath: string, data: DemoStoreData): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
 }
 
-function readData(filePath: string, seedNow: string): DemoStoreData {
+export function readStoreData(filePath: string, seedNow: string): DemoStoreData {
   if (fs.existsSync(filePath)) {
     try {
       const parsed: unknown = JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -169,7 +173,7 @@ function readData(filePath: string, seedNow: string): DemoStoreData {
   }
 
   const seed = buildSeedData(seedNow);
-  writeData(filePath, seed);
+  writeStoreData(filePath, seed);
 
   return seed;
 }
@@ -178,10 +182,10 @@ export function createDemoStore(
   filePath: string,
   seedNow: string,
 ): DemoStore {
-  let data = readData(filePath, seedNow);
+  let data = readStoreData(filePath, seedNow);
 
   function persist(): void {
-    writeData(filePath, data);
+    writeStoreData(filePath, data);
   }
 
   const store: DemoStore = {
