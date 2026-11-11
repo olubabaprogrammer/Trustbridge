@@ -13,6 +13,8 @@ import type {
   User,
 } from "@/types";
 import { createPrismaRepository } from "../prisma";
+import { readSchemaSql } from "../prisma/schema";
+import { prismaTestTemplatePath } from "../prisma/templates";
 import { buildSeedData, type DemoStoreData } from "../seedData";
 import type { Repository } from "../types";
 
@@ -178,4 +180,25 @@ describe("Prisma seed parity", () => {
       await prisma.close();
     }
   }, 20_000);
+
+  it("template equals a fresh migrated and seeded database", async () => {
+    const dir = tempDir();
+    const freshFile = path.join(dir, "fresh.sqlite");
+    const fresh = await createPrismaRepository(freshFile, SEED_NOW);
+
+    const templateFile = path.join(dir, "template.sqlite");
+    const template = await createPrismaRepository(
+      templateFile,
+      SEED_NOW,
+      prismaTestTemplatePath(SEED_NOW),
+    );
+
+    try {
+      expect(await actualSnapshot(fresh)).toEqual(await actualSnapshot(template));
+      expect(readSchemaSql(freshFile)).toEqual(readSchemaSql(templateFile));
+    } finally {
+      await fresh.close();
+      await template.close();
+    }
+  }, 30_000);
 });

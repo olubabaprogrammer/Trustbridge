@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import { createLazyPrismaRepository } from "@/server/repository/prisma";
+import { prismaTestTemplatePath } from "@/server/repository/prisma/templates";
 import type { Repository } from "@/server/repository/types";
 
 export { buildSeedData } from "@/server/repository/seedData";
@@ -21,8 +22,13 @@ const testStores = new Set<Repository>();
 export function createDemoStore(
   filePath: string,
   seedNow: string,
+  templatePath?: string,
 ): Repository {
-  const store = createLazyPrismaRepository(filePath, seedNow);
+  const store = createLazyPrismaRepository(
+    filePath,
+    seedNow,
+    templatePath ?? prismaTestTemplatePath(seedNow),
+  );
 
   if (process.env.NODE_ENV === "test") {
     testStores.add(store);

@@ -16,6 +16,7 @@ import {
   VersionConflictError,
 } from "../errors";
 import { createPrismaRepository } from "../prisma";
+import { prismaTestTemplatePath } from "../prisma/templates";
 import type { DisputeDecisionAttempt, Repository } from "../types";
 
 const SEED_NOW = "2026-11-01T00:00:00.000Z";
@@ -28,7 +29,8 @@ type Factory = {
 const implementations: Factory[] = [
   {
     name: "prisma",
-    create: (filePath) => createPrismaRepository(filePath, SEED_NOW),
+    create: (filePath) =>
+      createPrismaRepository(filePath, SEED_NOW, prismaTestTemplatePath(SEED_NOW)),
   },
 ];
 

@@ -69,6 +69,7 @@ import {
   createPrismaClient,
   removeDatabase,
 } from "./prisma/schema";
+import { copyPrismaDatabase } from "./prisma/templates";
 import { seedPrisma } from "./prisma/seed";
 
 type Db = Prisma.TransactionClient;
@@ -115,6 +116,7 @@ function assertNonNegative(
 export async function createPrismaRepository(
   filePath: string,
   seedNow: string,
+  templatePath?: string,
 ): Promise<Repository> {
   const absolutePath = path.resolve(filePath);
   const shouldInitialize =
@@ -132,14 +134,18 @@ export async function createPrismaRepository(
   }
 
   if (shouldInitialize) {
-    removeDatabase(absolutePath);
-    applyMigrations(absolutePath);
+    if (templatePath) {
+      copyPrismaDatabase(templatePath, absolutePath);
+    } else {
+      removeDatabase(absolutePath);
+      applyMigrations(absolutePath);
+    }
   }
 
   let client = createPrismaClient(absolutePath);
   await configurePrismaClient(client);
 
-  if (shouldInitialize) {
+  if (shouldInitialize && !templatePath) {
     await seedPrisma(client, buildSeedData(seedNow));
   }
 
@@ -919,10 +925,16 @@ export async function createPrismaRepository(
     async reset(nextSeedNow: string): Promise<void> {
       await client.$disconnect();
       removeDatabase(absolutePath);
-      applyMigrations(absolutePath);
+      if (templatePath) {
+        copyPrismaDatabase(templatePath, absolutePath);
+      } else {
+        applyMigrations(absolutePath);
+      }
       client = createPrismaClient(absolutePath);
       await configurePrismaClient(client);
-      await seedPrisma(client, buildSeedData(nextSeedNow));
+      if (!templatePath) {
+        await seedPrisma(client, buildSeedData(nextSeedNow));
+      }
     },
     async close(): Promise<void> {
       await client.$disconnect();
@@ -968,11 +980,12 @@ const repositoryMethodNames = [
 export function createLazyPrismaRepository(
   filePath: string,
   seedNow: string,
+  templatePath?: string,
 ): Repository {
   let repositoryPromise: Promise<Repository> | null = null;
 
   function repository(): Promise<Repository> {
-    repositoryPromise ??= createPrismaRepository(filePath, seedNow);
+    repositoryPromise ??= createPrismaRepository(filePath, seedNow, templatePath);
     return repositoryPromise;
   }
 
