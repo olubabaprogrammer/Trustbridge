@@ -1,0 +1,15 @@
+import { expect, test } from "@playwright/test";
+
+test("dev server hydrates the header on 127.0.0.1 and leaves Checking session…", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  await expect(
+    page.getByRole("heading", {
+      name: "Verified commerce for small fashion businesses",
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Demo login" })).toBeVisible();
+  await expect(page.getByText("Checking session…")).toHaveCount(0);
+});

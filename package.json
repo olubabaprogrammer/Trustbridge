@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "npm run db:prepare && vitest run",
     "test:e2e": "npm run db:prepare && playwright test",
+    "test:e2e:dev-hydration": "playwright test --config=playwright.dev.config.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:prepare": "node scripts/db-prepare.mjs",
