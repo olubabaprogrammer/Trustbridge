@@ -15,7 +15,6 @@ import {
   UniqueConflictError,
   VersionConflictError,
 } from "../errors";
-import { createJsonRepository } from "../json";
 import { createPrismaRepository } from "../prisma";
 import type { DisputeDecisionAttempt, Repository } from "../types";
 
@@ -27,10 +26,6 @@ type Factory = {
 };
 
 const implementations: Factory[] = [
-  {
-    name: "json",
-    create: (filePath) => createJsonRepository(filePath, SEED_NOW),
-  },
   {
     name: "prisma",
     create: (filePath) => createPrismaRepository(filePath, SEED_NOW),

@@ -3,8 +3,8 @@ import path from "node:path";
 import { createLazyPrismaRepository } from "@/server/repository/prisma";
 import type { Repository } from "@/server/repository/types";
 
-export { buildSeedData } from "@/server/repository/jsonData";
-export type { DemoStoreData } from "@/server/repository/jsonData";
+export { buildSeedData } from "@/server/repository/seedData";
+export type { DemoStoreData } from "@/server/repository/seedData";
 
 export type DemoStore = Repository;
 

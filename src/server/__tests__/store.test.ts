@@ -354,44 +354,4 @@ describe("demo store", () => {
       ).getOrders(),
     ).toHaveLength(12);
   });
-
-  it("reseeds a file with a stale version", async () => {
-    fs.writeFileSync(
-      filePath,
-      JSON.stringify({ version: 0, users: [], orders: [] }),
-      "utf8",
-    );
-
-    const reloaded = createDemoStore(filePath, "2026-11-06T12:00:00.000Z");
-
-    expect(await reloaded.getUsers()).toHaveLength(6);
-    expect(await reloaded.getOrders()).toHaveLength(12);
-  });
-
-  it("reseeds a version 3 file that predates the ledger", async () => {
-    fs.writeFileSync(
-      filePath,
-      JSON.stringify({
-        version: 3,
-        users: [],
-        orders: [],
-        payments: [],
-        evidence: [],
-      }),
-      "utf8",
-    );
-
-    const reloaded = createDemoStore(filePath, "2026-11-06T12:00:00.000Z");
-
-    expect(await reloaded.getUsers()).toHaveLength(6);
-    expect(await reloaded.getLedgerEntries()).toHaveLength(22);
-  });
-
-  it("reseeds a malformed file", async () => {
-    fs.writeFileSync(filePath, "{not valid json", "utf8");
-
-    const reloaded = createDemoStore(filePath, "2026-11-06T12:00:00.000Z");
-
-    expect(await reloaded.getOrders()).toHaveLength(12);
-  });
 });

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { buildSeedData } from "../src/server/repository/jsonData";
+import { buildSeedData } from "../src/server/repository/seedData";
 import { seedPrisma } from "../src/server/repository/prisma/seed";
 import {
   applyMigrations,

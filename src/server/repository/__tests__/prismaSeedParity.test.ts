@@ -4,10 +4,16 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { buildSellerDirectory } from "@/server/sellerPublicProfile";
+import { computeSellerTrustStats } from "@/server/sellerTrustStats";
 import { summarizeLedgerEntries } from "@/server/payments/ledger";
-import { createJsonRepository } from "../json";
+import type {
+  Business,
+  SellerTrustEvent,
+  SellerVerification,
+  User,
+} from "@/types";
 import { createPrismaRepository } from "../prisma";
+import { buildSeedData, type DemoStoreData } from "../seedData";
 import type { Repository } from "../types";
 
 const SEED_NOW = "2026-11-06T12:00:00.000Z";
@@ -19,7 +25,76 @@ function tempDir(): string {
   return dir;
 }
 
-async function snapshot(repository: Repository) {
+function expectedSnapshot(data: DemoStoreData) {
+  return {
+    counts: {
+      users: data.users.length,
+      businesses: data.businesses.length,
+      orders: data.orders.length,
+      payments: data.payments.length,
+      ledgerEntries: data.ledger.length,
+      disputes: data.disputes.length,
+      trustEvents: data.performanceEvents.length,
+      verifications: data.verifications.length,
+      decisionAttempts: data.decisionAttempts.length,
+    },
+    balances: data.orders
+      .map((order) => ({
+        orderId: order.id,
+        ...summarizeLedgerEntries(
+          data.ledger.filter((entry) => entry.orderId === order.id),
+        ),
+      }))
+      .sort((a, b) => a.orderId.localeCompare(b.orderId)),
+    paymentTotals: data.payments
+      .map((payment) => ({
+        id: payment.id,
+        status: payment.status,
+        type: payment.type,
+        amountKobo: payment.amountKobo,
+      }))
+      .sort((a, b) => a.id.localeCompare(b.id)),
+    profileNumbers: sellerProfileNumbers(
+      data.users,
+      data.businesses,
+      data.verifications,
+      data.performanceEvents,
+    ),
+  };
+}
+
+function sellerProfileNumbers(
+  users: User[],
+  businesses: Business[],
+  verifications: SellerVerification[],
+  events: SellerTrustEvent[],
+) {
+  return businesses
+    .map((business) => {
+      const seller =
+        users.find(
+          (user) => user.role === "seller" && user.businessId === business.id,
+        ) ?? null;
+      const verification =
+        verifications.find((item) => item.businessId === business.id) ?? null;
+      const statistics = computeSellerTrustStats({
+        events: seller
+          ? events.filter((event) => event.sellerId === seller.id)
+          : [],
+        sellerId: seller?.id ?? "",
+        now: SEED_NOW,
+      });
+
+      return {
+        businessId: business.id,
+        statistics,
+        checks: verification?.checks ?? [],
+      };
+    })
+    .sort((a, b) => a.businessId.localeCompare(b.businessId));
+}
+
+async function actualSnapshot(repository: Repository) {
   const [
     users,
     businesses,
@@ -30,7 +105,6 @@ async function snapshot(repository: Repository) {
     trustEvents,
     verifications,
     reconcile,
-    profiles,
   ] = await Promise.all([
     repository.getUsers(),
     repository.getBusinesses(),
@@ -41,26 +115,7 @@ async function snapshot(repository: Repository) {
     repository.getSellerTrustEvents(),
     repository.getVerifications(),
     repository.getReconcileSnapshot(),
-    buildSellerDirectory(repository, SEED_NOW),
   ]);
-
-  const balances = orders
-    .map((order) => ({
-      orderId: order.id,
-      ...summarizeLedgerEntries(
-        ledgerEntries.filter((entry) => entry.orderId === order.id),
-      ),
-    }))
-    .sort((a, b) => a.orderId.localeCompare(b.orderId));
-
-  const paymentTotals = payments
-    .map((payment) => ({
-      id: payment.id,
-      status: payment.status,
-      type: payment.type,
-      amountKobo: payment.amountKobo,
-    }))
-    .sort((a, b) => a.id.localeCompare(b.id));
 
   return {
     counts: {
@@ -74,15 +129,28 @@ async function snapshot(repository: Repository) {
       verifications: verifications.length,
       decisionAttempts: reconcile.decisionAttempts.length,
     },
-    balances,
-    paymentTotals,
-    profileNumbers: profiles
-      .map((profile) => ({
-        businessId: profile.businessId,
-        statistics: profile.statistics,
-        checks: profile.verification.checks,
+    balances: orders
+      .map((order) => ({
+        orderId: order.id,
+        ...summarizeLedgerEntries(
+          ledgerEntries.filter((entry) => entry.orderId === order.id),
+        ),
       }))
-      .sort((a, b) => a.businessId.localeCompare(b.businessId)),
+      .sort((a, b) => a.orderId.localeCompare(b.orderId)),
+    paymentTotals: payments
+      .map((payment) => ({
+        id: payment.id,
+        status: payment.status,
+        type: payment.type,
+        amountKobo: payment.amountKobo,
+      }))
+      .sort((a, b) => a.id.localeCompare(b.id)),
+    profileNumbers: sellerProfileNumbers(
+      users,
+      businesses,
+      verifications,
+      trustEvents,
+    ),
   };
 }
 
@@ -93,21 +161,20 @@ afterEach(() => {
 });
 
 describe("Prisma seed parity", () => {
-  it("matches the JSON seed counts, balances and profile numbers", async () => {
+  it("matches the approved seed counts, balances and profile numbers", async () => {
     const dir = tempDir();
-    const json = createJsonRepository(path.join(dir, "seed.json"), SEED_NOW);
     const prisma = await createPrismaRepository(
       path.join(dir, "seed.sqlite"),
       SEED_NOW,
     );
 
     try {
-      await json.reset(SEED_NOW);
       await prisma.reset(SEED_NOW);
 
-      expect(await snapshot(prisma)).toEqual(await snapshot(json));
+      expect(await actualSnapshot(prisma)).toEqual(
+        expectedSnapshot(buildSeedData(SEED_NOW)),
+      );
     } finally {
-      await json.close();
       await prisma.close();
     }
   }, 20_000);

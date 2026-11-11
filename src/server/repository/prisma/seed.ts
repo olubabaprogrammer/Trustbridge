@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 
-import type { DemoStoreData } from "../jsonData";
+import type { DemoStoreData } from "../seedData";
 import {
   attemptCreateData,
   disputeCreateData,

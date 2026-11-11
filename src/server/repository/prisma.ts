@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { Prisma } from "@prisma/client";
 
-import { buildSeedData } from "./jsonData";
+import { buildSeedData } from "./seedData";
 import {
   ConstraintViolationError,
   NestedTransactionError,

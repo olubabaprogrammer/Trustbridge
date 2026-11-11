@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import { auditLogsByOrderId } from "@/data/auditLogs";
 import { businesses as seedBusinesses } from "@/data/businesses";
 import { disputes as seedDisputes } from "@/data/disputes";
@@ -33,8 +31,6 @@ import type {
   User,
 } from "@/types";
 
-const STORE_VERSION = 7;
-
 export type DemoStoreData = {
   version: number;
   users: User[];
@@ -66,7 +62,7 @@ export function buildSeedData(seedNow: string): DemoStoreData {
   );
 
   return {
-    version: STORE_VERSION,
+    version: 7,
     users: seedUsers.map((user) => shiftUser(clone(user), seedNow)),
     businesses: clone(seedBusinesses),
     orders,
@@ -85,50 +81,3 @@ export function buildSeedData(seedNow: string): DemoStoreData {
     performanceEvents: deriveSellerTrustEvents(orders, disputes, seedNow),
   };
 }
-
-function isStoreData(value: unknown): value is DemoStoreData {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-
-  const data = value as Partial<DemoStoreData>;
-
-  return (
-    data.version === STORE_VERSION &&
-    Array.isArray(data.users) &&
-    Array.isArray(data.businesses) &&
-    Array.isArray(data.orders) &&
-    Array.isArray(data.payments) &&
-    Array.isArray(data.ledger) &&
-    Array.isArray(data.evidence) &&
-    Array.isArray(data.disputes) &&
-    Array.isArray(data.decisionAttempts) &&
-    Array.isArray(data.verifications) &&
-    Array.isArray(data.performanceEvents)
-  );
-}
-
-export function writeStoreData(filePath: string, data: DemoStoreData): void {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
-}
-
-export function readStoreData(filePath: string, seedNow: string): DemoStoreData {
-  if (fs.existsSync(filePath)) {
-    try {
-      const parsed: unknown = JSON.parse(fs.readFileSync(filePath, "utf8"));
-
-      if (isStoreData(parsed)) {
-        return parsed;
-      }
-    } catch {
-      // A broken demo file is reseeded below.
-    }
-  }
-
-  const seed = buildSeedData(seedNow);
-  writeStoreData(filePath, seed);
-
-  return seed;
-}
-
