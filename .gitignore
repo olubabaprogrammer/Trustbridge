@@ -50,8 +50,11 @@ next-env.d.ts
 /blob-report/
 /playwright/.cache/
 
-# prisma local databases
-/prisma/*.db
-/prisma/*.db-journal
-/prisma/*.db-wal
-/prisma/*.db-shm
+# sqlite databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# generated prisma client
+/src/generated/prisma/

@@ -85,6 +85,19 @@ describe("seller profile completion journeys", () => {
       id: "ord_late",
       reference: "TB-LATE-1004",
       status: "awaiting_delivery",
+      agreement: seed.agreement
+        ? {
+            ...seed.agreement,
+            id: "agr_late",
+            orderId: "ord_late",
+            milestones: seed.agreement.milestones.map((milestone, index) => ({
+              ...milestone,
+              id: `ms_late_${index + 1}`,
+              agreementId: "agr_late",
+              orderId: "ord_late",
+            })),
+          }
+        : null,
       auditLog: [
         {
           id: "aud_late_marked",

@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { createDemoStore, type DemoStore } from "@/server/store";
+import { closeAllDemoStores, createDemoStore, type DemoStore } from "@/server/store";
 import type {
   PaymentLedgerEntry,
   PaymentRecord,
@@ -18,6 +18,8 @@ import {
 const tempDirs: string[] = [];
 
 afterEach(async () => {
+  await closeAllDemoStores();
+
   for (const tempDir of tempDirs.splice(0)) {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -262,6 +264,7 @@ describe("seeded demo orders", () => {
   });
 
   afterEach(async () => {
+    await closeAllDemoStores();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 

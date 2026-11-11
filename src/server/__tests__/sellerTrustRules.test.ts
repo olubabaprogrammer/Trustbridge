@@ -17,7 +17,7 @@ import {
   recordOrderCancelled,
   recordOrderCompleted,
 } from "../sellerTrust";
-import { createDemoStore, type DemoStore } from "../store";
+import { closeAllDemoStores, createDemoStore, type DemoStore } from "../store";
 
 let tempDir: string;
 let store: DemoStore;
@@ -31,6 +31,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  await closeAllDemoStores();
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 

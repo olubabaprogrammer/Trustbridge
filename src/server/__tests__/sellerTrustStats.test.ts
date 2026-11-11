@@ -23,7 +23,7 @@ import {
   isSellerTrustEventInWindow,
   subtractCalendarMonths,
 } from "../sellerTrustStats";
-import { createDemoStore, type DemoStore } from "../store";
+import { closeAllDemoStores, createDemoStore, type DemoStore } from "../store";
 
 const SELLER = "usr_seller_amara";
 
@@ -261,6 +261,7 @@ describe("seeded trust statistics aging", () => {
   });
 
   afterEach(async () => {
+    await closeAllDemoStores();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 

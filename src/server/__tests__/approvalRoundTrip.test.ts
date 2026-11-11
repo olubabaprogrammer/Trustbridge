@@ -24,7 +24,7 @@ vi.mock("@/server/store", async (importOriginal) => {
 
 import { POST as orderAction } from "@/app/api/orders/[id]/actions/route";
 import { summarizeLedgerEntries } from "@/server/payments/ledger";
-import { demoStore } from "@/server/store";
+import { closeAllDemoStores, demoStore } from "@/server/store";
 
 const TEST_SECRET = "test-payment-webhook-secret";
 const orderId = "ord_1003";
@@ -108,11 +108,12 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  await closeAllDemoStores();
 });
 
 describe("milestone changes and approval", () => {
   it("runs submit -> request changes -> resubmit -> approve with both evidence rows", async () => {
-    setMilestoneStatus("pending");
+    await setMilestoneStatus("pending");
     auth.getDemoUser.mockResolvedValue(seller);
 
     const firstSubmit = await performAction({

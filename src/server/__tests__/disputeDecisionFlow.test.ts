@@ -111,7 +111,7 @@ function responderEvidence(): DisputeEvidenceItem {
 
 async function seedScenario(
   overrides: Partial<Dispute> = {},
-  { funded = true }: { funded?: boolean } = {},
+  { funded = true, evidence = true }: { funded?: boolean; evidence?: boolean } = {},
 ): Promise<void> {
   await demoStore.createOrder(ORDER);
   await demoStore.createDispute({
@@ -125,7 +125,7 @@ async function seedScenario(
     status: "under_review",
     responseDeadlineAt: "2026-11-13T12:00:00.000Z",
     heldAtOpeningKobo: 6_000_000,
-    evidence: [responderEvidence()],
+    evidence: evidence ? [responderEvidence()] : [],
     decision: null,
     outcome: null,
     version: 1,
@@ -341,16 +341,10 @@ describe("reviewer decision flow", () => {
   });
 
   it("rejects a decision before the responder evidence or deadline", async () => {
-    const evidenceCleared = (await demoStore.getDispute(
-      "dis_decide",
-    )) as Dispute;
-    await demoStore.updateDispute(
-      {
-        ...evidenceCleared,
-        evidence: [],
-        responseDeadlineAt: "2999-01-01T00:00:00.000Z",
-      },
-      evidenceCleared.version,
+    await demoStore.reset("2026-11-06T12:00:00.000Z");
+    await seedScenario(
+      { responseDeadlineAt: "2999-01-01T00:00:00.000Z" },
+      { evidence: false },
     );
 
     const response = await decideRoute(

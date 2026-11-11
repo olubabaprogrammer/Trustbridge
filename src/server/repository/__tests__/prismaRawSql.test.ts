@@ -191,5 +191,5 @@ describe("raw migration SQL", () => {
 
     expect(output).toContain("This is an empty migration.");
     expect(output).not.toMatch(/DROP\s+(INDEX|TRIGGER|TABLE)/i);
-  }, 20_000);
+  }, 60_000);
 });

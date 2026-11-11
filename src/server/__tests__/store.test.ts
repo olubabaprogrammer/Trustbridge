@@ -13,7 +13,7 @@ import {
 } from "../../domain/__tests__/fixtures";
 import type { PaymentLedgerEntry, User } from "../../types";
 import { applyAgreementEdit, buildDraftOrder } from "../orderDrafts";
-import { createDemoStore, type DemoStore } from "../store";
+import { closeAllDemoStores, createDemoStore, type DemoStore } from "../store";
 
 const seller: User = {
   id: "usr_seller_amara",
@@ -60,6 +60,7 @@ describe("demo store", () => {
   });
 
   afterEach(async () => {
+    await closeAllDemoStores();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 

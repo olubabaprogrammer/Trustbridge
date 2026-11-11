@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -117,7 +118,17 @@ export async function createPrismaRepository(
   const absolutePath = path.resolve(filePath);
   const shouldInitialize =
     !fs.existsSync(absolutePath) || fs.statSync(absolutePath).size === 0;
-  let transactionActive = false;
+  const transactionContext = new AsyncLocalStorage<true>();
+  let queue: Promise<unknown> = Promise.resolve();
+
+  function runExclusive<T>(work: () => Promise<T>): Promise<T> {
+    const next = queue.then(work, work);
+    queue = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
 
   if (shouldInitialize) {
     removeDatabase(absolutePath);
@@ -136,7 +147,7 @@ export async function createPrismaRepository(
         return work(getDb());
       }
 
-      return client.$transaction((tx) => work(tx));
+      return runExclusive(() => client.$transaction((tx) => work(tx)));
     }
 
     async function readOrder(db: Db, id: string): Promise<OrderRow | null> {
@@ -169,7 +180,7 @@ export async function createPrismaRepository(
         return rows.map(mapUser);
       },
       async getBusinesses(): Promise<Business[]> {
-        const rows = await getDb().business.findMany({ orderBy: { id: "asc" } });
+        const rows = await getDb().business.findMany();
         return rows.map(mapBusiness);
       },
       async getBusiness(id: string): Promise<Business | null> {
@@ -893,19 +904,15 @@ export async function createPrismaRepository(
     async transaction<T>(
       work: (tx: RepositoryClient) => Promise<T>,
     ): Promise<T> {
-      if (transactionActive) {
+      if (transactionContext.getStore()) {
         throw new NestedTransactionError();
       }
 
-      transactionActive = true;
-
-      try {
-        return await client.$transaction((tx) =>
-          work(makeClient(() => tx, true)),
-        );
-      } finally {
-        transactionActive = false;
-      }
+      return runExclusive(() =>
+        transactionContext.run(true, () =>
+          client.$transaction((tx) => work(makeClient(() => tx, true))),
+        ),
+      );
     },
     async reset(nextSeedNow: string): Promise<void> {
       await client.$disconnect();
@@ -918,4 +925,69 @@ export async function createPrismaRepository(
       await client.$disconnect();
     },
   };
+}
+
+const repositoryMethodNames = [
+  "getUsers",
+  "getBusinesses",
+  "getBusiness",
+  "getOrders",
+  "getOrder",
+  "createOrder",
+  "updateOrder",
+  "getPayments",
+  "getPaymentByReference",
+  "createPayment",
+  "updatePayment",
+  "getLedgerEntries",
+  "appendLedgerEntry",
+  "getEvidenceByOrderId",
+  "getEvidenceByMilestoneId",
+  "createEvidence",
+  "getDisputes",
+  "getDispute",
+  "getDisputesByOrderId",
+  "createDispute",
+  "updateDispute",
+  "getDisputeDecisionAttempt",
+  "createDisputeDecisionAttempt",
+  "markDisputeDecisionLegDone",
+  "completeDisputeDecisionAttempt",
+  "clearDisputeDecisionAttempt",
+  "getSellerTrustEvents",
+  "getSellerTrustEventsBySellerId",
+  "appendSellerTrustEvent",
+  "getVerifications",
+  "getVerificationByBusinessId",
+  "getReconcileSnapshot",
+] as const;
+
+export function createLazyPrismaRepository(
+  filePath: string,
+  seedNow: string,
+): Repository {
+  let repositoryPromise: Promise<Repository> | null = null;
+
+  function repository(): Promise<Repository> {
+    repositoryPromise ??= createPrismaRepository(filePath, seedNow);
+    return repositoryPromise;
+  }
+
+  const methods: Record<string, (...args: never[]) => Promise<unknown>> = {};
+
+  for (const name of repositoryMethodNames) {
+    methods[name] = (...args: never[]) =>
+      repository().then((repo) =>
+        (repo[name] as (...inner: never[]) => Promise<unknown>)(...args),
+      );
+  }
+
+  methods.transaction = ((work: (tx: RepositoryClient) => Promise<unknown>) =>
+    repository().then((repo) => repo.transaction(work))) as never;
+  methods.reset = ((nextSeedNow: string) =>
+    repository().then((repo) => repo.reset(nextSeedNow))) as never;
+  methods.close = (() =>
+    repository().then((repo) => repo.close())) as never;
+
+  return methods as unknown as Repository;
 }

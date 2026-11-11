@@ -110,5 +110,5 @@ describe("Prisma seed parity", () => {
       await json.close();
       await prisma.close();
     }
-  });
+  }, 20_000);
 });

@@ -4,11 +4,17 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run db:prepare && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test": "npm run db:prepare && vitest run",
+    "test:e2e": "npm run db:prepare && playwright test",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:prepare": "node scripts/db-prepare.mjs",
+    "db:reset": "node scripts/db-reset.mjs",
+    "db:seed": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/ts-path-register.mjs scripts/db-seed.ts",
+    "db:reconcile": "node -e \"console.log('not built yet')\""
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "7.10.1",
