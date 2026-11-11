@@ -26,7 +26,8 @@ execFileSync(process.execPath, [prepareScript], {
   env: { ...process.env, DATABASE_URL: databaseUrl },
 });
 
-const child = spawn(process.execPath, [nextBin, "dev", "--port", port], {
+const nextMode = process.env.E2E_MODE === "prod" ? "start" : "dev";
+const child = spawn(process.execPath, [nextBin, nextMode, "--port", port], {
   cwd: root,
   stdio: "inherit",
   env: { ...process.env, E2E: "1", DATABASE_URL: databaseUrl },

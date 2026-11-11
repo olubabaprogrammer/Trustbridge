@@ -24,5 +24,12 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,
+    env: {
+      ...process.env,
+      E2E: "1",
+      DATABASE_URL: "file:./.data/e2e.db",
+      E2E_MODE: process.env.E2E_MODE ?? "dev",
+      PAYMENT_WEBHOOK_SECRET: process.env.PAYMENT_WEBHOOK_SECRET ?? "trustbridge-e2e-secret",
+    },
   },
 });
