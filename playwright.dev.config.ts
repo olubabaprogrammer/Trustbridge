@@ -2,9 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 const port = 3211;
 const baseURL = `http://127.0.0.1:${port}`;
+const runId = new Date().toISOString().replace(/[:.]/g, "-");
 
 export default defineConfig({
   testDir: "./e2e",
+  outputDir: `test-results/${runId}`,
   testMatch: "hydration.dev.spec.ts",
   fullyParallel: false,
   workers: 1,
