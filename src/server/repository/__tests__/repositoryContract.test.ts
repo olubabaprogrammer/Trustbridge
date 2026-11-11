@@ -16,6 +16,7 @@ import {
   VersionConflictError,
 } from "../errors";
 import { createJsonRepository } from "../json";
+import { createPrismaRepository } from "../prisma";
 import type { DisputeDecisionAttempt, Repository } from "../types";
 
 const SEED_NOW = "2026-11-01T00:00:00.000Z";
@@ -29,6 +30,10 @@ const implementations: Factory[] = [
   {
     name: "json",
     create: (filePath) => createJsonRepository(filePath, SEED_NOW),
+  },
+  {
+    name: "prisma",
+    create: (filePath) => createPrismaRepository(filePath, SEED_NOW),
   },
 ];
 
@@ -153,7 +158,7 @@ describe.each(implementations)("$name repository contract", ({ create }) => {
   async function setup(): Promise<Repository> {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trustbridge-repo-"));
     tempDirs.push(dir);
-    repository = await create(path.join(dir, "db.json"));
+    repository = await create(path.join(dir, "db"));
 
     return repository;
   }
