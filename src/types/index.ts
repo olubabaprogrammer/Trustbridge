@@ -271,6 +271,7 @@ export type Dispute = {
   pendingDecision?: DisputeDecisionProgress | null;
   outcome: DisputeOutcome | null;
   createdAt: string;
+  updatedAt: string;
   resolvedAt: string | null;
 };
 

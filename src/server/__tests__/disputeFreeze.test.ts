@@ -70,6 +70,7 @@ function makeOpenDispute(overrides: Partial<Dispute> = {}): Dispute {
     decision: null,
     outcome: null,
     createdAt: "2026-11-06T12:00:00.000Z",
+    updatedAt: "2026-11-06T12:00:00.000Z",
     resolvedAt: null,
     ...overrides,
   };

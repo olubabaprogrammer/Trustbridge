@@ -289,6 +289,7 @@ describe("seller trust recording", () => {
       },
       outcome: "seller_upheld",
       createdAt: "2026-11-02T09:00:00.000Z",
+      updatedAt: "2026-11-02T09:00:00.000Z",
       resolvedAt: "2026-11-03T09:00:00.000Z",
     });
 
@@ -365,6 +366,7 @@ describe("seller trust recording", () => {
       },
       outcome: "withdrawn",
       createdAt: "2026-11-02T09:00:00.000Z",
+      updatedAt: "2026-11-02T09:00:00.000Z",
       resolvedAt: "2026-11-03T09:00:00.000Z",
     };
 

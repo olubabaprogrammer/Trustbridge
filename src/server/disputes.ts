@@ -186,6 +186,7 @@ export async function openDispute({
     decision: null,
     outcome: null,
     createdAt: now,
+    updatedAt: now,
     resolvedAt: null,
   };
 
@@ -269,6 +270,7 @@ export function submitDisputeEvidence({
   const updatedDispute: Dispute = {
     ...dispute,
     evidence: [...dispute.evidence, evidence],
+    updatedAt: now,
   };
 
   const saved = demoStore.updateDispute(updatedDispute);
@@ -307,6 +309,7 @@ export function takeDisputeCase({
     ...dispute,
     status: "under_review",
     assignedReviewerId: reviewerId,
+    updatedAt: now,
   };
 
   const saved = demoStore.updateDispute(updatedDispute);
@@ -709,6 +712,7 @@ export async function decideDispute({
       status: decisionStatus(action),
       decision,
       outcome,
+      updatedAt: now,
       resolvedAt: progress.startedAt,
       pendingDecision: null,
     });
@@ -784,6 +788,7 @@ export function withdrawDispute({
       decidedAt: now,
       idempotencyKey: `dispute:${disputeId}:withdrawn`,
     },
+    updatedAt: now,
     resolvedAt: now,
   };
 

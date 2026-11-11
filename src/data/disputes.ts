@@ -17,6 +17,7 @@ export const disputes: Dispute[] = [
     decision: null,
     outcome: null,
     createdAt: "2026-11-03T09:20:00.000Z",
+    updatedAt: "2026-11-03T09:20:00.000Z",
     resolvedAt: null,
   },
   {
@@ -45,6 +46,7 @@ export const disputes: Dispute[] = [
     },
     outcome: "buyer_upheld",
     createdAt: "2026-11-05T14:30:00.000Z",
+    updatedAt: "2026-11-05T14:30:00.000Z",
     resolvedAt: "2026-11-05T14:30:00.000Z",
   },
 ];

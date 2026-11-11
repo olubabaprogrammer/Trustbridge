@@ -1,6 +1,8 @@
 import type {
   Business,
   Dispute,
+  DisputeDecisionLeg,
+  DisputeDecisionProgress,
   EvidenceItem,
   Order,
   PaymentLedgerEntry,
@@ -20,6 +22,23 @@ export type TrustEventAppendResult = {
   appended: boolean;
 };
 
+export type DisputeDecisionLegKind = "release" | "refund";
+
+export type DisputeDecisionAttempt = DisputeDecisionProgress & {
+  id: string;
+  disputeId: string;
+  completedAt: string | null;
+};
+
+export type ReconcileSnapshot = {
+  orders: Order[];
+  payments: PaymentRecord[];
+  ledgerEntries: PaymentLedgerEntry[];
+  disputes: Dispute[];
+  sellerTrustEvents: SellerTrustEvent[];
+  decisionAttempts: DisputeDecisionAttempt[];
+};
+
 export type RepositoryClient = {
   getUsers(): Promise<User[]>;
   getBusinesses(): Promise<Business[]>;
@@ -28,7 +47,7 @@ export type RepositoryClient = {
   getOrders(): Promise<Order[]>;
   getOrder(id: string): Promise<Order | null>;
   createOrder(order: Order): Promise<Order>;
-  updateOrder(order: Order): Promise<Order>;
+  updateOrder(order: Order, expectedUpdatedAt: string): Promise<Order>;
 
   getPayments(): Promise<PaymentRecord[]>;
   getPaymentByReference(reference: string): Promise<PaymentRecord | null>;
@@ -46,7 +65,25 @@ export type RepositoryClient = {
   getDispute(id: string): Promise<Dispute | null>;
   getDisputesByOrderId(orderId: string): Promise<Dispute[]>;
   createDispute(dispute: Dispute): Promise<Dispute>;
-  updateDispute(dispute: Dispute): Promise<Dispute>;
+  updateDispute(
+    dispute: Dispute,
+    expectedUpdatedAt: string,
+  ): Promise<Dispute>;
+
+  getDisputeDecisionAttempt(
+    disputeId: string,
+  ): Promise<DisputeDecisionAttempt | null>;
+  createDisputeDecisionAttempt(
+    attempt: DisputeDecisionAttempt,
+  ): Promise<DisputeDecisionAttempt>;
+  markDisputeDecisionLegDone(
+    disputeId: string,
+    kind: DisputeDecisionLegKind,
+  ): Promise<DisputeDecisionAttempt>;
+  completeDisputeDecisionAttempt(
+    disputeId: string,
+  ): Promise<DisputeDecisionAttempt>;
+  clearDisputeDecisionAttempt(disputeId: string): Promise<void>;
 
   getSellerTrustEvents(): Promise<SellerTrustEvent[]>;
   getSellerTrustEventsBySellerId(
@@ -60,9 +97,23 @@ export type RepositoryClient = {
   getVerificationByBusinessId(
     businessId: string,
   ): Promise<SellerVerification | null>;
+
+  getReconcileSnapshot(): Promise<ReconcileSnapshot>;
 };
 
+export type DisputeDecisionLegInput = Pick<
+  DisputeDecisionLeg,
+  "reference" | "idempotencyKey" | "amountKobo"
+>;
+
 export type Repository = RepositoryClient & {
+  /**
+   * Runs work atomically. All repository writes made through the supplied
+   * transaction client commit together when work resolves, or none commit when
+   * work rejects or throws. Reads through the transaction client see its own
+   * uncommitted writes. Calling transaction again on the outer repository while
+   * a transaction is active rejects with NestedTransactionError.
+   */
   transaction<T>(work: (tx: RepositoryClient) => Promise<T>): Promise<T>;
   reset(seedNow: string): Promise<void>;
   close(): Promise<void>;
