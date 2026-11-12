@@ -15,7 +15,7 @@
     "db:prepare": "node scripts/db-prepare.mjs",
     "db:reset": "node scripts/db-reset.mjs",
     "db:seed": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/ts-path-register.mjs scripts/db-seed.ts",
-    "db:reconcile": "node -e \"console.log('not built yet')\""
+    "db:reconcile": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/ts-path-register.mjs scripts/db-reconcile.ts"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "7.10.1",
