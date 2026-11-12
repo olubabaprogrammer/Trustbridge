@@ -160,6 +160,12 @@ export function AppHeader() {
                   Log in
                 </Link>
                 <Link
+                  href="/signup"
+                  className={buttonStyles({ variant: "secondary", size: "sm" })}
+                >
+                  Sign up
+                </Link>
+                <Link
                   href="/demo-login"
                   className={buttonStyles({ size: "sm" })}
                 >
@@ -302,6 +308,13 @@ export function AppHeader() {
                       onClick={() => setMenuOpen(false)}
                     >
                       Log in
+                    </Link>
+                    <Link
+                      href="/signup"
+                      className={buttonStyles({ variant: "secondary", size: "sm" })}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Sign up
                     </Link>
                     <Link
                       href="/demo-login"

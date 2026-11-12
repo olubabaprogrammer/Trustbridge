@@ -177,6 +177,38 @@ test("sets and sends the session cookie over http", async ({ page }) => {
   expect(body.user?.id).toBe("usr_seller_amara");
 });
 
+test("a real seller can sign up, log out, log in and cannot open a demo order", async ({
+  page,
+}) => {
+  const email = `real-seller-${Date.now()}@example.test`;
+  const password = "portfolio password one";
+
+  await page.goto("/signup");
+  await page.getByLabel("Your name").fill("Real Seller");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Role").selectOption("seller");
+  await page.getByLabel("Business name").fill("Real E2E Studio");
+  await page.getByLabel("Category").selectOption("fashion");
+  await page.getByLabel("Location").fill("Lagos, Nigeria");
+  await page
+    .getByLabel("Business description")
+    .fill("A real seller created by the production-mode browser test.");
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  await page.waitForURL("**/orders");
+  await page.getByRole("button", { name: "Log out" }).click();
+  await page.waitForURL("**/login");
+
+  await page.locator('input[name="email"]:visible').fill(email);
+  await page.locator('input[name="password"]:visible').fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL("**/orders");
+
+  await page.goto("/orders/ord_1003");
+  await expect(page.getByText("Order not found")).toBeVisible();
+});
+
 test("phone-width pages do not scroll horizontally at 375px", async ({
   page,
 }) => {
