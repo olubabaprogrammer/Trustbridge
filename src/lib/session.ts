@@ -50,3 +50,13 @@ export function clearSessionCookie(response: NextResponse): void {
     maxAge: 0,
   });
 }
+
+export function clearLegacyDemoCookie(response: NextResponse): void {
+  response.cookies.set("demoUserId", "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: secureCookiesEnabled(),
+    path: "/",
+    maxAge: 0,
+  });
+}

@@ -29,6 +29,15 @@ export async function GET(
     );
   }
 
+  const order = await demoStore.getOrder(dispute.orderId);
+
+  if (!order || order.realm !== user.realm) {
+    return Response.json(
+      { error: "Dispute not found.", code: "DISPUTE_NOT_FOUND" },
+      { status: 404 },
+    );
+  }
+
   if (!(await isDisputeVisible(dispute.orderId, user))) {
     return Response.json(
       { error: "You do not have access to this dispute.", code: "FORBIDDEN" },

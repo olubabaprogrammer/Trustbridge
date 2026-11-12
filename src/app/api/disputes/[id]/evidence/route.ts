@@ -31,9 +31,16 @@ export async function POST(
 
   const order = await demoStore.getOrder(dispute.orderId);
 
-  if (!order || order.realm !== user.realm) {
+  if (!order) {
     return Response.json(
       { error: "Order not found.", code: "ORDER_NOT_FOUND" },
+      { status: 404 },
+    );
+  }
+
+  if (order.realm !== user.realm) {
+    return Response.json(
+      { error: "Dispute not found.", code: "DISPUTE_NOT_FOUND" },
       { status: 404 },
     );
   }

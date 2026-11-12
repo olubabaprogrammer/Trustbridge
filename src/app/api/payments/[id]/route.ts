@@ -30,8 +30,8 @@ export async function GET(
 
   const order = await demoStore.getOrder(payment.orderId);
 
-  if (!order) {
-    return Response.json({ error: "Order not found." }, { status: 404 });
+  if (!order || order.realm !== user.realm) {
+    return Response.json({ error: "Payment not found." }, { status: 404 });
   }
 
   if (!canViewOrder(order, user)) {

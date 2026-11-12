@@ -1,4 +1,7 @@
+import { NextResponse } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { clearLegacyDemoCookie } from "@/lib/session";
 
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { authenticateRealUser } from "@/server/auth/accounts";
@@ -180,6 +183,16 @@ describe("real password and session path", () => {
     await deleteSessionToken(repository, token);
 
     expect(await resolveSessionToken(repository, token, NOW_MS)).toBeNull();
+  });
+
+  it("logout clears the legacy demoUserId cookie", () => {
+    const response = NextResponse.json({ ok: true });
+
+    clearLegacyDemoCookie(response);
+
+    const setCookie = response.headers.get("set-cookie") ?? "";
+    expect(setCookie).toContain("demoUserId=");
+    expect(setCookie.toLowerCase()).toContain("max-age=0");
   });
 
   it("does not allow a demo account through real login", async () => {

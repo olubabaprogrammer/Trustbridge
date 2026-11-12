@@ -28,12 +28,12 @@ All Block 3 pages are read-only. The only write is the demo session cookie.
 
 ### Demo session
 
-- The `demoUserId` cookie is `httpOnly`, `sameSite=lax`, path `/`, and lasts
+- The original demo cookie was `httpOnly`, `sameSite=lax`, path `/`, and lasted
   7 days.
 - `POST /api/demo-login` validates the user ID and sets the cookie;
   `POST /api/demo-logout` clears it; `GET /api/session` returns
   `{ user: User | null }`.
-- `src/lib/demoSession.ts` owns the cookie helpers, `src/api/auth.ts` calls the
+- The original demo cookie helpers lived in `src/lib/`, and `src/api/auth.ts` called the
   routes, and `CurrentUserProvider` caches the session in React context for the
   header and guards.
 - Demo login is passwordless and temporary. It is marked `MOVE TO BACKEND`.
