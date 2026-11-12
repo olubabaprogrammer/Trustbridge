@@ -31,6 +31,12 @@ export default defineConfig({
       ...process.env,
       E2E: "1",
       DATABASE_URL: "file:./.data/e2e.db",
+      APP_ORIGIN: "http://127.0.0.1:3210",
+      TRUST_PROXY: "0",
+      PAYMENT_PROVIDER: "simulated",
+      ADMIN_EMAIL: "e2e-admin@trustbridge.test",
+      ADMIN_PASSWORD: "e2e-admin-password-only",
+      ALLOW_INSECURE_COOKIES: "1",
       E2E_MODE: process.env.E2E_MODE ?? "dev",
       PAYMENT_WEBHOOK_SECRET:
         process.env.PAYMENT_WEBHOOK_SECRET ?? "trustbridge-e2e-secret",

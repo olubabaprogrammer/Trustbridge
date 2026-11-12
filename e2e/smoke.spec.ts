@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 async function signIn(page: Page, userId: string) {
   const response = await page.request.post("/api/demo-login", {
     data: { userId },
+    headers: { origin: "http://127.0.0.1:3210" },
   });
 
   expect(response.ok()).toBeTruthy();
@@ -18,7 +19,8 @@ test("home page hydrates and leaves the checking-session state", async ({
       name: "Verified commerce for small fashion businesses",
     }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Demo login" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Try the demo" })).toBeVisible();
   await expect(page.getByText("Checking session…")).toHaveCount(0);
 });
 
@@ -152,6 +154,27 @@ test("the funding checkout moves the order to in progress", async ({
     page.getByRole("heading", { name: "Bridal Party Robe Set" }),
   ).toBeVisible();
   await expect(page.getByText("In progress").first()).toBeVisible();
+});
+
+test("sets and sends the session cookie over http", async ({ page }) => {
+  const response = await page.request.post("/api/demo-login", {
+    data: { userId: "usr_seller_amara" },
+    headers: { origin: "http://127.0.0.1:3210" },
+  });
+
+  expect(response.ok()).toBeTruthy();
+
+  const cookies = await page.context().cookies();
+  const sessionCookie = cookies.find((cookie) => cookie.name === "tb_session");
+
+  expect(sessionCookie?.value).toBeTruthy();
+  expect(sessionCookie?.httpOnly).toBe(true);
+  expect(sessionCookie?.sameSite).toBe("Lax");
+
+  const session = await page.request.get("/api/session");
+  const body = (await session.json()) as { user: { id: string } | null };
+
+  expect(body.user?.id).toBe("usr_seller_amara");
 });
 
 test("phone-width pages do not scroll horizontally at 375px", async ({
