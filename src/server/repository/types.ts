@@ -139,5 +139,6 @@ export type Repository = RepositoryClient & {
    */
   transaction<T>(work: (tx: RepositoryClient) => Promise<T>): Promise<T>;
   reset(seedNow: string): Promise<void>;
+  resetDemoRealm(seedNow: string): Promise<void>;
   close(): Promise<void>;
 };

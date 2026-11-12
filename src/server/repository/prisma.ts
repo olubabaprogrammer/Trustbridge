@@ -77,7 +77,7 @@ import {
   removeDatabase,
 } from "./prisma/schema";
 import { copyPrismaDatabase } from "./prisma/templates";
-import { seedPrisma } from "./prisma/seed";
+import { seedDemoContent, seedPrisma } from "./prisma/seed";
 import { withSqliteBusyRetry } from "./retry";
 
 type Db = Prisma.TransactionClient;
@@ -1257,6 +1257,78 @@ export async function createPrismaRepository(
         await seedPrisma(client, buildSeedData(nextSeedNow));
       }
     },
+    async resetDemoRealm(nextSeedNow: string): Promise<void> {
+      await runExclusive(() =>
+        withSqliteBusyRetry(() =>
+          client.$transaction(async (tx) => {
+            const orders = await tx.order.findMany({
+              where: { realm: "demo" },
+              select: { id: true },
+            });
+            const orderIds = orders.map((order) => order.id);
+            const disputes = await tx.dispute.findMany({
+              where: { orderId: { in: orderIds } },
+              select: { id: true },
+            });
+            const disputeIds = disputes.map((dispute) => dispute.id);
+            const payments = await tx.payment.findMany({
+              where: { orderId: { in: orderIds } },
+              select: { reference: true },
+            });
+            const paymentReferences = payments.map(
+              (payment) => payment.reference,
+            );
+            const businesses = await tx.business.findMany({
+              where: { realm: "demo" },
+              select: { id: true },
+            });
+            const businessIds = businesses.map((business) => business.id);
+
+            await tx.processedPaymentEvent.deleteMany({
+              where: { paymentReference: { in: paymentReferences } },
+            });
+            await tx.sellerTrustEvent.deleteMany({
+              where: { orderId: { in: orderIds } },
+            });
+            await tx.disputeDecisionAttempt.deleteMany({
+              where: { disputeId: { in: disputeIds } },
+            });
+            await tx.disputeDecision.deleteMany({
+              where: { disputeId: { in: disputeIds } },
+            });
+            await tx.disputeEvidence.deleteMany({
+              where: { disputeId: { in: disputeIds } },
+            });
+            await tx.dispute.deleteMany({
+              where: { id: { in: disputeIds } },
+            });
+            await tx.ledgerEntry.deleteMany({
+              where: { orderId: { in: orderIds } },
+            });
+            await tx.payment.deleteMany({
+              where: { orderId: { in: orderIds } },
+            });
+            await tx.evidence.deleteMany({
+              where: { orderId: { in: orderIds } },
+            });
+            await tx.auditLogEntry.deleteMany({
+              where: { orderId: { in: orderIds } },
+            });
+            await tx.orderAgreement.deleteMany({
+              where: { orderId: { in: orderIds } },
+            });
+            await tx.order.deleteMany({
+              where: { id: { in: orderIds } },
+            });
+            await tx.sellerVerification.deleteMany({
+              where: { businessId: { in: businessIds } },
+            });
+
+            await seedDemoContent(tx, buildSeedData(nextSeedNow));
+          }),
+        ),
+      );
+    },
     async close(): Promise<void> {
       await client.$disconnect();
     },
@@ -1336,6 +1408,8 @@ export function createLazyPrismaRepository(
     repository().then((repo) => repo.transaction(work))) as never;
   methods.reset = ((nextSeedNow: string) =>
     repository().then((repo) => repo.reset(nextSeedNow))) as never;
+  methods.resetDemoRealm = ((nextSeedNow: string) =>
+    repository().then((repo) => repo.resetDemoRealm(nextSeedNow))) as never;
   methods.close = (() =>
     repository().then((repo) => repo.close())) as never;
 

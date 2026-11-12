@@ -43,6 +43,27 @@ const realBusiness: Business = {
   realm: "real",
 };
 
+const realCompletedOrder: Order = {
+  ...({
+    id: "ord_real_trigger_done",
+    reference: "TB-REAL-TRIGGER-DONE",
+    buyerId: realBuyer.id,
+    sellerId: realSeller.id,
+    businessId: realBusiness.id,
+    title: "Completed real trigger order",
+    description: "Completed trigger test order.",
+    quantity: 1,
+    totalAmountKobo: 100_000,
+    currency: "NGN",
+    status: "completed",
+    version: 1,
+    realm: "real",
+    createdAt: NOW,
+    updatedAt: NOW,
+    agreement: null,
+  } satisfies Order),
+};
+
 const realOrder: Order = {
   id: "ord_real_trigger",
   reference: "TB-REAL-TRIGGER",
@@ -71,6 +92,58 @@ beforeAll(async () => {
   await temp.repository.createBusiness(realBusiness);
   await temp.repository.setUserBusinessId(realSeller.id, realBusiness.id);
   await temp.repository.createOrder(realOrder);
+  await temp.repository.createOrder(realCompletedOrder);
+  await temp.repository.createPayment({
+    id: "pay_real_trigger",
+    orderId: realOrder.id,
+    milestoneId: null,
+    type: "funding",
+    amountKobo: 100_000,
+    currency: "NGN",
+    status: "succeeded",
+    reference: "pay_real_trigger_ref",
+    eventId: null,
+    simulated: true,
+    createdAt: NOW,
+  });
+  await temp.repository.createDispute({
+    id: "dis_real_trigger",
+    orderId: realOrder.id,
+    milestoneId: null,
+    raisedBy: realBuyer.id,
+    assignedReviewerId: null,
+    reasonCategory: "other",
+    description: "Trigger test dispute.",
+    status: "open",
+    responseDeadlineAt: NOW,
+    heldAtOpeningKobo: 0,
+    evidence: [],
+    decision: null,
+    outcome: null,
+    version: 1,
+    createdAt: NOW,
+    updatedAt: NOW,
+    resolvedAt: null,
+  });
+
+  db.prepare(
+    `INSERT INTO "LedgerEntry" ("id","paymentReference","orderId","milestoneId","type","amountKobo","idempotencyKey","createdAt") VALUES ('led_real_trigger','pay_real_trigger_ref','${realOrder.id}',NULL,'funded',1000,'ledger:real:trigger','${NOW}')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO "AuditLogEntry" ("id","orderId","actorId","actorRole","action","event","description","milestoneId","fromStatus","toStatus","reason","createdAt") VALUES ('aud_real_trigger','${realOrder.id}','${realSeller.id}','seller','order.created','send_agreement','x',NULL,NULL,NULL,NULL,'${NOW}')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO "Evidence" ("id","orderId","milestoneId","submittedBy","type","title","description","url","createdAt") VALUES ('ev_real_trigger','${realOrder.id}','mil_real','${realSeller.id}','note','x','x',NULL,'${NOW}')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO "DisputeEvidence" ("id","disputeId","orderId","milestoneId","submittedBy","submittedByRole","description","url","isClaim","createdAt") VALUES ('dev_real_trigger','dis_real_trigger','${realOrder.id}',NULL,'${realBuyer.id}','buyer','x',NULL,1,'${NOW}')`,
+  ).run();
+  db.prepare(
+    `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") VALUES ('trust_real_trigger','trust:real:trigger','${realSeller.id}','${realCompletedOrder.id}','completed','${NOW}','${NOW}','x','on_time','2026-11-01','2026-11-01','2026-11-01',1000,NULL,NULL,NULL,NULL)`,
+  ).run();
+  db.prepare(
+    `INSERT INTO "ProcessedPaymentEvent" ("eventId","paymentReference","type","amountKobo","currency","timestamp","processedAt") VALUES ('evt_real_trigger','pay_real_trigger_ref','funding.succeeded',1000,'NGN','${NOW}','${NOW}')`,
+  ).run();
 });
 
 afterAll(async () => {
@@ -123,5 +196,26 @@ const crossRealmInserts = [
 describe("direct SQL realm triggers", () => {
   it.each(crossRealmInserts)("$name rejects the insert", ({ sql, error }) => {
     expect(() => db.prepare(sql).run()).toThrow(error);
+  });
+});
+
+describe("append-only delete triggers", () => {
+  it.each([
+    "LedgerEntry",
+    "AuditLogEntry",
+    "Evidence",
+    "DisputeEvidence",
+    "ProcessedPaymentEvent",
+    "SellerTrustEvent",
+  ])("%s rejects deleting real rows", (table) => {
+    expect(() => db.prepare(`DELETE FROM "${table}"`).run()).toThrow(
+      `${table} is append-only`,
+    );
+  });
+
+  it("allows deleting demo rows", () => {
+    expect(() =>
+      db.prepare(`DELETE FROM "AuditLogEntry" WHERE "orderId" = 'ord_1001'`).run(),
+    ).not.toThrow();
   });
 });

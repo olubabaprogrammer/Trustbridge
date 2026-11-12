@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { demoLogin } from "@/api/auth";
+import { demoLogin, resetDemo } from "@/api/auth";
 import { getUsers } from "@/api/users";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
@@ -45,6 +45,8 @@ export default function DemoLoginPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [resetState, setResetState] = useState<"idle" | "working">("idle");
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,6 +98,29 @@ export default function DemoLoginPage() {
     setReloadToken((token) => token + 1);
   }
 
+  async function handleReset() {
+    if (!window.confirm("Reset all demo data? Real accounts are not affected.")) {
+      return;
+    }
+
+    setResetState("working");
+    setResetMessage(null);
+
+    try {
+      await resetDemo();
+      setResetMessage("Demo data was reset. Real accounts were not touched.");
+      setReloadToken((token) => token + 1);
+    } catch (error: unknown) {
+      setResetMessage(
+        error instanceof Error
+          ? error.message
+          : "The demo could not be reset. Try again shortly.",
+      );
+    } finally {
+      setResetState("idle");
+    }
+  }
+
   return (
     <PageContainer className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -123,7 +148,7 @@ export default function DemoLoginPage() {
 
       {status === "loading" ? (
         <Card className="text-sm text-ink-700" role="status">
-          Checking the current demo session…
+          Checking the current demo sessionâ€¦
         </Card>
       ) : null}
 
@@ -138,12 +163,32 @@ export default function DemoLoginPage() {
               switch.
             </p>
           </div>
-          <Link
-            href="/orders"
-            className={buttonStyles({ variant: "secondary", size: "sm" })}
-          >
-            Go to orders
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/orders"
+              className={buttonStyles({ variant: "secondary", size: "sm" })}
+            >
+              Go to orders
+            </Link>
+            {user.realm === "demo" ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={resetState === "working"}
+                onClick={() => {
+                  void handleReset();
+                }}
+              >
+                {resetState === "working" ? "Resetting…" : "Reset demo data"}
+              </Button>
+            ) : null}
+          </div>
+        </Card>
+      ) : null}
+
+      {resetMessage ? (
+        <Card className="border-brand-100 bg-brand-50 text-sm text-brand-700" role="status">
+          {resetMessage}
         </Card>
       ) : null}
 
@@ -155,7 +200,7 @@ export default function DemoLoginPage() {
 
       {loadState === "loading" ? (
         <Card className="text-sm text-ink-700" role="status">
-          Loading demo accounts…
+          Loading demo accountsâ€¦
         </Card>
       ) : null}
 
@@ -238,7 +283,7 @@ export default function DemoLoginPage() {
                             }}
                           >
                             {isSubmitting
-                              ? "Switching…"
+                              ? "Switchingâ€¦"
                               : isCurrent
                                 ? "Current user"
                                 : "Use this account"}
