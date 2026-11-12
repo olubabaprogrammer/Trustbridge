@@ -89,6 +89,16 @@ describe("raw migration SQL", () => {
         expect(triggerNames).toContain(`${table}_no_delete`);
       }
 
+      expect(triggerNames).toContain("SellerTrustEvent_order_guard");
+
+      const trustForeignKeys = db
+        .prepare("PRAGMA foreign_key_list('SellerTrustEvent')")
+        .all() as { table: string }[];
+      expect(trustForeignKeys.map((key) => key.table).sort()).toEqual([
+        "Dispute",
+        "Order",
+      ]);
+
       const objects = db
         .prepare(
           "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL",

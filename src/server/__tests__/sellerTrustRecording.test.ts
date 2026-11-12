@@ -116,6 +116,7 @@ describe("seller trust recording", () => {
       ],
     };
 
+    await store.createOrder(withConfirmation);
     await recordOrderCompleted(store, withConfirmation, NOW);
     await recordOrderCompleted(store, withConfirmation, NOW);
 
@@ -150,6 +151,7 @@ describe("seller trust recording", () => {
       ],
     });
 
+    await store.createOrder(order);
     await recordOrderCancelled(store, order, NOW);
 
     expect(
@@ -359,6 +361,7 @@ describe("seller trust recording", () => {
       resolvedAt: "2026-11-03T09:00:00.000Z",
     };
 
+    await store.createDispute(dispute);
     await recordDisputeOutcome(store, dispute, NOW);
 
     expect(

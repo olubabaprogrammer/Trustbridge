@@ -7,12 +7,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ValidatedOrderAgreement } from "../../domain/orderAgreement";
 import { transition } from "../../domain/orderStateMachine";
 import {
+  makeAuditEntry,
   makeOrder,
   NOW,
   sellerActor,
 } from "../../domain/__tests__/fixtures";
 import type { PaymentLedgerEntry, User } from "../../types";
 import { applyAgreementEdit, buildDraftOrder } from "../orderDrafts";
+import { buildCompletionEvent } from "../sellerTrust";
 import { closeAllDemoStores, createDemoStore, type DemoStore } from "../store";
 
 const seller: User = {
@@ -122,21 +124,42 @@ describe("demo store", () => {
   });
 
   it("appends trust events and ignores duplicate source keys", async () => {
-    const event = {
-      id: "trust_test_1",
+    const order = makeOrder({
+      id: "ord_test_trust",
       sellerId: "usr_seller_amara",
-      kind: "completed" as const,
-      orderId: "ord_test_trust",
-      occurredAt: NOW,
-      recordedAt: NOW,
-      sourceKey: "order:ord_test_trust:completed",
-      note: "Recorded for store test coverage.",
-      timing: "on_time" as const,
-      deadlineDate: "2026-10-01",
-      deliveredDate: "2026-09-30",
-      completedDate: "2026-10-01",
-      orderValueKobo: 7_500_000,
-    };
+      buyerId: "usr_buyer_chiamaka",
+      status: "completed",
+      auditLog: [
+        makeAuditEntry({
+          id: "aud_test_trust_delivered",
+          orderId: "ord_test_trust",
+          actorId: "usr_seller_amara",
+          actorRole: "seller",
+          action: "delivery.marked",
+          event: "mark_delivered",
+          description: "Seller marked delivery.",
+          createdAt: "2026-10-30T09:00:00.000Z",
+        }),
+        makeAuditEntry({
+          id: "aud_test_trust_confirmed",
+          orderId: "ord_test_trust",
+          actorId: "usr_buyer_chiamaka",
+          actorRole: "buyer",
+          action: "delivery.confirmed",
+          event: "confirm_delivery",
+          description: "Buyer confirmed delivery.",
+          createdAt: "2026-10-31T09:00:00.000Z",
+        }),
+      ],
+    });
+    await store.createOrder(order);
+    const event = buildCompletionEvent(order, NOW);
+
+    expect(event).not.toBeNull();
+
+    if (!event) {
+      return;
+    }
 
     const first = await store.appendSellerTrustEvent(event);
     const second = await store.appendSellerTrustEvent({
@@ -146,7 +169,7 @@ describe("demo store", () => {
 
     expect(first.appended).toBe(true);
     expect(second.appended).toBe(false);
-    expect(second.event.id).toBe("trust_test_1");
+    expect(second.event.id).toBe(event.id);
     expect(
       (await store.getSellerTrustEvents()).filter(
         (item) => item.sourceKey === event.sourceKey,
@@ -154,8 +177,8 @@ describe("demo store", () => {
     ).toHaveLength(1);
     expect(
       (
-        await store.getSellerTrustEventsBySellerId("usr_seller_amara")
-      ).filter((item) => item.orderId === "ord_test_trust"),
+        await store.getSellerTrustEventsBySellerId(order.sellerId)
+      ).filter((item) => item.orderId === order.id),
     ).toHaveLength(1);
   });
 

@@ -132,22 +132,27 @@ describe("seller profile resolved-outcome journeys", () => {
       orderValueKobo: 1_000_000,
     };
 
-    expect((await demoStore.appendSellerTrustEvent(tampered)).appended).toBe(true);
-    expect((await demoStore.appendSellerTrustEvent(tampered)).appended).toBe(false);
+    await expect(
+      demoStore.appendSellerTrustEvent(tampered),
+    ).rejects.toMatchObject({
+      code: "REPOSITORY_CONSTRAINT_VIOLATION",
+      resource: "seller trust event",
+    });
+    await expect(
+      demoStore.appendSellerTrustEvent(tampered),
+    ).rejects.toMatchObject({
+      code: "REPOSITORY_CONSTRAINT_VIOLATION",
+      resource: "seller trust event",
+    });
 
     const after = await publicProfile("biz_amara");
     expect(after.statistics.completedCount).toBe(
-      before.statistics.completedCount + 1,
+      before.statistics.completedCount,
     );
 
     const record = await trackRecord(amara);
     expect(
       record.events.find((event) => event.id === "trust_tampered"),
-    ).toMatchObject({
-      orderReference: null,
-      orderTitle: null,
-      orderValueKobo: null,
-      countedInPublicStats: true,
-    });
+    ).toBeUndefined();
   });
 });

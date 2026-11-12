@@ -6,6 +6,11 @@ import { Prisma } from "@prisma/client";
 
 import { buildSeedData } from "./seedData";
 import {
+  buildCancellationEvent,
+  buildCompletionEvent,
+  buildDisputeEvent,
+} from "@/server/sellerTrust";
+import {
   ConstraintViolationError,
   NestedTransactionError,
   NotFoundError,
@@ -86,6 +91,37 @@ function isUniqueError(
 
 function disputeAttemptId(disputeId: string): string {
   return `att_${disputeId}`;
+}
+
+const TRUST_EVENT_DATA_FIELDS = [
+  "sourceKey",
+  "sellerId",
+  "orderId",
+  "kind",
+  "occurredAt",
+  "note",
+  "timing",
+  "deadlineDate",
+  "deliveredDate",
+  "completedDate",
+  "orderValueKobo",
+  "cancelledBy",
+  "fromStatus",
+  "disputeId",
+  "outcome",
+] as const;
+
+function sameTrustEventData(
+  expected: SellerTrustEvent,
+  actual: SellerTrustEvent,
+): boolean {
+  return TRUST_EVENT_DATA_FIELDS.every((field) => {
+    const expectedValue =
+      (expected as Record<string, unknown>)[field] ?? null;
+    const actualValue = (actual as Record<string, unknown>)[field] ?? null;
+
+    return expectedValue === actualValue;
+  });
 }
 
 function assertPositive(
@@ -183,6 +219,74 @@ export async function createPrismaRepository(
       }
 
       return attempt;
+    }
+
+    async function expectedSellerTrustEvent(
+      db: Db,
+      event: SellerTrustEvent,
+    ): Promise<SellerTrustEvent> {
+      const orderRow = await readOrder(db, event.orderId);
+
+      if (!orderRow) {
+        throw new ConstraintViolationError(
+          "seller trust event",
+          `order "${event.orderId}" does not exist`,
+        );
+      }
+
+      const order = mapOrder(orderRow);
+
+      if (event.kind === "dispute") {
+        if (!event.disputeId) {
+          throw new ConstraintViolationError(
+            "seller trust event",
+            "a dispute event requires a disputeId",
+          );
+        }
+
+        const disputeRow = await readDispute(db, event.disputeId);
+
+        if (!disputeRow) {
+          throw new ConstraintViolationError(
+            "seller trust event",
+            `dispute "${event.disputeId}" does not exist`,
+          );
+        }
+
+        const dispute = mapDispute(disputeRow);
+
+        if (dispute.orderId !== order.id) {
+          throw new ConstraintViolationError(
+            "seller trust event",
+            "the dispute does not belong to the event order",
+          );
+        }
+
+        const expected = buildDisputeEvent(dispute, order, event.recordedAt);
+
+        if (!expected) {
+          throw new ConstraintViolationError(
+            "seller trust event",
+            "the dispute has no recorded decision",
+          );
+        }
+
+        return expected;
+      }
+
+      const expected =
+        event.kind === "completed"
+          ? buildCompletionEvent(order, event.recordedAt)
+          : buildCancellationEvent(order, event.recordedAt);
+
+      if (!expected) {
+        throw new ConstraintViolationError(
+          "seller trust event",
+          `order "${event.orderId}" has no recorded ${event.kind} outcome`,
+        );
+      }
+
+      return expected;
     }
 
     return {
@@ -828,44 +932,87 @@ export async function createPrismaRepository(
           });
 
           if (existing) {
-            return { event: mapTrustEvent(existing), appended: false };
+            const mapped = mapTrustEvent(existing);
+
+            if (sameTrustEventData(mapped, event)) {
+              return { event: mapped, appended: false };
+            }
+
+            throw new UniqueConflictError(
+              "seller trust event",
+              "sourceKey",
+              event.sourceKey,
+            );
           }
 
-          const row = await db.sellerTrustEvent.create({
-            data: {
-              id: event.id,
-              sourceKey: event.sourceKey,
-              sellerId: event.sellerId,
-              orderId: event.orderId,
-              kind: event.kind,
-              occurredAt: event.occurredAt,
-              recordedAt: event.recordedAt,
-              note: event.note,
-              timing: event.kind === "completed" ? event.timing : null,
-              deadlineDate:
-                event.kind === "completed" ? event.deadlineDate : null,
-              deliveredDate:
-                event.kind === "completed" ? event.deliveredDate : null,
-              completedDate:
-                event.kind === "completed" ? event.completedDate : null,
-              orderValueKobo:
-                event.kind === "completed"
-                  ? toKobo(
-                      event.orderValueKobo,
-                      "seller trust event",
-                      "orderValueKobo",
-                    )
-                  : null,
-              cancelledBy:
-                event.kind === "cancelled" ? event.cancelledBy : null,
-              fromStatus:
-                event.kind === "cancelled" ? event.fromStatus : null,
-              disputeId: event.kind === "dispute" ? event.disputeId : null,
-              outcome: event.kind === "dispute" ? event.outcome : null,
-            },
-          });
+          const expected = await expectedSellerTrustEvent(db, event);
 
-          return { event: mapTrustEvent(row), appended: true };
+          if (!sameTrustEventData(expected, event)) {
+            throw new ConstraintViolationError(
+              "seller trust event",
+              "the event does not match the recorded order outcome",
+            );
+          }
+
+          try {
+            const row = await db.sellerTrustEvent.create({
+              data: {
+                id: event.id,
+                sourceKey: event.sourceKey,
+                sellerId: event.sellerId,
+                orderId: event.orderId,
+                kind: event.kind,
+                occurredAt: event.occurredAt,
+                recordedAt: event.recordedAt,
+                note: event.note,
+                timing: event.kind === "completed" ? event.timing : null,
+                deadlineDate:
+                  event.kind === "completed" ? event.deadlineDate : null,
+                deliveredDate:
+                  event.kind === "completed" ? event.deliveredDate : null,
+                completedDate:
+                  event.kind === "completed" ? event.completedDate : null,
+                orderValueKobo:
+                  event.kind === "completed"
+                    ? toKobo(
+                        event.orderValueKobo,
+                        "seller trust event",
+                        "orderValueKobo",
+                      )
+                    : null,
+                cancelledBy:
+                  event.kind === "cancelled" ? event.cancelledBy : null,
+                fromStatus:
+                  event.kind === "cancelled" ? event.fromStatus : null,
+                disputeId: event.kind === "dispute" ? event.disputeId : null,
+                outcome: event.kind === "dispute" ? event.outcome : null,
+              },
+            });
+
+            return { event: mapTrustEvent(row), appended: true };
+          } catch (error) {
+            if (!isUniqueError(error)) {
+              throw error;
+            }
+
+            const raced = await db.sellerTrustEvent.findUnique({
+              where: { sourceKey: event.sourceKey },
+            });
+
+            if (raced) {
+              const mapped = mapTrustEvent(raced);
+
+              if (sameTrustEventData(mapped, event)) {
+                return { event: mapped, appended: false };
+              }
+            }
+
+            throw new UniqueConflictError(
+              "seller trust event",
+              raced ? "sourceKey" : "id",
+              raced ? event.sourceKey : event.id,
+            );
+          }
         });
       },
       async getVerifications(): Promise<SellerVerification[]> {

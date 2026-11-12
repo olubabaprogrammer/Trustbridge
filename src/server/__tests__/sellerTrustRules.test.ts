@@ -166,6 +166,7 @@ describe("approved seller trust rules", () => {
     "records exactly one completed event for a %s completion",
     async (label, timing) => {
       const order = completedOrder(label);
+      await store.createOrder(order);
 
       await recordOrderCompleted(store, order, NOW);
       await recordOrderCompleted(store, order, NOW);
@@ -189,6 +190,7 @@ describe("approved seller trust rules", () => {
         event: "cancel_order",
       });
 
+      await store.createOrder(order);
       await recordOrderCancelled(store, order, NOW);
       await recordOrderCancelled(store, order, NOW);
 
@@ -210,6 +212,7 @@ describe("approved seller trust rules", () => {
       fromStatus: "awaiting_acceptance",
     });
 
+    await store.createOrder(order);
     await recordOrderCancelled(store, order, NOW);
     await recordOrderCancelled(store, order, NOW);
 
@@ -232,6 +235,7 @@ describe("approved seller trust rules", () => {
       });
       await store.createOrder(order);
       const dispute = disputeFor(order, outcome);
+      await store.createDispute(dispute);
 
       await recordDisputeOutcome(store, dispute, NOW);
       await recordDisputeOutcome(store, dispute, NOW);
@@ -250,6 +254,7 @@ describe("approved seller trust rules", () => {
     const order = makeOrder({ id: "ord_withdrawn", status: "in_progress" });
     await store.createOrder(order);
     const dispute = disputeFor(order, "withdrawn");
+    await store.createDispute(dispute);
 
     await recordDisputeOutcome(store, dispute, NOW);
     await recordDisputeOutcome(store, dispute, NOW);

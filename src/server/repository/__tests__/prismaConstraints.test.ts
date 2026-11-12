@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { buildCompletionEvent } from "@/server/sellerTrust";
 import type { Dispute, Order, PaymentRecord } from "@/types";
 import type { Repository } from "../types";
 import { openReadOnlyDatabase } from "../prisma/schema";
@@ -208,7 +209,7 @@ beforeAll(async () => {
     `INSERT INTO "ProcessedPaymentEvent" ("eventId","paymentReference","type","amountKobo","currency","timestamp","processedAt") VALUES ('evt_trigger','ref','funding.succeeded',1,'NGN','${ISO}','${ISO}')`,
   ).run();
   db.prepare(
-    `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") VALUES ('trust_trigger','trust:trigger','s','o','completed','${ISO}','${ISO}','x','on_time','2026-11-01','2026-11-01','2026-11-01',1,NULL,NULL,NULL,NULL)`,
+    `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") SELECT 'trust_trigger','trust:trigger',"sellerId","id",'completed','${ISO}','${ISO}','x','on_time','2026-11-01','2026-11-01','2026-11-01',1,NULL,NULL,NULL,NULL FROM "Order" LIMIT 1`,
   ).run();
 });
 
@@ -454,27 +455,27 @@ const checks: CheckCase[] = [
   },
   {
     name: "SellerTrustEvent_kind_check",
-    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") VALUES ('trust_bad_kind','trust:bad:kind','s','o','refunded','${ISO}','${ISO}','x',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)`,
+    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") SELECT 'trust_bad_kind','trust:bad:kind',"sellerId","id",'refunded','${ISO}','${ISO}','x',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL FROM "Order" LIMIT 1`,
   },
   {
     name: "SellerTrustEvent_timing_check",
-    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") VALUES ('trust_bad_timing','trust:bad:timing','s','o','completed','${ISO}','${ISO}','x','early',NULL,NULL,NULL,1,NULL,NULL,NULL,NULL)`,
+    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") SELECT 'trust_bad_timing','trust:bad:timing',"sellerId","id",'completed','${ISO}','${ISO}','x','early',NULL,NULL,NULL,1,NULL,NULL,NULL,NULL FROM "Order" LIMIT 1`,
   },
   {
     name: "SellerTrustEvent_cancelledBy_check",
-    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") VALUES ('trust_bad_by','trust:bad:by','s','o','cancelled','${ISO}','${ISO}','x',NULL,NULL,NULL,NULL,NULL,'reviewer','draft',NULL,NULL)`,
+    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") SELECT 'trust_bad_by','trust:bad:by',"sellerId","id",'cancelled','${ISO}','${ISO}','x',NULL,NULL,NULL,NULL,NULL,'reviewer','draft',NULL,NULL FROM "Order" LIMIT 1`,
   },
   {
     name: "SellerTrustEvent_fromStatus_check",
-    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") VALUES ('trust_bad_from','trust:bad:from','s','o','cancelled','${ISO}','${ISO}','x',NULL,NULL,NULL,NULL,NULL,'buyer','pending',NULL,NULL)`,
+    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") SELECT 'trust_bad_from','trust:bad:from',"sellerId","id",'cancelled','${ISO}','${ISO}','x',NULL,NULL,NULL,NULL,NULL,'buyer','pending',NULL,NULL FROM "Order" LIMIT 1`,
   },
   {
     name: "SellerTrustEvent_outcome_check",
-    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") VALUES ('trust_bad_outcome','trust:bad:outcome','s','o','dispute','${ISO}','${ISO}','x',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'d','nope')`,
+    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") SELECT 'trust_bad_outcome','trust:bad:outcome',"sellerId","id",'dispute','${ISO}','${ISO}','x',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'dis_check_decision','nope' FROM "Order" WHERE "id" = 'ord_check_decision'`,
   },
   {
     name: "SellerTrustEvent_orderValueKobo_check",
-    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") VALUES ('trust_bad_value','trust:bad:value','s','o','completed','${ISO}','${ISO}','x',NULL,NULL,NULL,NULL,-1,NULL,NULL,NULL,NULL)`,
+    sql: `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") SELECT 'trust_bad_value','trust:bad:value',"sellerId","id",'completed','${ISO}','${ISO}','x',NULL,NULL,NULL,NULL,-1,NULL,NULL,NULL,NULL FROM "Order" LIMIT 1`,
   },
   {
     name: "SellerVerificationCheck_name_check",
@@ -534,6 +535,171 @@ const appendOnlyTables = [
   "ProcessedPaymentEvent",
   "SellerTrustEvent",
 ];
+
+describe("Prisma seller trust backstop", () => {
+  async function completedOrder() {
+    const existing = await repository.getOrder("ord_trust_repo");
+
+    if (existing) {
+      return existing;
+    }
+
+    const order = makeOrder("ord_trust_repo", 100_000, {
+      status: "completed",
+      auditLog: [
+        {
+          id: "aud_trust_mark",
+          orderId: "ord_trust_repo",
+          actorId: "usr_seller",
+          actorRole: "seller",
+          action: "delivery.marked",
+          event: "mark_delivered",
+          description: "Seller marked delivery.",
+          milestoneId: null,
+          fromStatus: "in_progress",
+          toStatus: "awaiting_delivery",
+          createdAt: "2026-11-10T09:00:00.000Z",
+        },
+        {
+          id: "aud_trust_confirm",
+          orderId: "ord_trust_repo",
+          actorId: "usr_buyer",
+          actorRole: "buyer",
+          action: "delivery.confirmed",
+          event: "confirm_delivery",
+          description: "Buyer confirmed delivery.",
+          milestoneId: null,
+          fromStatus: "awaiting_delivery",
+          toStatus: "completed",
+          createdAt: "2026-11-11T09:00:00.000Z",
+        },
+      ],
+    });
+
+    await repository.createOrder(order);
+    return order;
+  }
+
+  function trustInsertSql(values: {
+    id: string;
+    sourceKey: string;
+    sellerId: string;
+    orderId: string;
+    kind?: "completed" | "dispute";
+    disputeId: string | null;
+    outcome: string | null;
+  }): string {
+    const disputeId = values.disputeId
+      ? `'${values.disputeId}'`
+      : "NULL";
+    const outcome = values.outcome ? `'${values.outcome}'` : "NULL";
+
+    return `INSERT INTO "SellerTrustEvent" ("id","sourceKey","sellerId","orderId","kind","occurredAt","recordedAt","note","timing","deadlineDate","deliveredDate","completedDate","orderValueKobo","cancelledBy","fromStatus","disputeId","outcome") VALUES ('${values.id}','${values.sourceKey}','${values.sellerId}','${values.orderId}','${values.kind ?? "completed"}','${ISO}','${ISO}','x','on_time','2026-11-01','2026-11-01','2026-11-01',1,NULL,NULL,${disputeId},${outcome})`;
+  }
+
+  it("returns the existing event for an identical duplicate source key", async () => {
+    const order = await completedOrder();
+    const event = buildCompletionEvent(order, ISO);
+
+    expect(event).not.toBeNull();
+
+    if (!event) {
+      return;
+    }
+
+    const first = await repository.appendSellerTrustEvent(event);
+    const second = await repository.appendSellerTrustEvent(event);
+
+    expect(first.appended).toBe(true);
+    expect(second.appended).toBe(false);
+    expect(second.event.id).toBe(first.event.id);
+  });
+
+  it("rejects a reused source key with different event data", async () => {
+    const order = await completedOrder();
+    const event = buildCompletionEvent(order, ISO);
+
+    expect(event).not.toBeNull();
+
+    if (!event) {
+      return;
+    }
+
+    await repository.appendSellerTrustEvent(event);
+
+    await expect(
+      repository.appendSellerTrustEvent({
+        ...event,
+        note: "Tampered duplicate.",
+      }),
+    ).rejects.toMatchObject({
+      code: "REPOSITORY_UNIQUE_CONFLICT",
+      field: "sourceKey",
+    });
+  });
+
+  it("rejects a seller that does not match the stored order", async () => {
+    const order = await completedOrder();
+    const event = buildCompletionEvent(order, ISO);
+
+    expect(event).not.toBeNull();
+
+    if (!event) {
+      return;
+    }
+
+    await expect(
+      repository.appendSellerTrustEvent({
+        ...event,
+        id: "trust_wrong_seller",
+        sourceKey: "order:ord_trust_repo:wrong-seller",
+        sellerId: "usr_wrong_seller",
+      }),
+    ).rejects.toMatchObject({
+      code: "REPOSITORY_CONSTRAINT_VIOLATION",
+      resource: "seller trust event",
+    });
+  });
+
+  it("rejects a direct completed event whose seller does not match the order", async () => {
+    await completedOrder();
+
+    expect(() =>
+      db
+        .prepare(
+          trustInsertSql({
+            id: "trust_direct_wrong_seller",
+            sourceKey: "direct:wrong-seller",
+            sellerId: "usr_wrong_seller",
+            orderId: "ord_trust_repo",
+            disputeId: null,
+            outcome: null,
+          }),
+        )
+        .run(),
+    ).toThrow("seller does not match order");
+  });
+
+  it("rejects a direct dispute event that belongs to another order", async () => {
+    await completedOrder();
+
+    expect(() =>
+      db
+        .prepare(
+          trustInsertSql({
+            id: "trust_direct_wrong_dispute",
+            sourceKey: "direct:wrong-dispute",
+            sellerId: "usr_seller",
+            orderId: "ord_trust_repo",
+            kind: "dispute",
+            disputeId: "dis_check_decision",
+            outcome: "buyer_upheld",
+          }),
+        )
+        .run(),
+    ).toThrow("dispute does not match order");
+  });
+});
 
 describe("Prisma append-only triggers", () => {
   it.each(
