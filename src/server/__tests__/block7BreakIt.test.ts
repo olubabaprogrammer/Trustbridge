@@ -417,13 +417,21 @@ describe("Block 7 break-it: payment events and retries", () => {
     ).toHaveLength(0);
   });
 
-  it("finishes the save on retry without moving money twice", async () => {
+  it("rolls back the refund when the order save fails and retries once", async () => {
     const disputeId = await readyCase();
+    const originalTransaction = demoStore.transaction.bind(demoStore);
     const spy = vi
-      .spyOn(demoStore, "updateOrder")
-      .mockImplementationOnce(() => {
-        throw new Error("forced order save failure");
-      });
+      .spyOn(demoStore, "transaction")
+      .mockImplementationOnce(async (work) =>
+        originalTransaction(async (tx) =>
+          work({
+            ...tx,
+            updateOrder: async () => {
+              throw new Error("forced order save failure");
+            },
+          } as typeof tx),
+        ),
+      );
 
     const first = await decide(disputeId, {
       action: "refund",
@@ -439,7 +447,21 @@ describe("Block 7 break-it: payment events and retries", () => {
       (await getOrderPaymentLedger(ORDER_ID)).entries.filter(
         (entry) => entry.type === "refunded",
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
+    expect((await getOrderPaymentLedger(ORDER_ID)).summary.heldKobo).toBe(
+      6_000_000,
+    );
+    expect((await demoStore.getOrder(ORDER_ID))?.status).toBe("disputed");
+    expect((await demoStore.getDispute(disputeId))?.status).toBe(
+      "under_review",
+    );
+    expect(
+      (await demoStore.getDispute(disputeId))?.decision ?? null,
+    ).toBeNull();
+    expect(
+      (await demoStore.getDispute(disputeId))?.pendingDecision ?? null,
+    ).toBeNull();
+    expect(await demoStore.getDisputeDecisionAttempt(disputeId)).toBeNull();
 
     spy.mockRestore();
 

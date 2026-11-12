@@ -77,6 +77,15 @@
   stale or malformed files are reseeded) and can be reset via
   `POST /api/dev/reset`. Replace with the real database (Prisma + SQLite) in
   Block 9.
+- **Dispute decisions are atomic:** `decideDispute` runs one transaction that
+  re-reads and revalidates the dispute and order, saves the attempt and each
+  finished leg, moves the money, appends the audit and trust event, and writes
+  the final order and dispute. A failed leg rolls all of it back, so a retry
+  starts from a clean state. The in-memory `pendingDecision` snapshot and the
+  `DisputeDecisionAttempt` / `DisputeDecisionLeg` tables are retained for
+  compatibility with an asynchronous real provider in Block 10: an external
+  provider may finish one leg after the request returns, so the stored
+  attempt and legs remain the source of truth for resuming that work.
 
 ## Project structure
 

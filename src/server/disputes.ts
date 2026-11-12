@@ -1,6 +1,7 @@
 import { demoStore } from "@/server/store";
 import { getOrderPaymentLedger, paymentProvider } from "@/server/payments";
 import { createPaymentLedger } from "@/server/payments/ledger";
+import type { RepositoryClient } from "@/server/repository/types";
 import { recordDisputeOutcome } from "@/server/sellerTrust";
 import { transition, type TransitionActor } from "@/domain/orderStateMachine";
 import { canViewOrder } from "@/server/orderAccess";
@@ -66,8 +67,11 @@ export async function getHeldKobo(orderId: string): Promise<number> {
   return (await getOrderPaymentLedger(orderId)).summary.heldKobo;
 }
 
-export async function getResponderId(dispute: Dispute): Promise<string> {
-  const order = await demoStore.getOrder(dispute.orderId);
+export async function getResponderId(
+  dispute: Dispute,
+  store: RepositoryClient = demoStore,
+): Promise<string> {
+  const order = await store.getOrder(dispute.orderId);
 
   if (!order) {
     return dispute.raisedBy;
@@ -76,8 +80,11 @@ export async function getResponderId(dispute: Dispute): Promise<string> {
   return dispute.raisedBy === order.buyerId ? order.sellerId : order.buyerId;
 }
 
-export async function hasResponderEvidence(dispute: Dispute): Promise<boolean> {
-  const responderId = await getResponderId(dispute);
+export async function hasResponderEvidence(
+  dispute: Dispute,
+  store: RepositoryClient = demoStore,
+): Promise<boolean> {
+  const responderId = await getResponderId(dispute, store);
 
   return dispute.evidence.some((item) => item.submittedBy === responderId);
 }
@@ -86,6 +93,7 @@ export async function canReviewerDecide(
   dispute: Dispute,
   reviewerId: string,
   now: string,
+  store: RepositoryClient = demoStore,
 ): Promise<boolean> {
   if (dispute.status !== "under_review") {
     return false;
@@ -95,7 +103,7 @@ export async function canReviewerDecide(
     return false;
   }
 
-  if (await hasResponderEvidence(dispute)) {
+  if (await hasResponderEvidence(dispute, store)) {
     return true;
   }
 
@@ -513,337 +521,344 @@ export async function decideDispute({
   explanation: string;
   now: string;
 }): Promise<DecideDisputeResult> {
-  const dispute = await demoStore.getDispute(disputeId);
+  try {
+    return await demoStore.transaction(async (tx) => {
+      const dispute = await tx.getDispute(disputeId);
 
-  if (!dispute) {
-    return { ok: false, code: "DISPUTE_NOT_FOUND", message: "Dispute not found." };
-  }
-
-  if (isDisputeDecided(dispute)) {
-    const decidedAt =
-      dispute.decision?.decidedAt ?? dispute.resolvedAt ?? dispute.createdAt;
-
-    return {
-      ok: false,
-      code: "DISPUTE_ALREADY_DECIDED",
-      message: `This dispute was already decided on ${formatDate(decidedAt)}. Decisions are final.`,
-    };
-  }
-
-  if (dispute.status !== "under_review") {
-    return { ok: false, code: "DISPUTE_NOT_UNDER_REVIEW", message: "Only a dispute under review can be decided." };
-  }
-
-  if (dispute.assignedReviewerId !== reviewerId) {
-    return { ok: false, code: "DISPUTE_REVIEWER_MISMATCH", message: "Only the reviewer assigned to this dispute can decide." };
-  }
-
-  const order = await demoStore.getOrder(dispute.orderId);
-
-  if (!order) {
-    return { ok: false, code: "ORDER_NOT_FOUND", message: "Order not found." };
-  }
-
-  if (order.buyerId === reviewerId || order.sellerId === reviewerId) {
-    return {
-      ok: false,
-      code: "ACTOR_NOT_PARTY",
-      message: "A buyer or seller on this order cannot decide their own dispute.",
-    };
-  }
-
-  if (!(await canReviewerDecide(dispute, reviewerId, now))) {
-    return {
-      ok: false,
-      code: "DISPUTE_RESPONSE_DEADLINE_PENDING",
-      message: "The other party must submit evidence or the response deadline must pass before a decision can be made.",
-    };
-  }
-
-  const trimmedExplanation = explanation.trim();
-
-  if (trimmedExplanation.length === 0) {
-    return {
-      ok: false,
-      code: "DISPUTE_EXPLANATION_REQUIRED",
-      message: "A written decision explanation is required (1 to 2000 characters).",
-    };
-  }
-
-  if (trimmedExplanation.length > 2000) {
-    return {
-      ok: false,
-      code: "DISPUTE_EXPLANATION_TOO_LONG",
-      message: `The decision explanation must be 2000 characters or fewer; this one is ${trimmedExplanation.length}.`,
-    };
-  }
-
-  const outcome = decisionOutcome(action);
-  let progress = dispute.pendingDecision ?? null;
-
-  if (progress) {
-    const requestedReleaseKobo =
-      action === "release"
-        ? amountKobo
-        : action === "split"
-          ? (releaseKobo ?? null)
-          : null;
-    const requestedRefundKobo =
-      action === "refund"
-        ? amountKobo
-        : action === "split"
-          ? (refundKobo ?? null)
-          : null;
-
-    if (
-      !sameStartedDecision(progress, {
-        reviewerId,
-        outcome,
-        amountKobo,
-        releaseKobo: requestedReleaseKobo,
-        refundKobo: requestedRefundKobo,
-        explanation: trimmedExplanation,
-      })
-    ) {
-      return {
-        ok: false,
-        code: "DISPUTE_DECISION_IN_PROGRESS",
-        message:
-          "A different decision for this dispute is already in progress. Retry the original decision or contact support.",
-      };
-    }
-  } else {
-    if (!Number.isSafeInteger(amountKobo) || amountKobo <= 0) {
-      return {
-        ok: false,
-        code: "DISPUTE_AMOUNT_MISMATCH",
-        message: "Decision amounts must be positive whole kobo.",
-      };
-    }
-
-    const heldKobo = await getHeldKobo(dispute.orderId);
-
-    if (action === "split") {
-      const releaseValue = releaseKobo as number;
-      const refundValue = refundKobo as number;
-
-      if (
-        !Number.isSafeInteger(releaseValue) ||
-        !Number.isSafeInteger(refundValue) ||
-        releaseValue < 0 ||
-        refundValue < 0
-      ) {
-        return {
-          ok: false,
-          code: "DISPUTE_AMOUNT_MISMATCH",
-          message: "A split requires whole-kobo release and refund amounts.",
-        };
+      if (!dispute) {
+        throw new DisputeOperationAbort(
+          "DISPUTE_NOT_FOUND",
+          "Dispute not found.",
+        );
       }
 
-      if (releaseValue + refundValue !== heldKobo) {
-        return {
-          ok: false,
-          code: "DISPUTE_AMOUNT_MISMATCH",
-          message: `The split must add up to the held balance of ${heldKobo} kobo; release plus refund was ${releaseValue + refundValue} kobo.`,
-        };
+      if (isDisputeDecided(dispute)) {
+        const decidedAt =
+          dispute.decision?.decidedAt ?? dispute.resolvedAt ?? dispute.createdAt;
+
+        throw new DisputeOperationAbort(
+          "DISPUTE_ALREADY_DECIDED",
+          `This dispute was already decided on ${formatDate(decidedAt)}. Decisions are final.`,
+        );
       }
-    } else if (amountKobo !== heldKobo) {
-      return {
-        ok: false,
-        code: "DISPUTE_AMOUNT_MISMATCH",
-        message: `This dispute holds ${heldKobo} kobo, not ${amountKobo} kobo.`,
-      };
-    }
 
-    const releaseAmount =
-      action === "release"
-        ? amountKobo
-        : action === "split"
-          ? (releaseKobo as number)
-          : null;
-    const refundAmount =
-      action === "refund"
-        ? amountKobo
-        : action === "split"
-          ? (refundKobo as number)
-          : null;
+      if (dispute.status !== "under_review") {
+        throw new DisputeOperationAbort(
+          "DISPUTE_NOT_UNDER_REVIEW",
+          "Only a dispute under review can be decided.",
+        );
+      }
 
-    progress = {
-      outcome,
-      amountKobo,
-      releaseKobo: releaseAmount,
-      refundKobo: refundAmount,
-      explanation: trimmedExplanation,
-      reviewerId,
-      startedAt: now,
-      releaseLeg:
-        releaseAmount !== null && releaseAmount > 0
-          ? {
-              reference: `pay_dispute_${disputeId}_release`,
-              idempotencyKey: `dispute:${disputeId}:release`,
-              amountKobo: releaseAmount,
-              done: false,
-            }
-          : null,
-      refundLeg:
-        refundAmount !== null && refundAmount > 0
-          ? {
-              reference: `pay_refund_${disputeId}`,
-              idempotencyKey: `dispute:${disputeId}:refund`,
-              amountKobo: refundAmount,
-              done: false,
-            }
-          : null,
-    };
-  }
+      if (dispute.assignedReviewerId !== reviewerId) {
+        throw new DisputeOperationAbort(
+          "DISPUTE_REVIEWER_MISMATCH",
+          "Only the reviewer assigned to this dispute can decide.",
+        );
+      }
 
-  let currentDispute = await demoStore.updateDispute(
-    {
-      ...dispute,
-      pendingDecision: progress,
-    },
-    dispute.version,
-  );
+      const order = await tx.getOrder(dispute.orderId);
 
-  if (progress.releaseLeg && !progress.releaseLeg.done) {
-    const leg = progress.releaseLeg;
-    const release = await paymentProvider.releaseDisputeFunds({
-      disputeId,
-      reviewerId,
-      amountKobo: leg.amountKobo,
-      reference: leg.reference,
-      idempotencyKey: leg.idempotencyKey,
-      allowPartial: action === "split",
-    });
+      if (!order) {
+        throw new DisputeOperationAbort(
+          "ORDER_NOT_FOUND",
+          "Order not found.",
+        );
+      }
 
-    if (!release.ok) {
-      return { ok: false, code: release.code, message: release.message };
-    }
+      if (order.buyerId === reviewerId || order.sellerId === reviewerId) {
+        throw new DisputeOperationAbort(
+          "ACTOR_NOT_PARTY",
+          "A buyer or seller on this order cannot decide their own dispute.",
+        );
+      }
 
-    progress = { ...progress, releaseLeg: { ...leg, done: true } };
-    currentDispute = await demoStore.updateDispute(
-      {
-        ...currentDispute,
-        pendingDecision: progress,
-      },
-      currentDispute.version,
-    );
-  }
+      if (!(await canReviewerDecide(dispute, reviewerId, now, tx))) {
+        throw new DisputeOperationAbort(
+          "DISPUTE_RESPONSE_DEADLINE_PENDING",
+          "The other party must submit evidence or the response deadline must pass before a decision can be made.",
+        );
+      }
 
-  if (progress.refundLeg && !progress.refundLeg.done) {
-    const leg = progress.refundLeg;
-    const refund = await paymentProvider.refundDispute({
-      disputeId,
-      reviewerId,
-      amountKobo: leg.amountKobo,
-      reason: progress.explanation,
-      reference: leg.reference,
-      idempotencyKey: leg.idempotencyKey,
-      allowPartial: action === "split",
-    });
+      const trimmedExplanation = explanation.trim();
 
-    if (!refund.ok) {
-      return { ok: false, code: refund.code, message: refund.message };
-    }
+      if (trimmedExplanation.length === 0) {
+        throw new DisputeOperationAbort(
+          "DISPUTE_EXPLANATION_REQUIRED",
+          "A written decision explanation is required (1 to 2000 characters).",
+        );
+      }
 
-    progress = { ...progress, refundLeg: { ...leg, done: true } };
-    currentDispute = await demoStore.updateDispute(
-      {
-        ...currentDispute,
-        pendingDecision: progress,
-      },
-      currentDispute.version,
-    );
-  }
+      if (trimmedExplanation.length > 2000) {
+        throw new DisputeOperationAbort(
+          "DISPUTE_EXPLANATION_TOO_LONG",
+          `The decision explanation must be 2000 characters or fewer; this one is ${trimmedExplanation.length}.`,
+        );
+      }
 
-  const event =
-    action === "release"
-      ? ({ type: "resolve_dispute_release" as const, amountKobo })
-      : action === "refund"
-        ? ({ type: "resolve_dispute_refund" as const, amountKobo })
-        : ({
-            type: "resolve_dispute_split" as const,
+      const outcome = decisionOutcome(action);
+      let progress = dispute.pendingDecision ?? null;
+
+      if (progress) {
+        const requestedReleaseKobo =
+          action === "release"
+            ? amountKobo
+            : action === "split"
+              ? (releaseKobo ?? null)
+              : null;
+        const requestedRefundKobo =
+          action === "refund"
+            ? amountKobo
+            : action === "split"
+              ? (refundKobo ?? null)
+              : null;
+
+        if (
+          !sameStartedDecision(progress, {
+            reviewerId,
+            outcome,
             amountKobo,
-            releaseKobo: releaseKobo ?? 0,
-            refundKobo: refundKobo ?? 0,
-          });
+            releaseKobo: requestedReleaseKobo,
+            refundKobo: requestedRefundKobo,
+            explanation: trimmedExplanation,
+          })
+        ) {
+          throw new DisputeOperationAbort(
+            "DISPUTE_DECISION_IN_PROGRESS",
+            "A different decision for this dispute is already in progress. Retry the original decision or contact support.",
+          );
+        }
+      } else {
+        if (!Number.isSafeInteger(amountKobo) || amountKobo <= 0) {
+          throw new DisputeOperationAbort(
+            "DISPUTE_AMOUNT_MISMATCH",
+            "Decision amounts must be positive whole kobo.",
+          );
+        }
 
-  let finalOrder = order;
+        const heldKobo = (
+          await createPaymentLedger(tx).getSummary(dispute.orderId)
+        ).heldKobo;
 
-  if (order.status === "disputed") {
-    const result = transition(
-      order,
-      event,
-      { id: reviewerId, role: "reviewer" },
-      now,
-    );
+        if (action === "split") {
+          const releaseValue = releaseKobo as number;
+          const refundValue = refundKobo as number;
 
-    if (!result.ok) {
-      return { ok: false, code: result.error.code, message: result.error.message, guard: result.error.guard };
-    }
+          if (
+            !Number.isSafeInteger(releaseValue) ||
+            !Number.isSafeInteger(refundValue) ||
+            releaseValue < 0 ||
+            refundValue < 0
+          ) {
+            throw new DisputeOperationAbort(
+              "DISPUTE_AMOUNT_MISMATCH",
+              "A split requires whole-kobo release and refund amounts.",
+            );
+          }
 
-    finalOrder = result.order;
-  } else {
-    const expectedStatus = action === "refund" ? "cancelled" : "completed";
+          if (releaseValue + refundValue !== heldKobo) {
+            throw new DisputeOperationAbort(
+              "DISPUTE_AMOUNT_MISMATCH",
+              `The split must add up to the held balance of ${heldKobo} kobo; release plus refund was ${releaseValue + refundValue} kobo.`,
+            );
+          }
+        } else if (amountKobo !== heldKobo) {
+          throw new DisputeOperationAbort(
+            "DISPUTE_AMOUNT_MISMATCH",
+            `This dispute holds ${heldKobo} kobo, not ${amountKobo} kobo.`,
+          );
+        }
 
-    if (order.status !== expectedStatus) {
+        const releaseAmount =
+          action === "release"
+            ? amountKobo
+            : action === "split"
+              ? (releaseKobo as number)
+              : null;
+        const refundAmount =
+          action === "refund"
+            ? amountKobo
+            : action === "split"
+              ? (refundKobo as number)
+              : null;
+
+        progress = {
+          outcome,
+          amountKobo,
+          releaseKobo: releaseAmount,
+          refundKobo: refundAmount,
+          explanation: trimmedExplanation,
+          reviewerId,
+          startedAt: now,
+          releaseLeg:
+            releaseAmount !== null && releaseAmount > 0
+              ? {
+                  reference: `pay_dispute_${disputeId}_release`,
+                  idempotencyKey: `dispute:${disputeId}:release`,
+                  amountKobo: releaseAmount,
+                  done: false,
+                }
+              : null,
+          refundLeg:
+            refundAmount !== null && refundAmount > 0
+              ? {
+                  reference: `pay_refund_${disputeId}`,
+                  idempotencyKey: `dispute:${disputeId}:refund`,
+                  amountKobo: refundAmount,
+                  done: false,
+                }
+              : null,
+        };
+      }
+
+      let currentDispute = await tx.updateDispute(
+        {
+          ...dispute,
+          pendingDecision: progress,
+        },
+        dispute.version,
+      );
+
+      if (progress.releaseLeg && !progress.releaseLeg.done) {
+        const leg = progress.releaseLeg;
+        const release = await paymentProvider.releaseDisputeFunds({
+          disputeId,
+          reviewerId,
+          amountKobo: leg.amountKobo,
+          reference: leg.reference,
+          idempotencyKey: leg.idempotencyKey,
+          allowPartial: action === "split",
+          store: tx,
+        });
+
+        if (!release.ok) {
+          throw new DisputeOperationAbort(release.code, release.message);
+        }
+
+        progress = { ...progress, releaseLeg: { ...leg, done: true } };
+        currentDispute = await tx.updateDispute(
+          {
+            ...currentDispute,
+            pendingDecision: progress,
+          },
+          currentDispute.version,
+        );
+      }
+
+      if (progress.refundLeg && !progress.refundLeg.done) {
+        const leg = progress.refundLeg;
+        const refund = await paymentProvider.refundDispute({
+          disputeId,
+          reviewerId,
+          amountKobo: leg.amountKobo,
+          reason: progress.explanation,
+          reference: leg.reference,
+          idempotencyKey: leg.idempotencyKey,
+          allowPartial: action === "split",
+          store: tx,
+        });
+
+        if (!refund.ok) {
+          throw new DisputeOperationAbort(refund.code, refund.message);
+        }
+
+        progress = { ...progress, refundLeg: { ...leg, done: true } };
+        currentDispute = await tx.updateDispute(
+          {
+            ...currentDispute,
+            pendingDecision: progress,
+          },
+          currentDispute.version,
+        );
+      }
+
+      const event =
+        action === "release"
+          ? ({ type: "resolve_dispute_release" as const, amountKobo })
+          : action === "refund"
+            ? ({ type: "resolve_dispute_refund" as const, amountKobo })
+            : ({
+                type: "resolve_dispute_split" as const,
+                amountKobo,
+                releaseKobo: releaseKobo ?? 0,
+                refundKobo: refundKobo ?? 0,
+              });
+
+      let finalOrder = order;
+
+      if (order.status === "disputed") {
+        const result = transition(
+          order,
+          event,
+          { id: reviewerId, role: "reviewer" },
+          now,
+        );
+
+        if (!result.ok) {
+          throw new DisputeOperationAbort(
+            result.error.code,
+            result.error.message,
+            result.error.guard,
+          );
+        }
+
+        finalOrder = result.order;
+      } else {
+        const expectedStatus = action === "refund" ? "cancelled" : "completed";
+
+        if (order.status !== expectedStatus) {
+          throw new DisputeOperationAbort(
+            "INVALID_TRANSITION",
+            `Cannot save this decision because order ${order.reference} is "${order.status}".`,
+          );
+        }
+      }
+
+      const savedOrder = await tx.updateOrder(finalOrder, order.version);
+      const decision: DisputeDecision = {
+        outcome,
+        amountKobo: progress.amountKobo,
+        releaseKobo: progress.releaseKobo,
+        refundKobo: progress.refundKobo,
+        explanation: progress.explanation,
+        reviewerId: progress.reviewerId,
+        decidedAt: progress.startedAt,
+        idempotencyKey: `dispute:${disputeId}:${action}`,
+      };
+
+      const savedDispute = await tx.updateDispute(
+        {
+          ...currentDispute,
+          status: decisionStatus(action),
+          decision,
+          outcome,
+          updatedAt: now,
+          resolvedAt: progress.startedAt,
+          pendingDecision: null,
+        },
+        currentDispute.version,
+      );
+
+      await recordDisputeOutcome(tx, savedDispute, now);
+
+      return { ok: true as const, dispute: savedDispute, order: savedOrder };
+    });
+  } catch (error) {
+    if (error instanceof DisputeOperationAbort) {
       return {
         ok: false,
-        code: "INVALID_TRANSITION",
-        message: `Cannot save this decision because order ${order.reference} is "${order.status}".`,
+        code: error.code,
+        message: error.message,
+        guard: error.guard,
       };
     }
-  }
 
-  try {
-    await demoStore.updateOrder(finalOrder, order.version);
-  } catch {
     return {
       ok: false,
       code: "DISPUTE_SAVE_FAILED",
       message:
-        "The money moved, but the decision could not be saved. Retry the same decision; no money will move twice.",
+        "The decision could not be saved. Nothing was saved; retry the decision.",
     };
   }
-
-  const decision: DisputeDecision = {
-    outcome,
-    amountKobo: progress.amountKobo,
-    releaseKobo: progress.releaseKobo,
-    refundKobo: progress.refundKobo,
-    explanation: progress.explanation,
-    reviewerId: progress.reviewerId,
-    decidedAt: progress.startedAt,
-    idempotencyKey: `dispute:${disputeId}:${action}`,
-  };
-
-  let savedDispute: Dispute;
-
-  try {
-    savedDispute = await demoStore.updateDispute(
-      {
-        ...currentDispute,
-        status: decisionStatus(action),
-        decision,
-        outcome,
-        updatedAt: now,
-        resolvedAt: progress.startedAt,
-        pendingDecision: null,
-      },
-      currentDispute.version,
-    );
-  } catch {
-    return {
-      ok: false,
-      code: "DISPUTE_SAVE_FAILED",
-      message:
-        "The money moved, but the decision could not be saved. Retry the same decision; no money will move twice.",
-    };
-  }
-
-  await recordDisputeOutcome(demoStore, savedDispute, new Date().toISOString());
-
-  return { ok: true, dispute: savedDispute, order: finalOrder };
 }
 
 export async function withdrawDispute({

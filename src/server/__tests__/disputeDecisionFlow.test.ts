@@ -506,12 +506,20 @@ describe("reviewer decision flow", () => {
 });
 
 describe("decision retry safety", () => {
-  it("finishes the save on retry when money moved but the order save failed", async () => {
+  it("rolls back the refund when the order save fails", async () => {
+    const originalTransaction = demoStore.transaction.bind(demoStore);
     const spy = vi
-      .spyOn(demoStore, "updateOrder")
-      .mockImplementationOnce(() => {
-        throw new Error("forced order save failure");
-      });
+      .spyOn(demoStore, "transaction")
+      .mockImplementationOnce(async (work) =>
+        originalTransaction(async (tx) =>
+          work({
+            ...tx,
+            updateOrder: async () => {
+              throw new Error("forced order save failure");
+            },
+          } as typeof tx),
+        ),
+      );
 
     const first = await decideDispute({
       disputeId: "dis_decide",
@@ -528,8 +536,17 @@ describe("decision retry safety", () => {
       expect(first.code).toBe("DISPUTE_SAVE_FAILED");
     }
 
-    expect((await ledgerFor()).summary.refundedKobo).toBe(6_000_000);
+    expect((await ledgerFor()).summary.refundedKobo).toBe(0);
+    expect((await ledgerFor()).summary.heldKobo).toBe(6_000_000);
     expect((await demoStore.getDispute("dis_decide"))?.status).toBe("under_review");
+    expect((await demoStore.getDispute("dis_decide"))?.decision).toBeNull();
+    expect(
+      (await demoStore.getDispute("dis_decide"))?.pendingDecision ?? null,
+    ).toBeNull();
+    expect(
+      await demoStore.getDisputeDecisionAttempt("dis_decide"),
+    ).toBeNull();
+    expect(await trustFor(ORDER.id)).toHaveLength(0);
     expect((await demoStore.getOrder(ORDER.id))?.status).toBe("disputed");
 
     spy.mockRestore();
@@ -552,7 +569,7 @@ describe("decision retry safety", () => {
     expect((await ledgerFor()).summary.heldKobo).toBe(0);
   });
 
-  it("retries only the failed split leg after the first leg succeeded", async () => {
+  it("rolls back the first leg when the second leg fails", async () => {
     const refundSpy = vi
       .spyOn(paymentProvider, "refundDispute")
       .mockResolvedValueOnce({
@@ -573,14 +590,17 @@ describe("decision retry safety", () => {
     });
 
     expect(first.ok).toBe(false);
-    expect((await ledgerFor()).summary.releasedKobo).toBe(4_000_000);
+    expect((await ledgerFor()).summary.releasedKobo).toBe(0);
     expect((await ledgerFor()).summary.refundedKobo).toBe(0);
-    expect((await demoStore.getDispute("dis_decide"))?.pendingDecision?.releaseLeg?.done).toBe(
-      true,
-    );
-    expect((await demoStore.getDispute("dis_decide"))?.pendingDecision?.refundLeg?.done).toBe(
-      false,
-    );
+    expect((await ledgerFor()).summary.heldKobo).toBe(6_000_000);
+    expect(
+      (await demoStore.getDispute("dis_decide"))?.pendingDecision ?? null,
+    ).toBeNull();
+    expect(
+      await demoStore.getDisputeDecisionAttempt("dis_decide"),
+    ).toBeNull();
+    expect((await demoStore.getOrder(ORDER.id))?.status).toBe("disputed");
+    expect(await trustFor(ORDER.id)).toHaveLength(0);
 
     refundSpy.mockRestore();
 
