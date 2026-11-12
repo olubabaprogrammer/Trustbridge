@@ -1,11 +1,10 @@
 # TrustBridge — Progress
 
-**Current block:** Block 8 complete (trust profile, public/private APIs and UI,
-proof and break-it coverage). A browser smoke branch is being finished on
-`test/browser-smoke`. Block 9 is next and has not started.
-**Last updated:** 2026-11-09
-**Working branch:** `test/browser-smoke`, branched from `main` and merged with
-Block 8; not pushed.
+**Current block:** Block 10 implementation is complete on
+`block-10-accounts`; awaiting merge confirmation.
+**Last updated:** 2026-11-12
+**Working branch:** `block-10-accounts`, branched from `main` after Block 9;
+not pushed.
 
 ## Contents
 
@@ -49,8 +48,7 @@ real money" label. One category for now: fashion orders.
 - [x] **Block 8 — Trust profile:** seller track record, public trust profile,
       simulated verification badge, public and private pages, proof and
       break-it coverage.
-- [ ] **Block 9 — Database:** Prisma and SQLite replace the mock data. Next;
-      not started.
+- [x] **Block 9 — Database:** Prisma and SQLite replace the mock data.
 - [ ] **Block 10 — Production hardening:** real auth, server-side role and state
       enforcement, idempotent payment events, validation, README, final
       walkthrough.
@@ -201,6 +199,17 @@ responsive for now.
       walkthrough.
 - [ ] Run the browser smoke suite in CI or before a release.
 - [ ] Design polish, after Block 10. Keep styling simple until then.
+
+### Block 10 known limitations
+
+- No email verification, password reset, OAuth or MFA.
+- No account deletion or data export.
+- In-memory rate limiting works with one app process only.
+- Signup reveals whether an email is already registered.
+- No per-seller order limit.
+- No admin password recovery script. Change `ADMIN_PASSWORD` in the environment
+  and update the stored hash manually.
+- A real seller's public listing rule is not enforced beyond the signup notice.
 
 ## How to run the app
 
