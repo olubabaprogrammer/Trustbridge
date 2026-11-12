@@ -1,6 +1,6 @@
 import type { Order } from "@/types";
 
-export const orders: Order[] = [
+const demoOrders: Omit<Order, "realm">[] = [
   {
     id: "ord_1001",
     reference: "TB-2026-1001",
@@ -374,3 +374,8 @@ export const orders: Order[] = [
     },
   },
 ];
+
+export const orders: Order[] = demoOrders.map((order) => ({
+  ...order,
+  realm: "demo",
+}));

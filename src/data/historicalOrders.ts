@@ -290,6 +290,7 @@ function buildOne(
     currency: "NGN",
     status: "completed",
     version: 1,
+    realm: "demo",
     createdAt,
     updatedAt: completedAt,
     agreement: {
@@ -366,7 +367,10 @@ function buildOne(
 
 const built = specs.map(buildOne);
 
-export const historicalOrders: Order[] = built.map((item) => item.order);
+export const historicalOrders: Order[] = built.map((item) => ({
+  ...item.order,
+  realm: "demo",
+}));
 export const historicalPayments: PaymentRecord[] = built.flatMap(
   (item) => item.payments,
 );

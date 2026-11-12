@@ -13,8 +13,28 @@ export async function seedPrisma(
   data: DemoStoreData,
 ): Promise<void> {
   await client.$transaction(async (tx) => {
-    await tx.user.createMany({ data: data.users });
-    await tx.business.createMany({ data: data.businesses });
+    await tx.user.createMany({
+      data: data.users.map((user) => ({
+        ...user,
+        businessId: null,
+        passwordHash: null,
+      })),
+    });
+    await tx.business.createMany({
+      data: data.businesses.map((business) => ({
+        ...business,
+        realm: "demo",
+      })),
+    });
+
+    for (const user of data.users) {
+      if (user.businessId) {
+        await tx.user.update({
+          where: { id: user.id },
+          data: { businessId: user.businessId },
+        });
+      }
+    }
 
     for (const order of data.orders) {
       await tx.order.create({
@@ -35,6 +55,7 @@ export async function seedPrisma(
         eventId: payment.eventId,
         idempotencyKey: payment.idempotencyKey,
         simulated: true,
+        realm: "demo",
         createdAt: payment.createdAt,
       })),
     });
@@ -56,7 +77,10 @@ export async function seedPrisma(
 
     for (const dispute of data.disputes) {
       await tx.dispute.create({
-        data: { ...disputeCreateData(dispute), version: dispute.version },
+        data: {
+          ...disputeCreateData(dispute, "demo"),
+          version: dispute.version,
+        },
       });
     }
 

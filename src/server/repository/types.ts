@@ -1,4 +1,5 @@
 import type {
+  AuthUser,
   Business,
   Dispute,
   DisputeDecisionLeg,
@@ -7,8 +8,10 @@ import type {
   Order,
   PaymentLedgerEntry,
   PaymentRecord,
+  Realm,
   SellerTrustEvent,
   SellerVerification,
+  SessionRecord,
   User,
 } from "@/types";
 
@@ -39,15 +42,35 @@ export type ReconcileSnapshot = {
   decisionAttempts: DisputeDecisionAttempt[];
 };
 
+export type SessionWithUser = {
+  session: SessionRecord;
+  user: User;
+};
+
 export type RepositoryClient = {
   getUsers(): Promise<User[]>;
+  getUser(id: string): Promise<User | null>;
+  getUserByEmail(email: string, realm: Realm): Promise<User | null>;
+  getAuthUserByEmail(email: string, realm: Realm): Promise<AuthUser | null>;
+  getAuthUserById(id: string): Promise<AuthUser | null>;
+  createUser(user: User, passwordHash: string | null): Promise<User>;
+  setUserBusinessId(userId: string, businessId: string): Promise<void>;
+  setUserPasswordHash(userId: string, passwordHash: string): Promise<void>;
+
   getBusinesses(): Promise<Business[]>;
   getBusiness(id: string): Promise<Business | null>;
+  createBusiness(business: Business): Promise<Business>;
 
   getOrders(): Promise<Order[]>;
   getOrder(id: string): Promise<Order | null>;
   createOrder(order: Order): Promise<Order>;
   updateOrder(order: Order, expectedVersion: number): Promise<Order>;
+
+  createSession(session: SessionRecord): Promise<SessionRecord>;
+  getSessionByTokenHash(tokenHash: string): Promise<SessionWithUser | null>;
+  deleteSessionByTokenHash(tokenHash: string): Promise<void>;
+  deleteExpiredSessions(now: string): Promise<number>;
+  deleteExpiredSessionsForUser(userId: string, now: string): Promise<number>;
 
   getPayments(): Promise<PaymentRecord[]>;
   getPaymentByReference(reference: string): Promise<PaymentRecord | null>;

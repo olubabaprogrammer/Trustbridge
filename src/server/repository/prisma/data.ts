@@ -25,6 +25,7 @@ export function orderScalars(order: Order): Prisma.OrderUpdateManyMutationInput 
     currency: order.currency,
     status: order.status,
     version: order.version,
+    realm: order.realm,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
   };
@@ -96,6 +97,7 @@ export function orderCreateData(order: Order): Prisma.OrderCreateInput {
     currency: order.currency,
     status: order.status,
     version: 1,
+    realm: order.realm,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
     agreement: order.agreement
@@ -174,12 +176,16 @@ export function attemptCreateData(
   };
 }
 
-export function disputeCreateData(dispute: Dispute): Prisma.DisputeCreateInput {
+export function disputeCreateData(
+  dispute: Dispute,
+  realm: string,
+): Prisma.DisputeCreateInput {
   return {
     id: dispute.id,
     orderId: dispute.orderId,
     milestoneId: dispute.milestoneId,
     raisedBy: dispute.raisedBy,
+    realm,
     assignedReviewerId: dispute.assignedReviewerId,
     reasonCategory: dispute.reasonCategory,
     description: dispute.description,

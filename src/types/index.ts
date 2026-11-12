@@ -1,11 +1,14 @@
 export type UserRole = "buyer" | "seller" | "reviewer";
 
+export type Realm = "demo" | "real";
+
 export type User = {
   id: string;
   fullName: string;
   email: string;
   role: UserRole;
   businessId: string | null;
+  realm: Realm;
   createdAt: string;
 };
 
@@ -18,6 +21,7 @@ export type Business = {
   category: BusinessCategory;
   description: string;
   location: string;
+  realm: Realm;
 };
 
 export type OrderStatus =
@@ -110,6 +114,7 @@ export type Order = {
   currency: CurrencyCode;
   status: OrderStatus;
   version: number;
+  realm: Realm;
   createdAt: string;
   updatedAt: string;
   agreement: OrderAgreement | null;
@@ -383,4 +388,18 @@ export type SellerTrustStats = {
   largestCompletedOrderKobo: number | null;
   allTimeCompletedCount: number;
   smallSample: boolean;
+};
+
+export type SessionRecord = {
+  id: string;
+  userId: string;
+  realm: Realm;
+  tokenHash: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
+export type AuthUser = {
+  user: User;
+  passwordHash: string | null;
 };

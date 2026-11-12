@@ -27,6 +27,7 @@ import type {
   TrustEventAppendResult,
 } from "./types";
 import type {
+  AuthUser,
   Business,
   Dispute,
   EvidenceItem,
@@ -35,6 +36,7 @@ import type {
   PaymentRecord,
   SellerTrustEvent,
   SellerVerification,
+  SessionRecord,
   User,
 } from "@/types";
 import {
@@ -294,6 +296,78 @@ export async function createPrismaRepository(
         const rows = await getDb().user.findMany({ orderBy: { id: "asc" } });
         return rows.map(mapUser);
       },
+      async getUser(id: string): Promise<User | null> {
+        const row = await getDb().user.findUnique({ where: { id } });
+        return row ? mapUser(row) : null;
+      },
+      async getUserByEmail(email: string, realm: string): Promise<User | null> {
+        const row = await getDb().user.findUnique({
+          where: { realm_email: { realm, email } },
+        });
+        return row ? mapUser(row) : null;
+      },
+      async getAuthUserByEmail(
+        email: string,
+        realm: string,
+      ): Promise<AuthUser | null> {
+        const row = await getDb().user.findUnique({
+          where: { realm_email: { realm, email } },
+        });
+
+        return row
+          ? { user: mapUser(row), passwordHash: row.passwordHash }
+          : null;
+      },
+      async getAuthUserById(id: string): Promise<AuthUser | null> {
+        const row = await getDb().user.findUnique({ where: { id } });
+
+        return row
+          ? { user: mapUser(row), passwordHash: row.passwordHash }
+          : null;
+      },
+      async createUser(
+        user: User,
+        passwordHash: string | null,
+      ): Promise<User> {
+        return write(async (db) => {
+          const row = await db.user.create({
+            data: {
+              id: user.id,
+              fullName: user.fullName,
+              email: user.email,
+              role: user.role,
+              businessId: user.businessId,
+              realm: user.realm,
+              passwordHash,
+              createdAt: user.createdAt,
+            },
+          });
+
+          return mapUser(row);
+        });
+      },
+      async setUserBusinessId(
+        userId: string,
+        businessId: string,
+      ): Promise<void> {
+        await write((db) =>
+          db.user.update({
+            where: { id: userId },
+            data: { businessId },
+          }),
+        );
+      },
+      async setUserPasswordHash(
+        userId: string,
+        passwordHash: string,
+      ): Promise<void> {
+        await write((db) =>
+          db.user.update({
+            where: { id: userId },
+            data: { passwordHash },
+          }),
+        );
+      },
       async getBusinesses(): Promise<Business[]> {
         const rows = await getDb().business.findMany();
         return rows.map(mapBusiness);
@@ -301,6 +375,23 @@ export async function createPrismaRepository(
       async getBusiness(id: string): Promise<Business | null> {
         const row = await getDb().business.findUnique({ where: { id } });
         return row ? mapBusiness(row) : null;
+      },
+      async createBusiness(business: Business): Promise<Business> {
+        return write(async (db) => {
+          const row = await db.business.create({
+            data: {
+              id: business.id,
+              ownerId: business.ownerId,
+              name: business.name,
+              category: business.category,
+              description: business.description,
+              location: business.location,
+              realm: business.realm,
+            },
+          });
+
+          return mapBusiness(row);
+        });
       },
       async getOrders(): Promise<Order[]> {
         const rows = await getDb().order.findMany({
@@ -426,6 +517,10 @@ export async function createPrismaRepository(
       async createPayment(payment: PaymentRecord): Promise<PaymentRecord> {
         return write(async (db) => {
           assertPositive("payment", "amountKobo", payment.amountKobo);
+          const order = await db.order.findUnique({
+            where: { id: payment.orderId },
+            select: { realm: true },
+          });
 
           if (await db.payment.findUnique({ where: { id: payment.id } })) {
             throw new UniqueConflictError("payment", "id", payment.id);
@@ -460,6 +555,7 @@ export async function createPrismaRepository(
               eventId: payment.eventId,
               idempotencyKey: payment.idempotencyKey,
               simulated: true,
+              realm: order?.realm ?? "demo",
               createdAt: payment.createdAt,
             },
           });
@@ -623,6 +719,10 @@ export async function createPrismaRepository(
             "heldAtOpeningKobo",
             dispute.heldAtOpeningKobo,
           );
+          const order = await db.order.findUnique({
+            where: { id: dispute.orderId },
+            select: { realm: true },
+          });
 
           if (await db.dispute.findUnique({ where: { id: dispute.id } })) {
             throw new UniqueConflictError("dispute", "id", dispute.id);
@@ -630,7 +730,7 @@ export async function createPrismaRepository(
 
           try {
             const row = await db.dispute.create({
-              data: disputeCreateData(dispute),
+              data: disputeCreateData(dispute, order?.realm ?? "demo"),
               include: disputeInclude,
             });
 
@@ -1031,6 +1131,75 @@ export async function createPrismaRepository(
         });
         return row ? mapVerification(row as VerificationRow) : null;
       },
+      async createSession(session: SessionRecord): Promise<SessionRecord> {
+        return write(async (db) => {
+          const row = await db.session.create({
+            data: {
+              id: session.id,
+              userId: session.userId,
+              realm: session.realm,
+              tokenHash: session.tokenHash,
+              createdAt: session.createdAt,
+              expiresAt: session.expiresAt,
+            },
+          });
+
+          return {
+            id: row.id,
+            userId: row.userId,
+            realm: row.realm as SessionRecord["realm"],
+            tokenHash: row.tokenHash,
+            createdAt: row.createdAt,
+            expiresAt: row.expiresAt,
+          };
+        });
+      },
+      async getSessionByTokenHash(tokenHash: string) {
+        const row = await getDb().session.findUnique({
+          where: { tokenHash },
+          include: { user: true },
+        });
+
+        if (!row) {
+          return null;
+        }
+
+        return {
+          session: {
+            id: row.id,
+            userId: row.userId,
+            realm: row.realm as SessionRecord["realm"],
+            tokenHash: row.tokenHash,
+            createdAt: row.createdAt,
+            expiresAt: row.expiresAt,
+          },
+          user: mapUser(row.user),
+        };
+      },
+      async deleteSessionByTokenHash(tokenHash: string): Promise<void> {
+        await write((db) => db.session.deleteMany({ where: { tokenHash } }));
+      },
+      async deleteExpiredSessions(now: string): Promise<number> {
+        return write(async (db) => {
+          const result = await db.session.deleteMany({
+            where: { expiresAt: { lte: now } },
+          });
+
+          return result.count;
+        });
+      },
+      async deleteExpiredSessionsForUser(
+        userId: string,
+        now: string,
+      ): Promise<number> {
+        return write(async (db) => {
+          const result = await db.session.deleteMany({
+            where: { userId, expiresAt: { lte: now } },
+          });
+
+          return result.count;
+        });
+      },
       async getReconcileSnapshot(): Promise<ReconcileSnapshot> {
         const db = getDb();
         const [orders, payments, ledgerEntries, disputes, sellerTrustEvents, decisionAttempts] =
@@ -1096,8 +1265,16 @@ export async function createPrismaRepository(
 
 const repositoryMethodNames = [
   "getUsers",
+  "getUser",
+  "getUserByEmail",
+  "getAuthUserByEmail",
+  "getAuthUserById",
+  "createUser",
+  "setUserBusinessId",
+  "setUserPasswordHash",
   "getBusinesses",
   "getBusiness",
+  "createBusiness",
   "getOrders",
   "getOrder",
   "createOrder",
@@ -1126,6 +1303,11 @@ const repositoryMethodNames = [
   "appendSellerTrustEvent",
   "getVerifications",
   "getVerificationByBusinessId",
+  "createSession",
+  "getSessionByTokenHash",
+  "deleteSessionByTokenHash",
+  "deleteExpiredSessions",
+  "deleteExpiredSessionsForUser",
   "getReconcileSnapshot",
 ] as const;
 
