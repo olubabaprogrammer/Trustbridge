@@ -71,6 +71,7 @@ import {
 } from "./prisma/schema";
 import { copyPrismaDatabase } from "./prisma/templates";
 import { seedPrisma } from "./prisma/seed";
+import { withSqliteBusyRetry } from "./retry";
 
 type Db = Prisma.TransactionClient;
 
@@ -155,7 +156,9 @@ export async function createPrismaRepository(
         return work(getDb());
       }
 
-      return runExclusive(() => client.$transaction((tx) => work(tx)));
+      return runExclusive(() =>
+        withSqliteBusyRetry(() => client.$transaction((tx) => work(tx))),
+      );
     }
 
     async function readOrder(db: Db, id: string): Promise<OrderRow | null> {
@@ -917,8 +920,10 @@ export async function createPrismaRepository(
       }
 
       return runExclusive(() =>
-        transactionContext.run(true, () =>
-          client.$transaction((tx) => work(makeClient(() => tx, true))),
+        withSqliteBusyRetry(() =>
+          transactionContext.run(true, () =>
+            client.$transaction((tx) => work(makeClient(() => tx, true))),
+          ),
         ),
       );
     },
