@@ -90,6 +90,7 @@ describe("raw migration SQL", () => {
       }
 
       expect(triggerNames).toContain("SellerTrustEvent_order_guard");
+      expect(triggerNames).toContain("SellerTrustEvent_status_guard");
 
       const trustForeignKeys = db
         .prepare("PRAGMA foreign_key_list('SellerTrustEvent')")
@@ -110,6 +111,8 @@ describe("raw migration SQL", () => {
       expect(sql).toContain("Order_status_check");
       expect(sql).toContain("LedgerEntry_no_update");
       expect(sql).toContain("LedgerEntry_no_delete");
+      expect(sql).toContain("SellerTrustEvent_status_guard");
+      expect(sql).toContain("completed requires a completed order");
     } finally {
       db.close();
     }
