@@ -77,6 +77,10 @@
   stale or malformed files are reseeded) and can be reset via
   `POST /api/dev/reset`. Replace with the real database (Prisma + SQLite) in
   Block 9.
+- **Reconciliation is read-only:** `npm run db:reconcile` checks the money and
+  trust records against each other and prints `PASS` or violations. It exits
+  nonzero on violations and never repairs data. Load-time ledger validation and
+  startup reconciliation are deliberately left for production.
 - **Dispute decisions are atomic:** `decideDispute` runs one transaction that
   re-reads and revalidates the dispute and order, saves the attempt and each
   finished leg, moves the money, appends the audit and trust event, and writes

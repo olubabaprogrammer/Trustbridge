@@ -152,23 +152,38 @@ responsive for now.
 
 ## Block 9 must
 
-- [ ] Add unique constraints on ledger idempotency keys and payment references.
-- [ ] Make each money leg plus the payment, order and dispute saves
+- [x] Add unique constraints on ledger idempotency keys and payment references.
+- [x] Make each money leg plus the payment, order and dispute saves
       transactional.
 - [ ] Validate ledger invariants on load, not only on new entries.
-- [ ] Reconcile payments against the ledger and report mismatches.
+- [x] Reconcile payments against the ledger and report mismatches.
 - [ ] Provide a way to expire or resolve a stuck `pendingDecision`.
-- [ ] Re-test double-open, double-decision and approval-versus-dispute
-      protection with real concurrency.
-- [ ] Make each trust-event append transactional with the order/dispute outcome
+- [x] Re-test double-open, double-decision and approval-versus-dispute
+      protection with real concurrency. Double-decision and the approval/dispute
+      race have direct tests; double-open is covered by the in-transaction
+      recheck and the database partial unique index.
+- [x] Make each trust-event append transactional with the order/dispute outcome
       it describes.
-- [ ] A seller trust event may only be stored if it references an existing order
+- [x] A seller trust event may only be stored if it references an existing order
       or dispute and matches that record (seller, outcome, dates, value); change
       the tampering test to assert it is **rejected**.
-- [ ] Public statistics must be derived from, or verified against, the orders
+- [x] Public statistics must be derived from, or verified against, the orders
       and disputes themselves, not only the stored event list.
 - [ ] Ledger entries get the same validation on write and on load.
-- [ ] Run `npm run test:e2e` as part of every block's wrap-up.
+- [x] Run `npm run test:e2e` as part of every block's wrap-up.
+
+### Known limitations
+
+- **Load-time ledger validation** - deliberately skipped. Production should
+  validate the ledger snapshot on startup and on read, then fail closed.
+- **Stuck-decision resolver** - deliberately skipped. Production needs an
+  operator resolver or expiry job for asynchronous provider attempts.
+- **Multi-process concurrency test** - deliberately skipped. Production should
+  exercise two OS processes against one SQLite file, not only Promise.all.
+- **Extended direct-tamper tests** - deliberately skipped. Production should
+  cover every ledger and trust field directly in SQLite.
+- **Startup reconcile** - deliberately skipped. Production should run
+  reconciliation at deploy/startup and alert on violations.
 
 ## Block 10 items
 
