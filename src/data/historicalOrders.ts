@@ -289,6 +289,7 @@ function buildOne(
     totalAmountKobo: spec.amountKobo,
     currency: "NGN",
     status: "completed",
+    version: 1,
     createdAt,
     updatedAt: completedAt,
     agreement: {

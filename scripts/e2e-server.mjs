@@ -1,9 +1,11 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 const root = process.cwd();
-const dataFile = path.join(root, ".data", "db.json");
+const databaseUrl = "file:./.data/e2e.db";
+const databasePath = path.join(root, ".data", "e2e.db");
+const prepareScript = path.join(root, "scripts", "db-prepare.mjs");
 const port = process.env.E2E_PORT ?? "3210";
 const nextBin = path.join(
   root,
@@ -14,17 +16,22 @@ const nextBin = path.join(
   "next",
 );
 
-fs.rmSync(dataFile, { force: true });
+for (const suffix of ["", "-journal", "-wal", "-shm"]) {
+  fs.rmSync(`${databasePath}${suffix}`, { force: true });
+}
 
-const child = spawn(
-  process.execPath,
-  [nextBin, "dev", "--port", port],
-  {
-    cwd: root,
-    stdio: "inherit",
-    env: { ...process.env, E2E: "1" },
-  },
-);
+execFileSync(process.execPath, [prepareScript], {
+  cwd: root,
+  stdio: "inherit",
+  env: { ...process.env, DATABASE_URL: databaseUrl },
+});
+
+const nextMode = process.env.E2E_MODE === "prod" ? "start" : "dev";
+const child = spawn(process.execPath, [nextBin, nextMode, "--port", port], {
+  cwd: root,
+  stdio: "inherit",
+  env: { ...process.env, E2E: "1", DATABASE_URL: databaseUrl },
+});
 
 function stop() {
   if (child.exitCode !== null || child.killed) {

@@ -86,7 +86,7 @@ export function OrderLedgerCard({
               No ledger entries yet. Funding will add the first entry.
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="min-w-0 overflow-x-auto">
               <table className="w-full min-w-[28rem] text-left text-sm">
                 <thead>
                   <tr className="border-b border-line text-xs text-ink-500">

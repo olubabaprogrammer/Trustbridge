@@ -109,6 +109,7 @@ export type Order = {
   totalAmountKobo: number;
   currency: CurrencyCode;
   status: OrderStatus;
+  version: number;
   createdAt: string;
   updatedAt: string;
   agreement: OrderAgreement | null;
@@ -270,7 +271,9 @@ export type Dispute = {
   decision: DisputeDecision | null;
   pendingDecision?: DisputeDecisionProgress | null;
   outcome: DisputeOutcome | null;
+  version: number;
   createdAt: string;
+  updatedAt: string;
   resolvedAt: string | null;
 };
 

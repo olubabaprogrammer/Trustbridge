@@ -64,6 +64,7 @@ const ORDER = {
   totalAmountKobo: 6_000_000,
   currency: "NGN",
   status: "disputed",
+  version: 1,
   createdAt: "2026-11-01T00:00:00.000Z",
   updatedAt: "2026-11-06T12:00:00.000Z",
   agreement: {
@@ -108,12 +109,12 @@ function responderEvidence(): DisputeEvidenceItem {
   };
 }
 
-function seedScenario(
+async function seedScenario(
   overrides: Partial<Dispute> = {},
-  { funded = true }: { funded?: boolean } = {},
-): void {
-  demoStore.createOrder(ORDER);
-  demoStore.createDispute({
+  { funded = true, evidence = true }: { funded?: boolean; evidence?: boolean } = {},
+): Promise<void> {
+  await demoStore.createOrder(ORDER);
+  await demoStore.createDispute({
     id: "dis_decide",
     orderId: ORDER.id,
     milestoneId: null,
@@ -124,10 +125,12 @@ function seedScenario(
     status: "under_review",
     responseDeadlineAt: "2026-11-13T12:00:00.000Z",
     heldAtOpeningKobo: 6_000_000,
-    evidence: [responderEvidence()],
+    evidence: evidence ? [responderEvidence()] : [],
     decision: null,
     outcome: null,
+    version: 1,
     createdAt: "2026-11-06T12:00:00.000Z",
+    updatedAt: "2026-11-06T12:00:00.000Z",
     resolvedAt: null,
     ...overrides,
   });
@@ -136,7 +139,7 @@ function seedScenario(
     return;
   }
 
-  demoStore.createPayment({
+  await demoStore.createPayment({
     id: "pay_decide_funding",
     orderId: ORDER.id,
     milestoneId: null,
@@ -149,7 +152,7 @@ function seedScenario(
     simulated: true,
     createdAt: "2026-11-01T00:00:00.000Z",
   });
-  demoStore.appendLedgerEntry({
+  await demoStore.appendLedgerEntry({
     id: "led_decide_funding",
     paymentReference: "pay_decide_funding",
     orderId: ORDER.id,
@@ -183,25 +186,25 @@ function withdrawContext(id: string): { params: Promise<{ id: string }> } {
   return { params: Promise.resolve({ id }) };
 }
 
-function ledgerFor() {
+async function ledgerFor() {
   return getOrderPaymentLedger(ORDER.id);
 }
 
-function trustFor(orderId: string) {
-  return demoStore
-    .getSellerTrustEvents()
-    .filter((event) => event.orderId === orderId);
+async function trustFor(orderId: string) {
+  return (await demoStore.getSellerTrustEvents()).filter(
+    (event) => event.orderId === orderId,
+  );
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
   auth.getDemoUser.mockReset();
   auth.getDemoUser.mockResolvedValue(REVIEWER);
-  demoStore.reset("2026-11-06T12:00:00.000Z");
-  seedScenario();
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
+  await seedScenario();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
@@ -229,16 +232,16 @@ describe("reviewer decision flow", () => {
       "The seller delivered the agreed work.",
     );
     expect(body.order.status).toBe("completed");
-    expect(ledgerFor().summary).toEqual({
+    expect((await ledgerFor()).summary).toEqual({
       fundedKobo: 6_000_000,
       releasedKobo: 6_000_000,
       refundedKobo: 0,
       heldKobo: 0,
     });
     expect(
-      ledgerFor().entries.filter((entry) => entry.type === "released"),
+      (await ledgerFor()).entries.filter((entry) => entry.type === "released"),
     ).toHaveLength(1);
-    expect(trustFor(ORDER.id)).toEqual([
+    expect(await trustFor(ORDER.id)).toEqual([
       expect.objectContaining({
         kind: "dispute",
         outcome: "seller_upheld",
@@ -266,13 +269,13 @@ describe("reviewer decision flow", () => {
     expect(body.dispute.status).toBe("resolved_buyer");
     expect(body.dispute.outcome).toBe("buyer_upheld");
     expect(body.order.status).toBe("cancelled");
-    expect(ledgerFor().summary).toEqual({
+    expect((await ledgerFor()).summary).toEqual({
       fundedKobo: 6_000_000,
       releasedKobo: 0,
       refundedKobo: 6_000_000,
       heldKobo: 0,
     });
-    expect(trustFor(ORDER.id)).toEqual([
+    expect(await trustFor(ORDER.id)).toEqual([
       expect.objectContaining({
         kind: "dispute",
         outcome: "buyer_upheld",
@@ -299,13 +302,13 @@ describe("reviewer decision flow", () => {
     expect(body.dispute.status).toBe("resolved_split");
     expect(body.dispute.decision?.releaseKobo).toBe(4_000_000);
     expect(body.dispute.decision?.refundKobo).toBe(2_000_000);
-    expect(ledgerFor().summary).toEqual({
+    expect((await ledgerFor()).summary).toEqual({
       fundedKobo: 6_000_000,
       releasedKobo: 4_000_000,
       refundedKobo: 2_000_000,
       heldKobo: 0,
     });
-    expect(trustFor(ORDER.id)).toEqual([
+    expect(await trustFor(ORDER.id)).toEqual([
       expect.objectContaining({
         kind: "dispute",
         outcome: "split",
@@ -329,7 +332,7 @@ describe("reviewer decision flow", () => {
     expect(response.status).toBe(409);
     const body = (await response.json()) as { code: string };
     expect(body.code).toBe("DISPUTE_AMOUNT_MISMATCH");
-    expect(ledgerFor().summary).toEqual({
+    expect((await ledgerFor()).summary).toEqual({
       fundedKobo: 6_000_000,
       releasedKobo: 0,
       refundedKobo: 0,
@@ -338,11 +341,11 @@ describe("reviewer decision flow", () => {
   });
 
   it("rejects a decision before the responder evidence or deadline", async () => {
-    demoStore.updateDispute({
-      ...(demoStore.getDispute("dis_decide") as Dispute),
-      evidence: [],
-      responseDeadlineAt: "2999-01-01T00:00:00.000Z",
-    });
+    await demoStore.reset("2026-11-06T12:00:00.000Z");
+    await seedScenario(
+      { responseDeadlineAt: "2999-01-01T00:00:00.000Z" },
+      { evidence: false },
+    );
 
     const response = await decideRoute(
       decideRequest({
@@ -356,8 +359,8 @@ describe("reviewer decision flow", () => {
     expect(response.status).toBe(409);
     const body = (await response.json()) as { code: string };
     expect(body.code).toBe("DISPUTE_RESPONSE_DEADLINE_PENDING");
-    expect(ledgerFor().summary.releasedKobo).toBe(0);
-    expect(ledgerFor().summary.refundedKobo).toBe(0);
+    expect((await ledgerFor()).summary.releasedKobo).toBe(0);
+    expect((await ledgerFor()).summary.refundedKobo).toBe(0);
   });
 
   it("rejects a second decision with the already-decided message", async () => {
@@ -384,16 +387,17 @@ describe("reviewer decision flow", () => {
     expect(body.code).toBe("DISPUTE_ALREADY_DECIDED");
     expect(body.error).toMatch(/already decided on .+\. Decisions are final\./);
     expect(
-      ledgerFor().entries.filter((entry) => entry.type === "released"),
+      (await ledgerFor()).entries.filter((entry) => entry.type === "released"),
     ).toHaveLength(1);
-    expect(trustFor(ORDER.id)).toHaveLength(1);
+    expect(await trustFor(ORDER.id)).toHaveLength(1);
   });
 
   it("distinguishes not-under-review from already-decided", async () => {
-    demoStore.updateDispute({
-      ...(demoStore.getDispute("dis_decide") as Dispute),
-      status: "open",
-    });
+    const opened = (await demoStore.getDispute("dis_decide")) as Dispute;
+    await demoStore.updateDispute(
+      { ...opened, status: "open" },
+      opened.version,
+    );
 
     const response = await decideRoute(
       decideRequest({
@@ -427,10 +431,11 @@ describe("reviewer decision flow", () => {
   });
 
   it("rejects a party assigned to decide their own dispute", async () => {
-    demoStore.updateDispute({
-      ...(demoStore.getDispute("dis_decide") as Dispute),
-      assignedReviewerId: BUYER.id,
-    });
+    const assigned = (await demoStore.getDispute("dis_decide")) as Dispute;
+    await demoStore.updateDispute(
+      { ...assigned, assignedReviewerId: BUYER.id },
+      assigned.version,
+    );
 
     const result = await decideDispute({
       disputeId: "dis_decide",
@@ -447,14 +452,15 @@ describe("reviewer decision flow", () => {
       expect(result.code).toBe("ACTOR_NOT_PARTY");
     }
 
-    expect(ledgerFor().summary.refundedKobo).toBe(0);
+    expect((await ledgerFor()).summary.refundedKobo).toBe(0);
   });
 
   it("rejects a reviewer who is not assigned to the case", async () => {
-    demoStore.updateDispute({
-      ...(demoStore.getDispute("dis_decide") as Dispute),
-      assignedReviewerId: "usr_reviewer_tunde",
-    });
+    const reassigned = (await demoStore.getDispute("dis_decide")) as Dispute;
+    await demoStore.updateDispute(
+      { ...reassigned, assignedReviewerId: "usr_reviewer_tunde" },
+      reassigned.version,
+    );
 
     const response = await decideRoute(
       decideRequest({
@@ -500,12 +506,20 @@ describe("reviewer decision flow", () => {
 });
 
 describe("decision retry safety", () => {
-  it("finishes the save on retry when money moved but the order save failed", async () => {
+  it("rolls back the refund when the order save fails", async () => {
+    const originalTransaction = demoStore.transaction.bind(demoStore);
     const spy = vi
-      .spyOn(demoStore, "updateOrder")
-      .mockImplementationOnce(() => {
-        throw new Error("forced order save failure");
-      });
+      .spyOn(demoStore, "transaction")
+      .mockImplementationOnce(async (work) =>
+        originalTransaction(async (tx) =>
+          work({
+            ...tx,
+            updateOrder: async () => {
+              throw new Error("forced order save failure");
+            },
+          } as typeof tx),
+        ),
+      );
 
     const first = await decideDispute({
       disputeId: "dis_decide",
@@ -522,9 +536,18 @@ describe("decision retry safety", () => {
       expect(first.code).toBe("DISPUTE_SAVE_FAILED");
     }
 
-    expect(ledgerFor().summary.refundedKobo).toBe(6_000_000);
-    expect(demoStore.getDispute("dis_decide")?.status).toBe("under_review");
-    expect(demoStore.getOrder(ORDER.id)?.status).toBe("disputed");
+    expect((await ledgerFor()).summary.refundedKobo).toBe(0);
+    expect((await ledgerFor()).summary.heldKobo).toBe(6_000_000);
+    expect((await demoStore.getDispute("dis_decide"))?.status).toBe("under_review");
+    expect((await demoStore.getDispute("dis_decide"))?.decision).toBeNull();
+    expect(
+      (await demoStore.getDispute("dis_decide"))?.pendingDecision ?? null,
+    ).toBeNull();
+    expect(
+      await demoStore.getDisputeDecisionAttempt("dis_decide"),
+    ).toBeNull();
+    expect(await trustFor(ORDER.id)).toHaveLength(0);
+    expect((await demoStore.getOrder(ORDER.id))?.status).toBe("disputed");
 
     spy.mockRestore();
 
@@ -538,15 +561,15 @@ describe("decision retry safety", () => {
     });
 
     expect(retry.ok).toBe(true);
-    expect(demoStore.getOrder(ORDER.id)?.status).toBe("cancelled");
-    expect(demoStore.getDispute("dis_decide")?.status).toBe("resolved_buyer");
+    expect((await demoStore.getOrder(ORDER.id))?.status).toBe("cancelled");
+    expect((await demoStore.getDispute("dis_decide"))?.status).toBe("resolved_buyer");
     expect(
-      ledgerFor().entries.filter((entry) => entry.type === "refunded"),
+      (await ledgerFor()).entries.filter((entry) => entry.type === "refunded"),
     ).toHaveLength(1);
-    expect(ledgerFor().summary.heldKobo).toBe(0);
+    expect((await ledgerFor()).summary.heldKobo).toBe(0);
   });
 
-  it("retries only the failed split leg after the first leg succeeded", async () => {
+  it("rolls back the first leg when the second leg fails", async () => {
     const refundSpy = vi
       .spyOn(paymentProvider, "refundDispute")
       .mockResolvedValueOnce({
@@ -567,14 +590,17 @@ describe("decision retry safety", () => {
     });
 
     expect(first.ok).toBe(false);
-    expect(ledgerFor().summary.releasedKobo).toBe(4_000_000);
-    expect(ledgerFor().summary.refundedKobo).toBe(0);
-    expect(demoStore.getDispute("dis_decide")?.pendingDecision?.releaseLeg?.done).toBe(
-      true,
-    );
-    expect(demoStore.getDispute("dis_decide")?.pendingDecision?.refundLeg?.done).toBe(
-      false,
-    );
+    expect((await ledgerFor()).summary.releasedKobo).toBe(0);
+    expect((await ledgerFor()).summary.refundedKobo).toBe(0);
+    expect((await ledgerFor()).summary.heldKobo).toBe(6_000_000);
+    expect(
+      (await demoStore.getDispute("dis_decide"))?.pendingDecision ?? null,
+    ).toBeNull();
+    expect(
+      await demoStore.getDisputeDecisionAttempt("dis_decide"),
+    ).toBeNull();
+    expect((await demoStore.getOrder(ORDER.id))?.status).toBe("disputed");
+    expect(await trustFor(ORDER.id)).toHaveLength(0);
 
     refundSpy.mockRestore();
 
@@ -591,18 +617,18 @@ describe("decision retry safety", () => {
 
     expect(retry.ok).toBe(true);
     expect(
-      ledgerFor().entries.filter((entry) => entry.type === "released"),
+      (await ledgerFor()).entries.filter((entry) => entry.type === "released"),
     ).toHaveLength(1);
     expect(
-      ledgerFor().entries.filter((entry) => entry.type === "refunded"),
+      (await ledgerFor()).entries.filter((entry) => entry.type === "refunded"),
     ).toHaveLength(1);
-    expect(ledgerFor().summary).toEqual({
+    expect((await ledgerFor()).summary).toEqual({
       fundedKobo: 6_000_000,
       releasedKobo: 4_000_000,
       refundedKobo: 2_000_000,
       heldKobo: 0,
     });
-    expect(demoStore.getOrder(ORDER.id)?.status).toBe("completed");
+    expect((await demoStore.getOrder(ORDER.id))?.status).toBe("completed");
   });
 });
 
@@ -619,7 +645,7 @@ describe("withdraw dispute route", () => {
     const body = (await response.json()) as { dispute: Dispute; order: Order };
     expect(body.dispute.status).toBe("withdrawn");
     expect(body.order.status).toBe("in_progress");
-    expect(trustFor("ord_1005")).toEqual([
+    expect(await trustFor("ord_1005")).toEqual([
       expect.objectContaining({
         kind: "dispute",
         outcome: "withdrawn",
@@ -642,7 +668,7 @@ describe("withdraw dispute route", () => {
 
     expect(first.status).toBe(200);
     expect(second.status).not.toBe(200);
-    expect(trustFor("ord_1005")).toHaveLength(1);
+    expect(await trustFor("ord_1005")).toHaveLength(1);
   });
 
   it("rejects the counterpart and a reviewer withdrawing the dispute", async () => {

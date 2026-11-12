@@ -14,9 +14,9 @@ export async function getDemoUser(): Promise<User | null> {
     return null;
   }
 
-  return demoStore.getUsers().find((user) => user.id === userId) ?? null;
+  return (await demoStore.getUsers()).find((user) => user.id === userId) ?? null;
 }
 
-export function findDemoUser(userId: string): User | null {
-  return demoStore.getUsers().find((user) => user.id === userId) ?? null;
+export async function findDemoUser(userId: string): Promise<User | null> {
+  return (await demoStore.getUsers()).find((user) => user.id === userId) ?? null;
 }

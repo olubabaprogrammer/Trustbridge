@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
     updateOrder: vi.fn(),
     getLedgerEntries: vi.fn(),
     appendLedgerEntry: vi.fn(),
+    transaction: vi.fn(),
   },
 }));
 
@@ -93,7 +94,7 @@ function signedRequest(event: PaymentEvent, secret = TEST_SECRET): Request {
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
   order = awaitingFundingOrder();
@@ -109,9 +110,10 @@ beforeEach(() => {
     entry,
     appended: true,
   }));
+  mocks.store.transaction.mockImplementation((work) => work(mocks.store));
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
 });
 

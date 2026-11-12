@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { createDemoStore, type DemoStore } from "@/server/store";
+import { closeAllDemoStores, createDemoStore, type DemoStore } from "@/server/store";
 import type {
   PaymentLedgerEntry,
   PaymentRecord,
@@ -17,7 +17,9 @@ import {
 
 const tempDirs: string[] = [];
 
-afterEach(() => {
+afterEach(async () => {
+  await closeAllDemoStores();
+
   for (const tempDir of tempDirs.splice(0)) {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -57,7 +59,7 @@ function makeEntry(
 }
 
 describe("ledger balances", () => {
-  it("derives held from funded minus released and refunded", () => {
+  it("derives held from funded minus released and refunded", async () => {
     const summary = summarizeLedgerEntries([
       makeEntry({ type: "funded", amountKobo: 100_000 }),
       makeEntry({
@@ -115,19 +117,19 @@ describe("ledger entry rules", () => {
     }
   }
 
-  it("rejects a ledger entry for a different order", () => {
+  it("rejects a ledger entry for a different order", async () => {
     expectPaymentMismatch(makePayment({ orderId: "ord_other" }));
   });
 
-  it("rejects a ledger entry for a different payment reference", () => {
+  it("rejects a ledger entry for a different payment reference", async () => {
     expectPaymentMismatch(makePayment({ reference: "pay_other_ref" }));
   });
 
-  it("rejects a ledger entry for a different amount", () => {
+  it("rejects a ledger entry for a different amount", async () => {
     expectPaymentMismatch(makePayment({ amountKobo: 99_999 }));
   });
 
-  it("rejects a payment record that has not succeeded", () => {
+  it("rejects a payment record that has not succeeded", async () => {
     const result = validateLedgerEntry({
       entry: makeEntry(),
       payment: makePayment({ status: "pending" }),
@@ -141,7 +143,7 @@ describe("ledger entry rules", () => {
     }
   });
 
-  it("rejects a release above the funded amount", () => {
+  it("rejects a release above the funded amount", async () => {
     const funded = makeEntry({ type: "funded", amountKobo: 100_000 });
     const release = makeEntry({
       id: "led_2",
@@ -172,7 +174,7 @@ describe("ledger entry rules", () => {
     }
   });
 
-  it("rejects a release before any funding", () => {
+  it("rejects a release before any funding", async () => {
     const release = makeEntry({
       type: "released",
       idempotencyKey: "release:ord_ledger:ms_1",
@@ -195,17 +197,17 @@ describe("ledger entry rules", () => {
     }
   });
 
-  it("derives held for a newly funded order, not only seeded orders", () => {
+  it("derives held for a newly funded order, not only seeded orders", async () => {
     const store = createTempStore();
     const ledger = createPaymentLedger(store);
     const payment = makePayment({ orderId: "ord_new" });
-    const result = ledger.record({
+    const result = await ledger.record({
       entry: makeEntry({ orderId: "ord_new" }),
       payment,
     });
 
     expect(result.ok).toBe(true);
-    expect(ledger.getSummary("ord_new")).toEqual({
+    expect(await ledger.getSummary("ord_new")).toEqual({
       fundedKobo: 100_000,
       releasedKobo: 0,
       refundedKobo: 0,
@@ -213,29 +215,29 @@ describe("ledger entry rules", () => {
     });
   });
 
-  it("treats the same idempotency key twice as a no-op", () => {
+  it("treats the same idempotency key twice as a no-op", async () => {
     const store = createTempStore();
     const ledger = createPaymentLedger(store);
     const entry = makeEntry();
     const payment = makePayment();
 
-    const first = ledger.record({ entry, payment });
-    const second = ledger.record({ entry, payment });
+    const first = await ledger.record({ entry, payment });
+    const second = await ledger.record({ entry, payment });
 
     expect(first).toMatchObject({ ok: true, appended: true });
     expect(second).toMatchObject({ ok: true, appended: false });
-    expect(ledger.getEntries("ord_ledger")).toHaveLength(1);
+    expect(await ledger.getEntries("ord_ledger")).toHaveLength(1);
   });
 
-  it("rejects the same idempotency key with different contents", () => {
+  it("rejects the same idempotency key with different contents", async () => {
     const store = createTempStore();
     const ledger = createPaymentLedger(store);
     const entry = makeEntry();
 
-    ledger.record({ entry, payment: makePayment() });
+    await ledger.record({ entry, payment: makePayment() });
 
     const conflicting = makeEntry({ amountKobo: 50_000 });
-    const result = ledger.record({
+    const result = await ledger.record({
       entry: conflicting,
       payment: makePayment({ amountKobo: 50_000 }),
     });
@@ -245,7 +247,7 @@ describe("ledger entry rules", () => {
     if (!result.ok) {
       expect(result.code).toBe("LEDGER_IDEMPOTENCY_CONFLICT");
     }
-    expect(ledger.getEntries("ord_ledger")).toHaveLength(1);
+    expect(await ledger.getEntries("ord_ledger")).toHaveLength(1);
   });
 });
 
@@ -253,7 +255,7 @@ describe("seeded demo orders", () => {
   let tempDir: string;
   let store: DemoStore;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "trustbridge-ledger-"));
     store = createDemoStore(
       path.join(tempDir, "db.json"),
@@ -261,7 +263,8 @@ describe("seeded demo orders", () => {
     );
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await closeAllDemoStores();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -272,17 +275,17 @@ describe("seeded demo orders", () => {
     "ord_hist_0904",
     "ord_hist_0905",
     "ord_hist_0906",
-  ])("keeps %s fully consistent and auditable", (orderId) => {
-    const order = store.getOrder(orderId);
+  ])("keeps %s fully consistent and auditable", async (orderId) => {
+    const order = await store.getOrder(orderId);
     const audit = order?.auditLog ?? [];
     const sellerDelivery = audit.find(
       (entry) =>
         entry.event === "mark_delivered" &&
         entry.actorId === order?.sellerId,
     );
-    const entries = store
-      .getLedgerEntries()
-      .filter((entry) => entry.orderId === orderId);
+    const entries = (await store.getLedgerEntries()).filter(
+      (entry) => entry.orderId === orderId,
+    );
     const summary = summarizeLedgerEntries(entries);
 
     expect(order?.status).toBe("completed");
@@ -315,14 +318,14 @@ describe("seeded demo orders", () => {
     "ord_hist_0906",
   ])(
     "keeps %s ledger, payments and approved milestones consistent",
-    (orderId) => {
-      const order = store.getOrder(orderId);
-      const payments = store.getPayments().filter(
+    async (orderId) => {
+      const order = await store.getOrder(orderId);
+      const payments = (await store.getPayments()).filter(
         (payment) => payment.orderId === orderId,
       );
-      const entries = store
-        .getLedgerEntries()
-        .filter((entry) => entry.orderId === orderId);
+      const entries = (await store.getLedgerEntries()).filter(
+        (entry) => entry.orderId === orderId,
+      );
       const summary = summarizeLedgerEntries(entries);
 
       expect(order).not.toBeNull();

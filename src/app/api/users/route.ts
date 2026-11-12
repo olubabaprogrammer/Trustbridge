@@ -1,5 +1,5 @@
 import { demoStore } from "@/server/store";
 
 export async function GET() {
-  return Response.json(demoStore.getUsers());
+  return Response.json(await demoStore.getUsers());
 }

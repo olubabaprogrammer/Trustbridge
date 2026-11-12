@@ -65,7 +65,7 @@ describe("parseNairaToKobo", () => {
 });
 
 describe("validateOrderAgreementDraft", () => {
-  it("accepts a valid draft and converts money and dates", () => {
+  it("accepts a valid draft and converts money and dates", async () => {
     const result = validateOrderAgreementDraft(validDraft(), LAGOS);
 
     expect(result.ok).toBe(true);
@@ -86,7 +86,7 @@ describe("validateOrderAgreementDraft", () => {
     });
   });
 
-  it("trims text fields", () => {
+  it("trims text fields", async () => {
     const result = validateOrderAgreementDraft(
       validDraft({ title: "  Trimmed title  " }),
       LAGOS,
@@ -99,14 +99,14 @@ describe("validateOrderAgreementDraft", () => {
     }
   });
 
-  it("rejects a non-object body", () => {
+  it("rejects a non-object body", async () => {
     expect(errorsOf(null).form).toEqual({
       code: "INVALID_FORM",
       message: "The form could not be read. Reload the page and try again.",
     });
   });
 
-  it("reports every required field with its exact message", () => {
+  it("reports every required field with its exact message", async () => {
     const errors = errorsOf({});
 
     expect(errors.buyerId).toEqual({
@@ -158,7 +158,7 @@ describe("validateOrderAgreementDraft", () => {
     });
   });
 
-  it("reports exact messages for each empty milestone field", () => {
+  it("reports exact messages for each empty milestone field", async () => {
     const errors = errorsOf(
       validDraft({
         milestones: [{ title: "", amount: "", dueDate: "" }],
@@ -193,7 +193,7 @@ describe("validateOrderAgreementDraft", () => {
     },
   );
 
-  it("cuts long echoed values to 30 characters plus an ellipsis", () => {
+  it("cuts long echoed values to 30 characters plus an ellipsis", async () => {
     const quantity = "12345678901234567890123456789012345";
     const errors = errorsOf(validDraft({ quantity }));
 
@@ -202,7 +202,7 @@ describe("validateOrderAgreementDraft", () => {
     );
   });
 
-  it("rejects an invalid total price with the typed value", () => {
+  it("rejects an invalid total price with the typed value", async () => {
     const errors = errorsOf(validDraft({ totalPrice: "abc" }));
 
     expect(errors.totalPrice).toEqual({
@@ -212,7 +212,7 @@ describe("validateOrderAgreementDraft", () => {
     });
   });
 
-  it("rejects an invalid delivery date", () => {
+  it("rejects an invalid delivery date", async () => {
     const errors = errorsOf(
       validDraft({ deliveryDeadline: "2026-02-31" }),
     );
@@ -224,7 +224,7 @@ describe("validateOrderAgreementDraft", () => {
     });
   });
 
-  it("rejects a delivery deadline in the past", () => {
+  it("rejects a delivery deadline in the past", async () => {
     const errors = errorsOf(
       validDraft({ deliveryDeadline: "2026-11-06" }),
     );
@@ -236,7 +236,7 @@ describe("validateOrderAgreementDraft", () => {
     });
   });
 
-  it("allows a delivery deadline of today", () => {
+  it("allows a delivery deadline of today", async () => {
     const result = validateOrderAgreementDraft(
       validDraft({
         deliveryDeadline: "2026-11-07",
@@ -250,7 +250,7 @@ describe("validateOrderAgreementDraft", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("rejects a milestone due date in the past", () => {
+  it("rejects a milestone due date in the past", async () => {
     const errors = errorsOf(
       validDraft({
         milestones: [
@@ -266,7 +266,7 @@ describe("validateOrderAgreementDraft", () => {
     });
   });
 
-  it("allows a milestone due date of today", () => {
+  it("allows a milestone due date of today", async () => {
     const result = validateOrderAgreementDraft(
       validDraft({
         deliveryDeadline: "2026-11-07",
@@ -280,7 +280,7 @@ describe("validateOrderAgreementDraft", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("rejects a milestone due after the delivery deadline", () => {
+  it("rejects a milestone due after the delivery deadline", async () => {
     const errors = errorsOf(
       validDraft({
         deliveryDeadline: "2026-11-20",
@@ -297,7 +297,7 @@ describe("validateOrderAgreementDraft", () => {
     });
   });
 
-  it("rejects an invalid milestone due date", () => {
+  it("rejects an invalid milestone due date", async () => {
     const errors = errorsOf(
       validDraft({
         milestones: [
@@ -313,7 +313,7 @@ describe("validateOrderAgreementDraft", () => {
     });
   });
 
-  it("rejects milestone amounts that do not add up to the total", () => {
+  it("rejects milestone amounts that do not add up to the total", async () => {
     const errors = errorsOf(
       validDraft({
         totalPrice: "300000",
@@ -331,7 +331,7 @@ describe("validateOrderAgreementDraft", () => {
     });
   });
 
-  it("reports the over-total difference when milestones exceed the total", () => {
+  it("reports the over-total difference when milestones exceed the total", async () => {
     const errors = errorsOf(
       validDraft({
         totalPrice: "200000",
@@ -347,7 +347,7 @@ describe("validateOrderAgreementDraft", () => {
     );
   });
 
-  it("uses the user's local date just before Lagos midnight", () => {
+  it("uses the user's local date just before Lagos midnight", async () => {
     const options = {
       now: "2026-11-07T22:30:00.000Z",
       timeZone: "Africa/Lagos",
@@ -370,7 +370,7 @@ describe("validateOrderAgreementDraft", () => {
     );
   });
 
-  it("uses the user's local date just after Lagos midnight", () => {
+  it("uses the user's local date just after Lagos midnight", async () => {
     const options = {
       now: "2026-11-07T23:30:00.000Z",
       timeZone: "Africa/Lagos",

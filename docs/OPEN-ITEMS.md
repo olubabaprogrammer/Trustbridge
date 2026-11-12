@@ -28,3 +28,13 @@
   will be replaced in Block 10.
 - **Start Block 8 by reading this file.** Block 8 is the seller trust profile,
   track record, public profile and simulated verification badge.
+- **Retained for the Block 10 real provider:** the pending-decision withdrawal
+  guard in `disputeWithdrawPending.test.ts` and the `allowPartial` stored-leg
+  guard in `disputeAllowPartialGuard.test.ts` stay in place. A real provider may
+  leave an attempt pending while an external payment finishes; withdrawal must
+  remain blocked, and a partial leg must still match the attempt's own amount,
+  reference and idempotency key.
+- **Block 9 known limitations:** load-time ledger validation, a stuck-decision
+  resolver, a true multi-process concurrency test, extended direct-tamper
+  coverage and startup reconcile were deliberately skipped for this portfolio
+  build. Each is listed with its production requirement in `PROGRESS.md`.

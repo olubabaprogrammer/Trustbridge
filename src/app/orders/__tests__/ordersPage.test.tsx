@@ -55,7 +55,7 @@ const seller: User = {
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   authMocks.getSession.mockResolvedValue(seller);
   authMocks.demoLogout.mockResolvedValue(undefined);
@@ -63,7 +63,7 @@ beforeEach(() => {
   userMocks.getUsers.mockResolvedValue([seller]);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
 });
 

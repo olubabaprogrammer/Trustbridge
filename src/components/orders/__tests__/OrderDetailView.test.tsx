@@ -109,7 +109,7 @@ const buyer: User = {
 
 const order = orders.find((item) => item.id === "ord_1003");
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   authMocks.getSession.mockResolvedValue(seller);
   authMocks.demoLogout.mockResolvedValue(undefined);
@@ -129,7 +129,7 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
 });
 

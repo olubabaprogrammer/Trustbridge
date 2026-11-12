@@ -16,7 +16,9 @@ export const disputes: Dispute[] = [
     evidence: [],
     decision: null,
     outcome: null,
+    version: 1,
     createdAt: "2026-11-03T09:20:00.000Z",
+    updatedAt: "2026-11-03T09:20:00.000Z",
     resolvedAt: null,
   },
   {
@@ -44,7 +46,9 @@ export const disputes: Dispute[] = [
       idempotencyKey: "refund:dis_1006",
     },
     outcome: "buyer_upheld",
+    version: 1,
     createdAt: "2026-11-05T14:30:00.000Z",
+    updatedAt: "2026-11-05T14:30:00.000Z",
     resolvedAt: "2026-11-05T14:30:00.000Z",
   },
 ];

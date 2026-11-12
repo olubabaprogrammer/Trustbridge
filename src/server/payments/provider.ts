@@ -1,3 +1,4 @@
+import type { RepositoryClient } from "@/server/repository/types";
 import type { CurrencyCode, PaymentRecord } from "@/types";
 
 export type CreateFundingPaymentInput = {
@@ -12,6 +13,7 @@ export type ReleaseFundsInput = {
   amountKobo: number;
   reference?: string;
   idempotencyKey?: string;
+  store?: RepositoryClient;
 };
 
 export type ReleaseFundsErrorCode =
@@ -22,6 +24,7 @@ export type ReleaseFundsErrorCode =
   | "RELEASE_NOT_FUNDED"
   | "RELEASE_EXCEEDS_HELD"
   | "RELEASE_EVENT_REJECTED"
+  | "RELEASE_CONFLICT"
   | "DISPUTE_OPEN";
 
 export type ReleaseFundsResult =
@@ -56,6 +59,7 @@ export type ReleaseDisputeFundsInput = {
   reference?: string;
   idempotencyKey?: string;
   allowPartial?: boolean;
+  store?: RepositoryClient;
 };
 
 export type RefundDisputeInput = {
@@ -66,6 +70,7 @@ export type RefundDisputeInput = {
   reference?: string;
   idempotencyKey?: string;
   allowPartial?: boolean;
+  store?: RepositoryClient;
 };
 
 export type PaymentEventDelivery = {

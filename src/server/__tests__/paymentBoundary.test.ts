@@ -37,7 +37,7 @@ function collectFiles(entry: string): string[] {
 }
 
 describe("payment boundary", () => {
-  it("keeps provider-specific imports out of order and state-machine code", () => {
+  it("keeps provider-specific imports out of order and state-machine code", async () => {
     const violations: string[] = [];
 
     for (const root of orderRoots) {
@@ -59,7 +59,7 @@ describe("payment boundary", () => {
     expect(violations).toEqual([]);
   });
 
-  it("fund and event routes use the payment provider interface only", () => {
+  it("fund and event routes use the payment provider interface only", async () => {
     const fundRoute = fs.readFileSync(
       "src/app/api/orders/[id]/fund/route.ts",
       "utf8",

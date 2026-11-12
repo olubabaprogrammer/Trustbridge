@@ -37,15 +37,15 @@ import {
   trackRecord,
 } from "./helpers/profileJourney";
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(NOW));
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", SECRET);
   auth.getDemoUser.mockReset();
-  resetStore();
+  await resetStore();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
 });
 
@@ -82,7 +82,7 @@ describe("seller profile resolved-outcome journeys", () => {
       countsToward: ["resolved_dispute"],
     });
 
-    resetStore();
+    await resetStore();
     const splitBefore = await publicProfile("biz_amara");
     const splitId = await openDisputeOnThirdOrder();
     await addSellerEvidence(splitId);
@@ -132,22 +132,27 @@ describe("seller profile resolved-outcome journeys", () => {
       orderValueKobo: 1_000_000,
     };
 
-    expect(demoStore.appendSellerTrustEvent(tampered).appended).toBe(true);
-    expect(demoStore.appendSellerTrustEvent(tampered).appended).toBe(false);
+    await expect(
+      demoStore.appendSellerTrustEvent(tampered),
+    ).rejects.toMatchObject({
+      code: "REPOSITORY_CONSTRAINT_VIOLATION",
+      resource: "seller trust event",
+    });
+    await expect(
+      demoStore.appendSellerTrustEvent(tampered),
+    ).rejects.toMatchObject({
+      code: "REPOSITORY_CONSTRAINT_VIOLATION",
+      resource: "seller trust event",
+    });
 
     const after = await publicProfile("biz_amara");
     expect(after.statistics.completedCount).toBe(
-      before.statistics.completedCount + 1,
+      before.statistics.completedCount,
     );
 
     const record = await trackRecord(amara);
     expect(
       record.events.find((event) => event.id === "trust_tampered"),
-    ).toMatchObject({
-      orderReference: null,
-      orderTitle: null,
-      orderValueKobo: null,
-      countedInPublicStats: true,
-    });
+    ).toBeUndefined();
   });
 });

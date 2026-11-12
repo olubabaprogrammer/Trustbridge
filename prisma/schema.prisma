@@ -1,0 +1,293 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id         String  @id
+  fullName   String
+  email      String  @unique
+  role       String
+  businessId String?
+  createdAt  String
+
+  @@index([businessId])
+}
+
+model Business {
+  id          String @id
+  ownerId     String
+  name        String
+  category    String
+  description String
+  location    String
+
+  @@index([ownerId])
+}
+
+model Order {
+  id                String             @id
+  reference         String             @unique
+  buyerId           String
+  sellerId          String
+  businessId        String
+  title             String
+  description       String
+  quantity          Int
+  totalAmountKobo   BigInt
+  currency          String
+  status            String
+  version           Int                @default(1)
+  createdAt         String
+  updatedAt         String
+  agreement         OrderAgreement?
+  auditLog          AuditLogEntry[]
+  sellerTrustEvents SellerTrustEvent[]
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([businessId])
+}
+
+model OrderAgreement {
+  id                 String      @id
+  orderId            String      @unique
+  acceptanceCriteria String
+  cancellationTerms  String
+  refundTerms        String
+  deliveryDeadline   String
+  createdBySellerAt  String
+  acceptedByBuyerAt  String?
+  order              Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  milestones         Milestone[]
+
+  @@index([orderId])
+}
+
+model Milestone {
+  id          String         @id
+  agreementId String
+  orderId     String
+  position    Int
+  title       String
+  description String
+  amountKobo  BigInt
+  dueDate     String
+  status      String
+  submittedAt String?
+  approvedAt  String?
+  agreement   OrderAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+
+  @@unique([agreementId, position])
+  @@index([orderId])
+}
+
+model AuditLogEntry {
+  id          String  @id
+  orderId     String
+  actorId     String
+  actorRole   String
+  action      String
+  event       String
+  description String
+  milestoneId String?
+  fromStatus  String?
+  toStatus    String?
+  reason      String?
+  createdAt   String
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([event])
+}
+
+model Payment {
+  id             String  @id
+  orderId        String
+  milestoneId    String?
+  type           String
+  amountKobo     BigInt
+  currency       String
+  status         String
+  reference      String  @unique
+  eventId        String?
+  idempotencyKey String?
+  simulated      Boolean
+  createdAt      String
+
+  @@index([orderId])
+  @@index([milestoneId])
+}
+
+model LedgerEntry {
+  id               String  @id
+  paymentReference String
+  orderId          String
+  milestoneId      String?
+  type             String
+  amountKobo       BigInt
+  idempotencyKey   String  @unique
+  createdAt        String
+
+  @@index([orderId])
+  @@index([paymentReference])
+}
+
+model Evidence {
+  id          String  @id
+  orderId     String
+  milestoneId String
+  submittedBy String
+  type        String
+  title       String
+  description String
+  url         String?
+  createdAt   String
+
+  @@index([orderId])
+  @@index([milestoneId])
+}
+
+model Dispute {
+  id                 String                  @id
+  orderId            String
+  milestoneId        String?
+  raisedBy           String
+  assignedReviewerId String?
+  reasonCategory     String
+  description        String
+  status             String
+  responseDeadlineAt String
+  heldAtOpeningKobo  BigInt
+  outcome            String?
+  version            Int                     @default(1)
+  createdAt          String
+  updatedAt          String
+  resolvedAt         String?
+  evidence           DisputeEvidence[]
+  decision           DisputeDecision?
+  pendingDecision    DisputeDecisionAttempt?
+  sellerTrustEvents  SellerTrustEvent[]
+
+  @@index([orderId])
+}
+
+model DisputeEvidence {
+  id              String  @id
+  disputeId       String
+  orderId         String
+  milestoneId     String?
+  submittedBy     String
+  submittedByRole String
+  description     String
+  url             String?
+  isClaim         Boolean
+  createdAt       String
+  dispute         Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+
+  @@index([disputeId])
+  @@index([orderId])
+}
+
+model DisputeDecision {
+  disputeId      String  @id
+  outcome        String
+  amountKobo     BigInt
+  releaseKobo    BigInt?
+  refundKobo     BigInt?
+  explanation    String
+  reviewerId     String
+  decidedAt      String
+  idempotencyKey String  @unique
+  dispute        Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+
+  @@index([outcome])
+}
+
+model DisputeDecisionAttempt {
+  id          String               @id
+  disputeId   String               @unique
+  outcome     String
+  amountKobo  BigInt
+  releaseKobo BigInt?
+  refundKobo  BigInt?
+  explanation String
+  reviewerId  String
+  startedAt   String
+  completedAt String?
+  dispute     Dispute              @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  legs        DisputeDecisionLeg[]
+
+  @@index([disputeId])
+}
+
+model DisputeDecisionLeg {
+  attemptId      String
+  kind           String
+  reference      String
+  idempotencyKey String
+  amountKobo     BigInt
+  done           Boolean
+  attempt        DisputeDecisionAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@id([attemptId, kind])
+  @@index([idempotencyKey])
+}
+
+model SellerTrustEvent {
+  id             String   @id
+  sourceKey      String   @unique
+  sellerId       String
+  orderId        String
+  kind           String
+  occurredAt     String
+  recordedAt     String
+  note           String
+  timing         String?
+  deadlineDate   String?
+  deliveredDate  String?
+  completedDate  String?
+  orderValueKobo BigInt?
+  cancelledBy    String?
+  fromStatus     String?
+  disputeId      String?
+  outcome        String?
+  order          Order    @relation(fields: [orderId], references: [id])
+  dispute        Dispute? @relation(fields: [disputeId], references: [id])
+
+  @@index([sellerId])
+  @@index([orderId])
+  @@index([kind])
+}
+
+model SellerVerification {
+  businessId String                    @id
+  checks     SellerVerificationCheck[]
+}
+
+model SellerVerificationCheck {
+  id           Int                @id @default(autoincrement())
+  businessId   String
+  name         String
+  status       String
+  checkedAt    String?
+  explanation  String
+  verification SellerVerification @relation(fields: [businessId], references: [businessId], onDelete: Cascade)
+
+  @@unique([businessId, name])
+}
+
+model ProcessedPaymentEvent {
+  eventId          String @id
+  paymentReference String
+  type             String
+  amountKobo       BigInt
+  currency         String
+  timestamp        String
+  processedAt      String
+
+  @@index([paymentReference])
+}

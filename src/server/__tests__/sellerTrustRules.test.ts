@@ -17,12 +17,12 @@ import {
   recordOrderCancelled,
   recordOrderCompleted,
 } from "../sellerTrust";
-import { createDemoStore, type DemoStore } from "../store";
+import { closeAllDemoStores, createDemoStore, type DemoStore } from "../store";
 
 let tempDir: string;
 let store: DemoStore;
 
-beforeEach(() => {
+beforeEach(async () => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "trustbridge-rules-"));
   store = createDemoStore(
     path.join(tempDir, "db.json"),
@@ -30,7 +30,8 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await closeAllDemoStores();
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
@@ -144,15 +145,17 @@ function disputeFor(
       idempotencyKey: `dispute:dis_${outcome}:${outcome}`,
     },
     outcome,
+    version: 1,
     createdAt: "2026-11-02T09:00:00.000Z",
+    updatedAt: "2026-11-02T09:00:00.000Z",
     resolvedAt: "2026-11-03T09:00:00.000Z",
   };
 }
 
-function onlyEventFor(orderId: string) {
-  return store
-    .getSellerTrustEvents()
-    .filter((event) => event.orderId === orderId);
+async function onlyEventFor(orderId: string) {
+  return (await store.getSellerTrustEvents()).filter(
+    (event) => event.orderId === orderId,
+  );
 }
 
 describe("approved seller trust rules", () => {
@@ -161,13 +164,14 @@ describe("approved seller trust rules", () => {
     ["late", "late"],
   ] as const)(
     "records exactly one completed event for a %s completion",
-    (label, timing) => {
+    async (label, timing) => {
       const order = completedOrder(label);
+      await store.createOrder(order);
 
-      recordOrderCompleted(store, order, NOW);
-      recordOrderCompleted(store, order, NOW);
+      await recordOrderCompleted(store, order, NOW);
+      await recordOrderCompleted(store, order, NOW);
 
-      expect(onlyEventFor(order.id)).toEqual([
+      expect(await onlyEventFor(order.id)).toEqual([
         expect.objectContaining({
           kind: "completed",
           timing,
@@ -179,17 +183,18 @@ describe("approved seller trust rules", () => {
 
   it.each(["buyer", "seller"] as const)(
     "records exactly one neutral cancellation for a %s cancellation",
-    (party) => {
+    async (party) => {
       const order = cancelledOrder({
         id: `ord_cancel_${party}`,
         buyerCancelled: party === "buyer",
         event: "cancel_order",
       });
 
-      recordOrderCancelled(store, order, NOW);
-      recordOrderCancelled(store, order, NOW);
+      await store.createOrder(order);
+      await recordOrderCancelled(store, order, NOW);
+      await recordOrderCancelled(store, order, NOW);
 
-      expect(onlyEventFor(order.id)).toEqual([
+      expect(await onlyEventFor(order.id)).toEqual([
         expect.objectContaining({
           kind: "cancelled",
           cancelledBy: party,
@@ -199,7 +204,7 @@ describe("approved seller trust rules", () => {
     },
   );
 
-  it("treats a buyer decline as a buyer cancellation exactly once", () => {
+  it("treats a buyer decline as a buyer cancellation exactly once", async () => {
     const order = cancelledOrder({
       id: "ord_declined",
       buyerCancelled: true,
@@ -207,10 +212,11 @@ describe("approved seller trust rules", () => {
       fromStatus: "awaiting_acceptance",
     });
 
-    recordOrderCancelled(store, order, NOW);
-    recordOrderCancelled(store, order, NOW);
+    await store.createOrder(order);
+    await recordOrderCancelled(store, order, NOW);
+    await recordOrderCancelled(store, order, NOW);
 
-    expect(onlyEventFor(order.id)).toEqual([
+    expect(await onlyEventFor(order.id)).toEqual([
       expect.objectContaining({
         kind: "cancelled",
         cancelledBy: "buyer",
@@ -222,18 +228,19 @@ describe("approved seller trust rules", () => {
 
   it.each(["seller_upheld", "split", "buyer_upheld"] as const)(
     "records exactly one %s dispute outcome and no completion",
-    (outcome) => {
+    async (outcome) => {
       const order = makeOrder({
         id: `ord_outcome_${outcome}`,
         status: outcome === "buyer_upheld" ? "cancelled" : "completed",
       });
-      store.createOrder(order);
+      await store.createOrder(order);
       const dispute = disputeFor(order, outcome);
+      await store.createDispute(dispute);
 
-      recordDisputeOutcome(store, dispute, NOW);
-      recordDisputeOutcome(store, dispute, NOW);
+      await recordDisputeOutcome(store, dispute, NOW);
+      await recordDisputeOutcome(store, dispute, NOW);
 
-      expect(onlyEventFor(order.id)).toEqual([
+      expect(await onlyEventFor(order.id)).toEqual([
         expect.objectContaining({
           kind: "dispute",
           outcome,
@@ -243,15 +250,16 @@ describe("approved seller trust rules", () => {
     },
   );
 
-  it("records exactly one withdrawn dispute outcome", () => {
+  it("records exactly one withdrawn dispute outcome", async () => {
     const order = makeOrder({ id: "ord_withdrawn", status: "in_progress" });
-    store.createOrder(order);
+    await store.createOrder(order);
     const dispute = disputeFor(order, "withdrawn");
+    await store.createDispute(dispute);
 
-    recordDisputeOutcome(store, dispute, NOW);
-    recordDisputeOutcome(store, dispute, NOW);
+    await recordDisputeOutcome(store, dispute, NOW);
+    await recordDisputeOutcome(store, dispute, NOW);
 
-    expect(onlyEventFor(order.id)).toEqual([
+    expect(await onlyEventFor(order.id)).toEqual([
       expect.objectContaining({
         kind: "dispute",
         outcome: "withdrawn",
@@ -260,7 +268,7 @@ describe("approved seller trust rules", () => {
     ]);
   });
 
-  it("creates no event for an open dispute", () => {
+  it("creates no event for an open dispute", async () => {
     const order = makeOrder({ id: "ord_open_dispute", status: "disputed" });
     const dispute = disputeFor(order, "withdrawn");
     dispute.status = "open";
@@ -272,7 +280,7 @@ describe("approved seller trust rules", () => {
     expect(deriveSellerTrustEvents([order], [dispute], NOW)).toEqual([]);
   });
 
-  it("creates no event for a milestone change request", () => {
+  it("creates no event for a milestone change request", async () => {
     const order = makeOrder({
       id: "ord_change_request",
       status: "in_progress",

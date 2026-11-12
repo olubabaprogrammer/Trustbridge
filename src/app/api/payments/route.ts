@@ -13,10 +13,10 @@ export async function GET(request: Request) {
   }
 
   const orderId = new URL(request.url).searchParams.get("orderId");
-  const payments = demoStore.getPayments();
+  const payments = await demoStore.getPayments();
 
   if (orderId) {
-    const order = demoStore.getOrder(orderId);
+    const order = await demoStore.getOrder(orderId);
 
     if (!order) {
       return Response.json({ error: "Order not found." }, { status: 404 });
@@ -34,7 +34,10 @@ export async function GET(request: Request) {
     );
   }
 
-  const visibleOrderIds = getVisibleOrderIds(demoStore.getOrders(), user);
+  const visibleOrderIds = getVisibleOrderIds(
+    await demoStore.getOrders(),
+    user,
+  );
 
   return Response.json(
     payments.filter((payment) => visibleOrderIds.has(payment.orderId)),

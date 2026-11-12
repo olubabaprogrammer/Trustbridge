@@ -2,9 +2,12 @@ import { defineConfig, devices } from "@playwright/test";
 
 const port = 3210;
 const baseURL = `http://127.0.0.1:${port}`;
+const runId = new Date().toISOString().replace(/[:.]/g, "-");
 
 export default defineConfig({
   testDir: "./e2e",
+  outputDir: `test-results/${runId}`,
+  testIgnore: "hydration.dev.spec.ts",
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -24,5 +27,13 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,
+    env: {
+      ...process.env,
+      E2E: "1",
+      DATABASE_URL: "file:./.data/e2e.db",
+      E2E_MODE: process.env.E2E_MODE ?? "dev",
+      PAYMENT_WEBHOOK_SECRET:
+        process.env.PAYMENT_WEBHOOK_SECRET ?? "trustbridge-e2e-secret",
+    },
   },
 });

@@ -20,15 +20,15 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const payment = demoStore
-    .getPayments()
-    .find((item) => item.id === id);
+  const payment = (await demoStore.getPayments()).find(
+    (item) => item.id === id,
+  );
 
   if (!payment) {
     return Response.json({ error: "Payment not found." }, { status: 404 });
   }
 
-  const order = demoStore.getOrder(payment.orderId);
+  const order = await demoStore.getOrder(payment.orderId);
 
   if (!order) {
     return Response.json({ error: "Order not found." }, { status: 404 });

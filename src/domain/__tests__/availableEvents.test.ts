@@ -61,7 +61,7 @@ function eventNames(order: Order, actor = buyerActor): string[] {
 }
 
 describe("getAvailableEvents", () => {
-  it("offers the seller send and cancel in draft", () => {
+  it("offers the seller send and cancel in draft", async () => {
     const order = orderInState("draft");
 
     expect(eventNames(order, sellerActor)).toEqual([
@@ -70,13 +70,13 @@ describe("getAvailableEvents", () => {
     ]);
   });
 
-  it("offers the buyer only cancel in draft", () => {
+  it("offers the buyer only cancel in draft", async () => {
     const order = orderInState("draft");
 
     expect(eventNames(order, buyerActor)).toEqual(["cancel_order"]);
   });
 
-  it("offers accept and cancel while awaiting acceptance", () => {
+  it("offers accept and cancel while awaiting acceptance", async () => {
     const order = orderInState("awaiting_acceptance", ["pending"], {
       acceptedByBuyerAt: null,
     });
@@ -88,7 +88,7 @@ describe("getAvailableEvents", () => {
     ]);
   });
 
-  it("offers fund and cancel while awaiting funding", () => {
+  it("offers fund and cancel while awaiting funding", async () => {
     const order = orderInState("awaiting_funding");
 
     expect(eventNames(order, buyerActor)).toEqual([
@@ -97,7 +97,7 @@ describe("getAvailableEvents", () => {
     ]);
   });
 
-  it("offers milestone start and submit to the seller in progress", () => {
+  it("offers milestone start and submit to the seller in progress", async () => {
     const order = orderInState("in_progress", ["pending"]);
 
     expect(eventNames(order, sellerActor)).toEqual([
@@ -106,7 +106,7 @@ describe("getAvailableEvents", () => {
     ]);
   });
 
-  it("offers approval and disputes to the buyer for a submitted milestone", () => {
+  it("offers approval and disputes to the buyer for a submitted milestone", async () => {
     const order = orderInState("in_progress", ["submitted"]);
 
     expect(eventNames(order, buyerActor)).toEqual([
@@ -115,19 +115,19 @@ describe("getAvailableEvents", () => {
     ]);
   });
 
-  it("offers delivery only when every milestone is approved", () => {
+  it("offers delivery only when every milestone is approved", async () => {
     const order = orderInState("in_progress", ["approved"]);
 
     expect(eventNames(order, sellerActor)).toEqual(["mark_delivered"]);
   });
 
-  it("offers confirm and dispute while awaiting delivery", () => {
+  it("offers confirm and dispute while awaiting delivery", async () => {
     const order = orderInState("awaiting_delivery", ["approved"]);
 
     expect(eventNames(order, buyerActor)).toEqual(["confirm_delivery"]);
   });
 
-  it("offers reviewer resolutions for a disputed milestone", () => {
+  it("offers reviewer resolutions for a disputed milestone", async () => {
     const order = orderInState("disputed", ["approved", "disputed"]);
 
     expect(eventNames(order, reviewerActor)).toEqual([
@@ -137,13 +137,13 @@ describe("getAvailableEvents", () => {
     ]);
   });
 
-  it("offers nothing on a completed order", () => {
+  it("offers nothing on a completed order", async () => {
     const order = orderInState("completed", ["approved"]);
 
     expect(eventNames(order, reviewerActor)).toEqual([]);
   });
 
-  it("offers nothing to a buyer who is not a party", () => {
+  it("offers nothing to a buyer who is not a party", async () => {
     const order = orderInState("awaiting_acceptance", ["pending"], {
       acceptedByBuyerAt: null,
     });
@@ -152,13 +152,13 @@ describe("getAvailableEvents", () => {
     expect(eventNames(order, stranger)).toEqual([]);
   });
 
-  it("offers nothing to a reviewer while the order is in progress", () => {
+  it("offers nothing to a reviewer while the order is in progress", async () => {
     const order = orderInState("in_progress", ["submitted"]);
 
     expect(eventNames(order, reviewerActor)).toEqual([]);
   });
 
-  it("does not mutate the order", () => {
+  it("does not mutate the order", async () => {
     const order = orderInState("in_progress", ["pending"]);
     const snapshot = JSON.stringify(order);
 

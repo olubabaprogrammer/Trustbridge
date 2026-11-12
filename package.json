@@ -4,13 +4,23 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run db:prepare && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test": "npm run db:prepare && vitest run",
+    "test:e2e": "npm run db:prepare && playwright test",
+    "test:e2e:dev-hydration": "playwright test --config=playwright.dev.config.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:prepare": "node scripts/db-prepare.mjs",
+    "db:reset": "node scripts/db-reset.mjs",
+    "db:seed": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/ts-path-register.mjs scripts/db-seed.ts",
+    "db:reconcile": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/ts-path-register.mjs scripts/db-reconcile.ts"
   },
   "dependencies": {
+    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "better-sqlite3": "12.11.1",
     "next": "16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0"
@@ -26,6 +36,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
     "jsdom": "^31.0.0",
+    "prisma": "7.10.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^5",
     "vitest": "^4.1.12"

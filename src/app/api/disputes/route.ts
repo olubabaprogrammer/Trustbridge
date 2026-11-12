@@ -11,7 +11,7 @@ export async function GET() {
     );
   }
 
-  const disputes = getDisputesForUser(user);
+  const disputes = await getDisputesForUser(user);
 
   return Response.json(disputes, { status: 200 });
 }

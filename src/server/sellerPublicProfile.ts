@@ -8,7 +8,7 @@ import {
   smallSampleSummary,
 } from "@/lib/sellerTrustText";
 import { computeSellerTrustStats } from "@/server/sellerTrustStats";
-import type { DemoStore } from "@/server/store";
+import type { RepositoryClient } from "@/server/repository/types";
 import type { DemoVerificationCheck } from "@/types";
 import type {
   PublicSellerProfile,
@@ -33,29 +33,24 @@ function publicCheck(check: DemoVerificationCheck): PublicVerificationCheck {
   };
 }
 
-export function buildSellerPublicProfile(
-  store: DemoStore,
+export async function buildSellerPublicProfile(
+  store: RepositoryClient,
   businessId: string,
   now: string,
-): PublicSellerProfile | null {
-  const business = store.getBusiness(businessId);
+): Promise<PublicSellerProfile | null> {
+  const business = await store.getBusiness(businessId);
 
   if (!business) {
     return null;
   }
 
   const seller =
-    store
-      .getUsers()
-      .find(
-        (user) =>
-          user.role === "seller" && user.businessId === business.id,
-      ) ?? null;
-  const verification = store.getVerificationByBusinessId(business.id);
+    (await store.getUsers()).find(
+      (user) => user.role === "seller" && user.businessId === business.id,
+    ) ?? null;
+  const verification = await store.getVerificationByBusinessId(business.id);
   const stats = computeSellerTrustStats({
-    events: seller
-      ? store.getSellerTrustEventsBySellerId(seller.id)
-      : [],
+    events: seller ? await store.getSellerTrustEventsBySellerId(seller.id) : [],
     sellerId: seller?.id ?? "",
     now,
   });
@@ -108,14 +103,14 @@ export function buildSellerPublicProfile(
   };
 }
 
-export function buildSellerDirectory(
-  store: DemoStore,
+export async function buildSellerDirectory(
+  store: RepositoryClient,
   now: string,
-): PublicSellerProfile[] {
+): Promise<PublicSellerProfile[]> {
   const sellers: PublicSellerProfile[] = [];
 
-  for (const business of store.getBusinesses()) {
-    const profile = buildSellerPublicProfile(store, business.id, now);
+  for (const business of await store.getBusinesses()) {
+    const profile = await buildSellerPublicProfile(store, business.id, now);
 
     if (profile) {
       sellers.push(profile);

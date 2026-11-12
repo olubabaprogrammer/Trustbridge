@@ -122,13 +122,13 @@ function expectNoPrivateData(payload: unknown) {
   }
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(NOW));
-  demoStore.reset(NOW);
+  await demoStore.reset(NOW);
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
 });
 
@@ -218,7 +218,7 @@ describe("public seller API", () => {
     const body = (await profile.json()) as PublicSellerProfile;
     const seller = users.find((user) => user.businessId === "biz_amara");
     const expected = computeSellerTrustStats({
-      events: demoStore.getSellerTrustEvents(),
+      events: await demoStore.getSellerTrustEvents(),
       sellerId: seller?.id ?? "",
       now: NOW,
     });

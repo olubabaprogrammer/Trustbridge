@@ -69,7 +69,7 @@ export async function GET(request: Request) {
   }
 
   const now = new Date().toISOString();
-  const trackRecord = buildSellerTrackRecord(demoStore, sellerId, now);
+  const trackRecord = await buildSellerTrackRecord(demoStore, sellerId, now);
 
   if (!trackRecord) {
     return Response.json(

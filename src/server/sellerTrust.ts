@@ -1,5 +1,5 @@
 import { getDateOnlyInTimeZone } from "@/lib/dateOnly";
-import type { DemoStore } from "@/server/store";
+import type { RepositoryClient } from "@/server/repository/types";
 import type {
   CompletionTiming,
   Dispute,
@@ -205,21 +205,25 @@ export function deriveSellerTrustEvents(
   return events;
 }
 
-export function reconcileSellerTrustEvents(
-  store: DemoStore,
+export async function reconcileSellerTrustEvents(
+  store: RepositoryClient,
   now: string,
-): {
+): Promise<{
   added: number;
   existing: number;
   issues: SellerTrustReconcileIssue[];
-} {
-  const orders = store.getOrders();
-  const expected = deriveSellerTrustEvents(orders, store.getDisputes(), now);
+}> {
+  const orders = await store.getOrders();
+  const expected = deriveSellerTrustEvents(
+    orders,
+    await store.getDisputes(),
+    now,
+  );
   let added = 0;
   let existing = 0;
 
   for (const event of expected) {
-    const result = store.appendSellerTrustEvent(event);
+    const result = await store.appendSellerTrustEvent(event);
 
     if (result.appended) {
       added += 1;
@@ -231,32 +235,32 @@ export function reconcileSellerTrustEvents(
   return { added, existing, issues: findReconcileIssues(orders) };
 }
 
-export function recordOrderCompleted(
-  store: DemoStore,
+export async function recordOrderCompleted(
+  store: RepositoryClient,
   order: Order,
   now: string,
-): SellerTrustEvent | null {
+): Promise<SellerTrustEvent | null> {
   const event = buildCompletionEvent(order, now);
 
-  return event ? store.appendSellerTrustEvent(event).event : null;
+  return event ? (await store.appendSellerTrustEvent(event)).event : null;
 }
 
-export function recordOrderCancelled(
-  store: DemoStore,
+export async function recordOrderCancelled(
+  store: RepositoryClient,
   order: Order,
   now: string,
-): SellerTrustEvent | null {
+): Promise<SellerTrustEvent | null> {
   const event = buildCancellationEvent(order, now);
 
-  return event ? store.appendSellerTrustEvent(event).event : null;
+  return event ? (await store.appendSellerTrustEvent(event)).event : null;
 }
 
-export function recordDisputeOutcome(
-  store: DemoStore,
+export async function recordDisputeOutcome(
+  store: RepositoryClient,
   dispute: Dispute,
   now: string,
-): SellerTrustEvent | null {
-  const order = store.getOrder(dispute.orderId);
+): Promise<SellerTrustEvent | null> {
+  const order = await store.getOrder(dispute.orderId);
 
   if (!order) {
     return null;
@@ -264,5 +268,5 @@ export function recordDisputeOutcome(
 
   const event = buildDisputeEvent(dispute, order, now);
 
-  return event ? store.appendSellerTrustEvent(event).event : null;
+  return event ? (await store.appendSellerTrustEvent(event)).event : null;
 }

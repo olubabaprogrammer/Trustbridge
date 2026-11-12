@@ -2,14 +2,16 @@ import { transition, type TransitionErrorCode } from "@/domain/orderStateMachine
 import { formatCurrency } from "@/lib/format";
 import { getDemoUser } from "@/lib/demoSession";
 import {
-  getOrderPaymentLedger,
+  getHeldKobo,
   paymentProvider,
   type ReleaseFundsErrorCode,
+  type ReleaseFundsResult,
 } from "@/server/payments";
 import {
   recordOrderCancelled,
   recordOrderCompleted,
 } from "@/server/sellerTrust";
+import { VersionConflictError } from "@/server/repository/errors";
 import { demoStore } from "@/server/store";
 import type { EvidenceItem } from "@/types";
 
@@ -38,6 +40,14 @@ const statusByErrorCode: Record<TransitionErrorCode, number> = {
   GUARD_FAILED: 409,
 };
 
+type ReleaseFailure = Extract<ReleaseFundsResult, { ok: false }>;
+
+class ReleaseAbort extends Error {
+  constructor(readonly failure: ReleaseFailure) {
+    super(failure.message);
+  }
+}
+
 const releaseStatusByErrorCode: Record<ReleaseFundsErrorCode, number> = {
   ORDER_NOT_FOUND: 404,
   RELEASE_INVALID_AMOUNT: 400,
@@ -46,6 +56,7 @@ const releaseStatusByErrorCode: Record<ReleaseFundsErrorCode, number> = {
   RELEASE_NOT_FUNDED: 409,
   RELEASE_EXCEEDS_HELD: 409,
   RELEASE_EVENT_REJECTED: 502,
+  RELEASE_CONFLICT: 409,
   DISPUTE_OPEN: 409,
 };
 
@@ -72,7 +83,7 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  const order = demoStore.getOrder(id);
+  const order = await demoStore.getOrder(id);
 
   if (!order) {
     return Response.json(
@@ -208,11 +219,12 @@ export async function POST(
     evidenceNote = note.trim();
   }
 
+  const now = new Date().toISOString();
   const result = transition(
     order,
     { type: eventType, milestoneId, reason },
     { id: user.id, role: user.role },
-    new Date().toISOString(),
+    now,
   );
 
   if (!result.ok) {
@@ -232,22 +244,67 @@ export async function POST(
     const milestone = order.agreement?.milestones.find(
       (item) => item.id === milestoneId,
     );
-    const previousSubmissions =
-      demoStore.getEvidenceByMilestoneId(milestoneId).length;
 
-    evidence = {
-      id: `evi_${milestoneId}_${previousSubmissions + 1}_${Date.now()}`,
-      orderId: order.id,
-      milestoneId,
-      submittedBy: user.id,
-      type: "note",
-      title: milestone?.title ?? "Milestone",
-      description: evidenceNote ?? "",
-      url: evidenceUrl,
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      const transactionResult = await demoStore.transaction(async (tx) => {
+        const current = await tx.getOrder(order.id);
 
-    demoStore.createEvidence(evidence);
+        if (!current || current.version !== order.version) {
+          throw new VersionConflictError(
+            "order",
+            order.id,
+            order.version,
+            current?.version ?? -1,
+          );
+        }
+
+        const previousSubmissions = (
+          await tx.getEvidenceByMilestoneId(milestoneId)
+        ).length;
+        const savedEvidence = await tx.createEvidence({
+          id: `evi_${milestoneId}_${previousSubmissions + 1}_${Date.now()}`,
+          orderId: order.id,
+          milestoneId,
+          submittedBy: user.id,
+          type: "note",
+          title: milestone?.title ?? "Milestone",
+          description: evidenceNote ?? "",
+          url: evidenceUrl,
+          createdAt: now,
+        });
+        const savedOrder = await tx.updateOrder(result.order, order.version);
+
+        return { evidence: savedEvidence, order: savedOrder };
+      });
+
+      evidence = transactionResult.evidence;
+
+      return Response.json({
+        order: transactionResult.order,
+        auditEntry: result.auditEntry,
+        evidence,
+      });
+    } catch (error) {
+      if (error instanceof VersionConflictError) {
+        return Response.json(
+          {
+            error:
+              "The order changed while the milestone evidence was being saved. Reload the order and retry.",
+            code: "ORDER_VERSION_CONFLICT",
+          },
+          { status: 409 },
+        );
+      }
+
+      return Response.json(
+        {
+          error:
+            "The milestone evidence and order update could not be saved together. Nothing was saved; retry the submission.",
+          code: "MILESTONE_EVIDENCE_SAVE_FAILED",
+        },
+        { status: 500 },
+      );
+    }
   }
 
   if (eventType === "approve_milestone" && milestoneId) {
@@ -265,40 +322,84 @@ export async function POST(
       );
     }
 
-    const release = await paymentProvider.releaseFunds({
-      orderId: order.id,
-      milestoneId,
-      amountKobo: milestone.amountKobo,
-    });
-
-    if (!release.ok) {
-      return Response.json(
-        {
-          error: `Could not release ${formatCurrency(
-            milestone.amountKobo,
-            order.currency,
-          )} for "${milestone.title}". ${release.message} The milestone is still submitted, so no approval was saved. Fix the cause and retry.`,
-          code: release.code,
-        },
-        { status: releaseStatusByErrorCode[release.code] },
-      );
-    }
-
     try {
-      const savedOrder = demoStore.updateOrder(result.order);
+      const savedOrder = await demoStore.transaction(async (tx) => {
+        const current = await tx.getOrder(order.id);
+        const openDispute = current
+          ? (await tx.getDisputesByOrderId(current.id)).find(
+              (dispute) =>
+                dispute.status === "open" ||
+                dispute.status === "under_review",
+            )
+          : null;
+
+        if (current && openDispute) {
+          throw new ReleaseAbort({
+            ok: false,
+            code: "DISPUTE_OPEN",
+            message: `Order ${order.reference} has an open dispute, so held funds cannot be released. A reviewer must decide the dispute first.`,
+          });
+        }
+
+        if (!current || current.version !== order.version) {
+          throw new VersionConflictError(
+            "order",
+            order.id,
+            order.version,
+            current?.version ?? -1,
+          );
+        }
+
+        const release = await paymentProvider.releaseFunds({
+          orderId: order.id,
+          milestoneId,
+          amountKobo: milestone.amountKobo,
+          store: tx,
+        });
+
+        if (!release.ok) {
+          throw new ReleaseAbort(release);
+        }
+
+        return tx.updateOrder(result.order, order.version);
+      });
 
       return Response.json({
         order: savedOrder,
         auditEntry: result.auditEntry,
         evidence,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof ReleaseAbort) {
+        return Response.json(
+          {
+            error: `Could not release ${formatCurrency(
+              milestone.amountKobo,
+              order.currency,
+            )} for "${milestone.title}". ${error.failure.message} The milestone is still submitted, so no approval was saved. Fix the cause and retry.`,
+            code: error.failure.code,
+          },
+          { status: releaseStatusByErrorCode[error.failure.code] },
+        );
+      }
+
+      if (error instanceof VersionConflictError) {
+        return Response.json(
+          {
+            error:
+              "The order changed while this approval was being saved. Reload the order and retry.",
+            code: "ORDER_VERSION_CONFLICT",
+          },
+          { status: 409 },
+        );
+      }
+
       return Response.json(
         {
           error: `The ${formatCurrency(
             milestone.amountKobo,
             order.currency,
-          )} release for "${milestone.title}" succeeded, but the approval could not be saved. Retry "Approve milestone"; the retry will not release the money twice.`,
+          )} release for "${milestone.title}" could not be saved with the approval. No money was released; retry "Approve milestone".`,
           code: "APPROVAL_SAVE_FAILED",
         },
         { status: 500 },
@@ -307,46 +408,79 @@ export async function POST(
   }
 
   if (eventType === "confirm_delivery") {
-    const remainingHeldKobo = getOrderPaymentLedger(order.id).summary.heldKobo;
-
-    if (remainingHeldKobo > 0) {
-      const release = await paymentProvider.releaseFunds({
-        orderId: order.id,
-        milestoneId: null,
-        amountKobo: remainingHeldKobo,
-      });
-
-      if (!release.ok) {
-        return Response.json(
-          {
-            error: `Could not release the remaining ${formatCurrency(
-              remainingHeldKobo,
-              order.currency,
-            )} for order ${order.reference}. ${release.message} The order is still awaiting delivery confirmation, so it was not completed. Fix the cause and retry.`,
-            code: release.code,
-          },
-          { status: releaseStatusByErrorCode[release.code] },
-        );
-      }
-    }
+    let remainingHeldKobo = 0;
 
     try {
-      const savedOrder = demoStore.updateOrder(result.order);
+      const savedOrder = await demoStore.transaction(async (tx) => {
+        const current = await tx.getOrder(order.id);
 
-      recordOrderCompleted(demoStore, savedOrder, new Date().toISOString());
+        if (!current || current.version !== order.version) {
+          throw new VersionConflictError(
+            "order",
+            order.id,
+            order.version,
+            current?.version ?? -1,
+          );
+        }
+
+        remainingHeldKobo = await getHeldKobo(order.id, tx);
+
+        if (remainingHeldKobo > 0) {
+          const release = await paymentProvider.releaseFunds({
+            orderId: order.id,
+            milestoneId: null,
+            amountKobo: remainingHeldKobo,
+            store: tx,
+          });
+
+          if (!release.ok) {
+            throw new ReleaseAbort(release);
+          }
+        }
+
+        const saved = await tx.updateOrder(result.order, order.version);
+
+        await recordOrderCompleted(tx, saved, now);
+
+        return saved;
+      });
 
       return Response.json({
         order: savedOrder,
         auditEntry: result.auditEntry,
         evidence,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof ReleaseAbort) {
+        return Response.json(
+          {
+            error: `Could not release the remaining ${formatCurrency(
+              remainingHeldKobo,
+              order.currency,
+            )} for order ${order.reference}. ${error.failure.message} The order was not completed and no money moved. Fix the cause and retry.`,
+            code: error.failure.code,
+          },
+          { status: releaseStatusByErrorCode[error.failure.code] },
+        );
+      }
+
+      if (error instanceof VersionConflictError) {
+        return Response.json(
+          {
+            error:
+              "The order changed while delivery confirmation was being saved. Reload the order and retry.",
+            code: "ORDER_VERSION_CONFLICT",
+          },
+          { status: 409 },
+        );
+      }
+
       return Response.json(
         {
           error: `The remaining ${formatCurrency(
             remainingHeldKobo,
             order.currency,
-          )} release for order ${order.reference} succeeded, but completion could not be saved. Retry "Confirm delivery"; the retry will not release the money twice.`,
+          )} release and completion for order ${order.reference} could not be saved together. No money was released and the order was not completed; retry "Confirm delivery".`,
           code: "COMPLETION_SAVE_FAILED",
         },
         { status: 500 },
@@ -354,11 +488,45 @@ export async function POST(
     }
   }
 
-  const savedOrder = demoStore.updateOrder(result.order);
-
   if (eventType === "cancel_order" || eventType === "decline_agreement") {
-    recordOrderCancelled(demoStore, savedOrder, new Date().toISOString());
+    try {
+      const savedOrder = await demoStore.transaction(async (tx) => {
+        const saved = await tx.updateOrder(result.order, order.version);
+
+        await recordOrderCancelled(tx, saved, now);
+
+        return saved;
+      });
+
+      return Response.json({
+        order: savedOrder,
+        auditEntry: result.auditEntry,
+        evidence,
+      });
+    } catch (error) {
+      if (error instanceof VersionConflictError) {
+        return Response.json(
+          {
+            error:
+              "The order changed while the cancellation was being saved. Reload the order and retry.",
+            code: "ORDER_VERSION_CONFLICT",
+          },
+          { status: 409 },
+        );
+      }
+
+      return Response.json(
+        {
+          error:
+            "The cancellation and its seller trust event could not be saved together. Nothing was saved; retry the cancellation.",
+          code: "CANCELLATION_SAVE_FAILED",
+        },
+        { status: 500 },
+      );
+    }
   }
+
+  const savedOrder = await demoStore.updateOrder(result.order, order.version);
 
   return Response.json({
     order: savedOrder,

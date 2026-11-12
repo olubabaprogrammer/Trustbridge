@@ -2,29 +2,30 @@ import {
   getSellerTrustWindow,
   isSellerTrustEventInWindow,
 } from "@/server/sellerTrustStats";
-import type { DemoStore } from "@/server/store";
+import type { RepositoryClient } from "@/server/repository/types";
 import type {
   SellerTrackRecord,
   SellerTrackRecordEvent,
 } from "@/types/sellers";
 
-export function buildSellerTrackRecord(
-  store: DemoStore,
+export async function buildSellerTrackRecord(
+  store: RepositoryClient,
   sellerId: string,
   now: string,
-): SellerTrackRecord | null {
-  const seller = store
-    .getUsers()
-    .find((user) => user.role === "seller" && user.id === sellerId);
+): Promise<SellerTrackRecord | null> {
+  const seller = (await store.getUsers()).find(
+    (user) => user.role === "seller" && user.id === sellerId,
+  );
 
   if (!seller) {
     return null;
   }
 
-  const events = store
-    .getSellerTrustEventsBySellerId(sellerId)
-    .map((event): SellerTrackRecordEvent => {
-      const order = store.getOrder(event.orderId);
+  const events = (
+    await Promise.all(
+      (await store.getSellerTrustEventsBySellerId(sellerId)).map(
+        async (event): Promise<SellerTrackRecordEvent> => {
+      const order = await store.getOrder(event.orderId);
       const inWindow = isSellerTrustEventInWindow(event, now);
       const base = {
         id: event.id,
@@ -88,8 +89,10 @@ export function buildSellerTrackRecord(
             : "Not counted in the current window: the dispute outcome is outside the last 12 months.",
         disputeOutcome: event.outcome,
       };
-    })
-    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+        },
+      ),
+    )
+  ).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 
   return {
     seller: {

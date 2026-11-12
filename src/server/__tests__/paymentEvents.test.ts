@@ -47,7 +47,7 @@ function awaitingFundingOrder(): Order {
 }
 
 describe("processPaymentEvent", () => {
-  it("funds the order when the simulated payment succeeds", () => {
+  it("funds the order when the simulated payment succeeds", async () => {
     const order = awaitingFundingOrder();
     const payment = makePayment({
       orderId: order.id,
@@ -74,7 +74,7 @@ describe("processPaymentEvent", () => {
     }
   });
 
-  it("keeps the order awaiting funding when the simulated payment fails", () => {
+  it("keeps the order awaiting funding when the simulated payment fails", async () => {
     const order = awaitingFundingOrder();
     const payment = makePayment({
       orderId: order.id,
@@ -102,7 +102,7 @@ describe("processPaymentEvent", () => {
     }
   });
 
-  it("rejects a payment amount that does not match the order", () => {
+  it("rejects a payment amount that does not match the order", async () => {
     const order = awaitingFundingOrder();
     const payment = makePayment({
       orderId: order.id,
@@ -128,7 +128,7 @@ describe("processPaymentEvent", () => {
     }
   });
 
-  it("rejects an unknown payment reference", () => {
+  it("rejects an unknown payment reference", async () => {
     const event: PaymentEvent = {
       eventId: "evt_4",
       paymentReference: "pay_missing",
@@ -147,7 +147,7 @@ describe("processPaymentEvent", () => {
     }
   });
 
-  it("ignores a duplicate payment event", () => {
+  it("ignores a duplicate payment event", async () => {
     const order = awaitingFundingOrder();
     const payment = makePayment({
       orderId: order.id,

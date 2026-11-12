@@ -68,6 +68,7 @@ export function shiftDispute(dispute: Dispute, seedNow: string): Dispute {
     ...dispute,
     responseDeadlineAt: shiftIso(dispute.responseDeadlineAt, seedNow),
     createdAt: shiftIso(dispute.createdAt, seedNow),
+    updatedAt: shiftIso(dispute.updatedAt, seedNow),
     resolvedAt: shiftNullableIso(dispute.resolvedAt, seedNow),
     evidence: dispute.evidence.map((item) => ({
       ...item,

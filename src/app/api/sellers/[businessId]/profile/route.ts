@@ -11,7 +11,7 @@ export async function GET(
 ) {
   const { businessId } = await context.params;
   const now = new Date().toISOString();
-  const profile = buildSellerPublicProfile(demoStore, businessId, now);
+  const profile = await buildSellerPublicProfile(demoStore, businessId, now);
 
   if (!profile) {
     return Response.json(

@@ -133,13 +133,13 @@ async function readyCase(): Promise<string> {
   return disputeId;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
   auth.getDemoUser.mockReset();
-  demoStore.reset("2026-11-06T12:00:00.000Z");
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
@@ -160,7 +160,7 @@ describe("Block 7 break-it: decision amounts", () => {
     expect(((await response.json()) as { code: string }).code).toBe(
       "DISPUTE_AMOUNT_MISMATCH",
     );
-    expect(getOrderPaymentLedger(ORDER_ID).summary).toEqual({
+    expect((await getOrderPaymentLedger(ORDER_ID)).summary).toEqual({
       fundedKobo: 9_500_000,
       releasedKobo: 3_500_000,
       refundedKobo: 0,
@@ -182,7 +182,7 @@ describe("Block 7 break-it: decision amounts", () => {
       "DISPUTE_AMOUNT_MISMATCH",
     );
     expect(
-      getOrderPaymentLedger(ORDER_ID).entries.filter(
+      (await getOrderPaymentLedger(ORDER_ID)).entries.filter(
         (entry) => entry.type === "refunded",
       ),
     ).toHaveLength(0);
@@ -202,7 +202,7 @@ describe("Block 7 break-it: decision amounts", () => {
     expect(((await response.json()) as { code: string }).code).toBe(
       "DISPUTE_RESPONSE_DEADLINE_PENDING",
     );
-    expect(getOrderPaymentLedger(ORDER_ID).summary.refundedKobo).toBe(0);
+    expect((await getOrderPaymentLedger(ORDER_ID)).summary.refundedKobo).toBe(0);
   });
 });
 
@@ -232,15 +232,16 @@ describe("Block 7 break-it: actors and access", () => {
 
     expect(buyerAttempt.status).toBe(403);
     expect(sellerAttempt.status).toBe(403);
-    expect(getOrderPaymentLedger(ORDER_ID).summary.releasedKobo).toBe(3_500_000);
+    expect((await getOrderPaymentLedger(ORDER_ID)).summary.releasedKobo).toBe(3_500_000);
   });
 
   it("rejects a party assigned to decide their own dispute", async () => {
     const disputeId = await readyCase();
-    demoStore.updateDispute({
-      ...(demoStore.getDispute(disputeId) as Dispute),
-      assignedReviewerId: buyer.id,
-    });
+    const currentDispute = (await demoStore.getDispute(disputeId)) as Dispute;
+    await demoStore.updateDispute(
+      { ...currentDispute, assignedReviewerId: buyer.id },
+      currentDispute.version,
+    );
 
     const result = await decideDispute({
       disputeId,
@@ -257,7 +258,7 @@ describe("Block 7 break-it: actors and access", () => {
       expect(result.code).toBe("ACTOR_NOT_PARTY");
     }
 
-    expect(getOrderPaymentLedger(ORDER_ID).summary.refundedKobo).toBe(0);
+    expect((await getOrderPaymentLedger(ORDER_ID)).summary.refundedKobo).toBe(0);
   });
 
   it("rejects an unrelated user opening a dispute", async () => {
@@ -319,13 +320,16 @@ describe("Block 7 break-it: dispute lifecycle", () => {
   });
 
   it("rejects confirming delivery during a dispute", async () => {
-    const order = demoStore.getOrder("ord_1004");
+    const order = await demoStore.getOrder("ord_1004");
 
     if (!order) {
       throw new Error("ord_1004 is missing");
     }
 
-    demoStore.updateOrder({ ...order, status: "disputed" });
+    await demoStore.updateOrder(
+      { ...order, status: "disputed" },
+      order.version,
+    );
 
     auth.getDemoUser.mockResolvedValue({
       id: "usr_buyer_david",
@@ -369,7 +373,7 @@ describe("Block 7 break-it: dispute lifecycle", () => {
     expect(body.code).toBe("DISPUTE_ALREADY_DECIDED");
     expect(body.error).toMatch(/already decided on .+\. Decisions are final\./);
     expect(
-      getOrderPaymentLedger(ORDER_ID).entries.filter(
+      (await getOrderPaymentLedger(ORDER_ID)).entries.filter(
         (entry) => entry.type === "released",
       ),
     ).toHaveLength(2);
@@ -378,7 +382,7 @@ describe("Block 7 break-it: dispute lifecycle", () => {
 
 describe("Block 7 break-it: payment events and retries", () => {
   it("rejects a forged refund event and writes no ledger entry", async () => {
-    const payment: PaymentRecord = demoStore.createPayment({
+    const payment: PaymentRecord = await demoStore.createPayment({
       id: "pay_refund_forged",
       orderId: ORDER_ID,
       milestoneId: null,
@@ -407,19 +411,27 @@ describe("Block 7 break-it: payment events and retries", () => {
 
     expect(result.status).toBe(401);
     expect(
-      getOrderPaymentLedger(ORDER_ID).entries.filter(
+      (await getOrderPaymentLedger(ORDER_ID)).entries.filter(
         (entry) => entry.type === "refunded",
       ),
     ).toHaveLength(0);
   });
 
-  it("finishes the save on retry without moving money twice", async () => {
+  it("rolls back the refund when the order save fails and retries once", async () => {
     const disputeId = await readyCase();
+    const originalTransaction = demoStore.transaction.bind(demoStore);
     const spy = vi
-      .spyOn(demoStore, "updateOrder")
-      .mockImplementationOnce(() => {
-        throw new Error("forced order save failure");
-      });
+      .spyOn(demoStore, "transaction")
+      .mockImplementationOnce(async (work) =>
+        originalTransaction(async (tx) =>
+          work({
+            ...tx,
+            updateOrder: async () => {
+              throw new Error("forced order save failure");
+            },
+          } as typeof tx),
+        ),
+      );
 
     const first = await decide(disputeId, {
       action: "refund",
@@ -432,10 +444,24 @@ describe("Block 7 break-it: payment events and retries", () => {
       "DISPUTE_SAVE_FAILED",
     );
     expect(
-      getOrderPaymentLedger(ORDER_ID).entries.filter(
+      (await getOrderPaymentLedger(ORDER_ID)).entries.filter(
         (entry) => entry.type === "refunded",
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
+    expect((await getOrderPaymentLedger(ORDER_ID)).summary.heldKobo).toBe(
+      6_000_000,
+    );
+    expect((await demoStore.getOrder(ORDER_ID))?.status).toBe("disputed");
+    expect((await demoStore.getDispute(disputeId))?.status).toBe(
+      "under_review",
+    );
+    expect(
+      (await demoStore.getDispute(disputeId))?.decision ?? null,
+    ).toBeNull();
+    expect(
+      (await demoStore.getDispute(disputeId))?.pendingDecision ?? null,
+    ).toBeNull();
+    expect(await demoStore.getDisputeDecisionAttempt(disputeId)).toBeNull();
 
     spy.mockRestore();
 
@@ -446,12 +472,12 @@ describe("Block 7 break-it: payment events and retries", () => {
     });
 
     expect(retry.status).toBe(200);
-    expect(demoStore.getOrder(ORDER_ID)?.status).toBe("cancelled");
+    expect((await demoStore.getOrder(ORDER_ID))?.status).toBe("cancelled");
     expect(
-      getOrderPaymentLedger(ORDER_ID).entries.filter(
+      (await getOrderPaymentLedger(ORDER_ID)).entries.filter(
         (entry) => entry.type === "refunded",
       ),
     ).toHaveLength(1);
-    expect(getOrderPaymentLedger(ORDER_ID).summary.heldKobo).toBe(0);
+    expect((await getOrderPaymentLedger(ORDER_ID)).summary.heldKobo).toBe(0);
   });
 });

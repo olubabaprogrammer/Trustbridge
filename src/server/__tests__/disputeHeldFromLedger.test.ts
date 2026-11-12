@@ -35,6 +35,7 @@ const ORDER: Order = {
   totalAmountKobo: 6_000_000,
   currency: "NGN",
   status: "disputed",
+  version: 1,
   createdAt: "2026-11-01T00:00:00.000Z",
   updatedAt: "2026-11-06T12:00:00.000Z",
   agreement: {
@@ -104,17 +105,19 @@ const DISPUTE: Dispute = {
   evidence: [],
   decision: null,
   outcome: null,
+  version: 1,
   createdAt: "2026-11-06T12:00:00.000Z",
+  updatedAt: "2026-11-06T12:00:00.000Z",
   resolvedAt: null,
 };
 
 // Order total minus approved milestones = 6,000,000 - 2,000,000 = 4,000,000.
 // The ledger (funded 6,000,000 minus an earlier release of 3,000,000) holds
 // 3,000,000. The ledger is the source of truth for a dispute decision.
-function seedScenario(): void {
-  demoStore.createOrder(ORDER);
-  demoStore.createDispute(DISPUTE);
-  demoStore.createPayment({
+async function seedScenario(): Promise<void> {
+  await demoStore.createOrder(ORDER);
+  await demoStore.createDispute(DISPUTE);
+  await demoStore.createPayment({
     id: "pay_held_funding",
     orderId: ORDER.id,
     milestoneId: null,
@@ -127,7 +130,7 @@ function seedScenario(): void {
     simulated: true,
     createdAt: "2026-11-01T00:00:00.000Z",
   });
-  demoStore.appendLedgerEntry({
+  await demoStore.appendLedgerEntry({
     id: "led_held_funding",
     paymentReference: "pay_held_funding",
     orderId: ORDER.id,
@@ -137,7 +140,7 @@ function seedScenario(): void {
     idempotencyKey: "funding:pay_held_funding",
     createdAt: "2026-11-01T00:00:00.000Z",
   });
-  demoStore.appendLedgerEntry({
+  await demoStore.appendLedgerEntry({
     id: "led_held_earlier_release",
     paymentReference: "pay_held_earlier_release",
     orderId: ORDER.id,
@@ -149,13 +152,13 @@ function seedScenario(): void {
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  demoStore.reset("2026-11-06T12:00:00.000Z");
-  seedScenario();
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
+  await seedScenario();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
@@ -168,7 +171,7 @@ describe("dispute decisions use the ledger held balance", () => {
     });
 
     expect(result.ok).toBe(true);
-    expect(getOrderPaymentLedger(ORDER.id).summary.heldKobo).toBe(0);
+    expect((await getOrderPaymentLedger(ORDER.id)).summary.heldKobo).toBe(0);
   });
 
   it("rejects a release for the approved-milestone amount because it exceeds the ledger held balance", async () => {
@@ -184,7 +187,7 @@ describe("dispute decisions use the ledger held balance", () => {
       expect(result.code).toBe("DISPUTE_AMOUNT_MISMATCH");
     }
 
-    expect(getOrderPaymentLedger(ORDER.id).summary.heldKobo).toBe(3_000_000);
+    expect((await getOrderPaymentLedger(ORDER.id)).summary.heldKobo).toBe(3_000_000);
   });
 
   it("accepts a refund for the true ledger held amount when it differs from the approved-milestone amount", async () => {

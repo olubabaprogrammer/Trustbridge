@@ -36,7 +36,7 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const order = demoStore.getOrder(id);
+  const order = await demoStore.getOrder(id);
 
   if (!order) {
     return Response.json({ error: "Order not found." }, { status: 404 });
@@ -86,7 +86,7 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const order = demoStore.getOrder(id);
+  const order = await demoStore.getOrder(id);
 
   if (!order) {
     return Response.json(
@@ -155,11 +155,9 @@ export async function PATCH(
     );
   }
 
-  const buyer = demoStore
-    .getUsers()
-    .find(
-      (item) => item.id === validation.value.buyerId && item.role === "buyer",
-    );
+  const buyer = (await demoStore.getUsers()).find(
+    (item) => item.id === validation.value.buyerId && item.role === "buyer",
+  );
 
   if (!buyer) {
     return Response.json(
@@ -180,7 +178,7 @@ export async function PATCH(
 
   const updatedOrder = applyAgreementEdit(order, validation.value, now);
 
-  demoStore.updateOrder(updatedOrder);
+  await demoStore.updateOrder(updatedOrder, order.version);
 
   return Response.json(updatedOrder);
 }

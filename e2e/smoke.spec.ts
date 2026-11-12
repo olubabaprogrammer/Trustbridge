@@ -167,6 +167,13 @@ test("phone-width pages do not scroll horizontally at 375px", async ({
     await page.waitForLoadState("domcontentloaded");
     await page.waitForTimeout(250);
 
+    if (route === "/orders/ord_1003") {
+      await expect(
+        page.getByRole("heading", { name: "Payment ledger" }),
+      ).toBeVisible();
+      await expect(page.getByRole("table")).toBeVisible();
+    }
+
     const widths = await page.evaluate(() => ({
       document: document.documentElement.scrollWidth,
       body: document.body.scrollWidth,

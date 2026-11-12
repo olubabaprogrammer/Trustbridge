@@ -56,11 +56,11 @@ function request(query = "") {
   return new Request(`http://localhost/api/payments/ledger${query}`);
 }
 
-beforeEach(() => {
-  demoStore.reset("2026-11-06T12:00:00.000Z");
+beforeEach(async () => {
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.clearAllMocks();
 });
 

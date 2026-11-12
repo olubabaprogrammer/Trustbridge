@@ -91,7 +91,7 @@ function fullyApprovedDisputedOrder(): Order {
 }
 
 describe("dispute state machine rules", () => {
-  it("lets a buyer open a whole order dispute and freezes the order", () => {
+  it("lets a buyer open a whole order dispute and freezes the order", async () => {
     const result = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "work_not_delivered", description: "The work was not delivered." },
@@ -107,7 +107,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("requires a reason category", () => {
+  it("requires a reason category", async () => {
     const result = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "", description: "The work was not delivered." },
@@ -122,7 +122,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("rejects an unknown reason category", () => {
+  it("rejects an unknown reason category", async () => {
     const result = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "not_a_real_category", description: "The work was not delivered." },
@@ -137,7 +137,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("requires a written dispute description", () => {
+  it("requires a written dispute description", async () => {
     const result = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "   " },
@@ -151,7 +151,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("rejects a dispute description longer than 2000 characters", () => {
+  it("rejects a dispute description longer than 2000 characters", async () => {
     const result = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "x".repeat(2001) },
@@ -165,7 +165,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("refuses to open a dispute when nothing is held", () => {
+  it("refuses to open a dispute when nothing is held", async () => {
     const result = transition(
       allApprovedOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "Nothing held here." },
@@ -179,7 +179,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("blocks approving a milestone while the order is disputed", () => {
+  it("blocks approving a milestone while the order is disputed", async () => {
     const opened = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "Blocked action test." },
@@ -206,7 +206,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("blocks requesting milestone changes while the order is disputed", () => {
+  it("blocks requesting milestone changes while the order is disputed", async () => {
     const opened = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "Blocked action test." },
@@ -232,7 +232,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("blocks marking delivered while the order is disputed", () => {
+  it("blocks marking delivered while the order is disputed", async () => {
     const disputed = transition(
       fullyApprovedDisputedOrder(),
       { type: "mark_delivered" },
@@ -246,7 +246,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("blocks confirming delivery while the order is disputed", () => {
+  it("blocks confirming delivery while the order is disputed", async () => {
     const disputed = transition(
       fullyApprovedDisputedOrder(),
       { type: "confirm_delivery" },
@@ -260,7 +260,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("blocks cancelling an order while it is disputed", () => {
+  it("blocks cancelling an order while it is disputed", async () => {
     const opened = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "Blocked action test." },
@@ -281,7 +281,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("withdraws a dispute and restores the previous order status", () => {
+  it("withdraws a dispute and restores the previous order status", async () => {
     const opened = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "Withdraw test." },
@@ -305,7 +305,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("accepts a one character dispute description", () => {
+  it("accepts a one character dispute description", async () => {
     const result = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "x" },
@@ -316,7 +316,7 @@ describe("dispute state machine rules", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("accepts a dispute description of exactly 2000 characters", () => {
+  it("accepts a dispute description of exactly 2000 characters", async () => {
     const result = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "x".repeat(2000) },
@@ -327,7 +327,7 @@ describe("dispute state machine rules", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("lets a seller who opened the dispute withdraw it", () => {
+  it("lets a seller who opened the dispute withdraw it", async () => {
     const opened = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "Seller withdraw test." },
@@ -344,7 +344,7 @@ describe("dispute state machine rules", () => {
     expect(withdrawn.ok).toBe(true);
   });
 
-  it("rejects a withdrawal by the party who did not open the dispute", () => {
+  it("rejects a withdrawal by the party who did not open the dispute", async () => {
     const opened = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "Counterpart withdraw test." },
@@ -364,7 +364,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("rejects a withdrawal after the dispute was decided", () => {
+  it("rejects a withdrawal after the dispute was decided", async () => {
     const decided = transition(
       fullyApprovedDisputedOrder(),
       { type: "resolve_dispute_refund", amountKobo: 100_000 },
@@ -384,7 +384,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("only allows a reviewer to take a dispute case", () => {
+  it("only allows a reviewer to take a dispute case", async () => {
     const buyerAttempt = transition(
       fullyApprovedDisputedOrder(),
       { type: "take_dispute_case" },
@@ -407,7 +407,7 @@ describe("dispute state machine rules", () => {
     expect(reviewerAttempt.ok).toBe(true);
   });
 
-  it("releases the held money and completes the order", () => {
+  it("releases the held money and completes the order", async () => {
     const decided = transition(
       fullyApprovedDisputedOrder(),
       { type: "resolve_dispute_release", amountKobo: 100_000 },
@@ -422,7 +422,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("refunds the buyer and cancels the order", () => {
+  it("refunds the buyer and cancels the order", async () => {
     const decided = transition(
       fullyApprovedDisputedOrder(),
       { type: "resolve_dispute_refund", amountKobo: 100_000 },
@@ -437,7 +437,7 @@ describe("dispute state machine rules", () => {
     }
   });
 
-  it("accepts a split only when the amounts add up to the held amount", () => {
+  it("accepts a split only when the amounts add up to the held amount", async () => {
     const opened = transition(
       inProgressOrder(),
       { type: "open_dispute", reasonCategory: "other", description: "Split test." },

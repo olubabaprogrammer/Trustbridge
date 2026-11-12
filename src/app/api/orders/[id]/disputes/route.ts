@@ -20,7 +20,7 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const order = demoStore.getOrder(id);
+  const order = await demoStore.getOrder(id);
 
   if (!order) {
     return Response.json(
@@ -29,14 +29,16 @@ export async function GET(
     );
   }
 
-  if (!isDisputeVisible(id, user)) {
+  if (!(await isDisputeVisible(id, user))) {
     return Response.json(
       { error: "You do not have access to this order's disputes.", code: "FORBIDDEN" },
       { status: 403 },
     );
   }
 
-  return Response.json(demoStore.getDisputesByOrderId(id), { status: 200 });
+  return Response.json(await demoStore.getDisputesByOrderId(id), {
+    status: 200,
+  });
 }
 
 const reasonCategories = [
@@ -61,7 +63,7 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  const order = demoStore.getOrder(id);
+  const order = await demoStore.getOrder(id);
 
   if (!order) {
     return Response.json(

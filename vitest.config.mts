@@ -11,5 +11,9 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.{ts,tsx}"],
+    globalSetup: "./src/server/repository/prisma/globalSetup.ts",
+    maxWorkers: 8,
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });

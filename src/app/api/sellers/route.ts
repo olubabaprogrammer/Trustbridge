@@ -5,6 +5,6 @@ export async function GET() {
   const now = new Date().toISOString();
 
   return Response.json({
-    sellers: buildSellerDirectory(demoStore, now),
+    sellers: await buildSellerDirectory(demoStore, now),
   });
 }

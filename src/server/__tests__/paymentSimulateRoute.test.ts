@@ -34,9 +34,9 @@ function simulateRequest(body: unknown): Request {
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  demoStore.reset("2026-11-06T12:00:00.000Z");
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
   auth.getDemoUser.mockReset();
   auth.getDemoUser.mockResolvedValue({
     id: "usr_buyer_david",
@@ -48,13 +48,13 @@ beforeEach(() => {
 
 describe("simulated payment status transitions", () => {
   it("rejects failing a payment that has already succeeded", async () => {
-    const order = demoStore.getOrder("ord_1002");
+    const order = await demoStore.getOrder("ord_1002");
 
     if (!order) {
       throw new Error("ord_1002 is missing");
     }
 
-    const payment = demoStore.createPayment({
+    const payment = await demoStore.createPayment({
       id: "pay_sim_1002",
       orderId: order.id,
       milestoneId: null,
@@ -67,7 +67,7 @@ describe("simulated payment status transitions", () => {
       simulated: true,
       createdAt: "2026-11-06T12:00:00.000Z",
     });
-    demoStore.appendLedgerEntry({
+    await demoStore.appendLedgerEntry({
       id: "led_sim_1002",
       paymentReference: payment.reference,
       orderId: order.id,
@@ -78,7 +78,7 @@ describe("simulated payment status transitions", () => {
       createdAt: "2026-11-06T12:00:00.000Z",
     });
 
-    const ledgerBefore = getOrderPaymentLedger(order.id).summary;
+    const ledgerBefore = (await getOrderPaymentLedger(order.id)).summary;
 
     const response = await simulateRoute(
       simulateRequest({ paymentId: payment.id, status: "failed" }),
@@ -89,8 +89,8 @@ describe("simulated payment status transitions", () => {
     expect(body.code).toBe("PAYMENT_ALREADY_SUCCEEDED");
     expect(body.error).toMatch(/already succeeded/i);
     expect(
-      demoStore.getPaymentByReference(payment.reference)?.status,
+      (await demoStore.getPaymentByReference(payment.reference))?.status,
     ).toBe("succeeded");
-    expect(getOrderPaymentLedger(order.id).summary).toEqual(ledgerBefore);
+    expect((await getOrderPaymentLedger(order.id)).summary).toEqual(ledgerBefore);
   });
 });

@@ -39,6 +39,7 @@ const ORDER = {
   totalAmountKobo: 6_000_000,
   currency: "NGN",
   status: "disputed",
+  version: 1,
   createdAt: "2026-11-01T00:00:00.000Z",
   updatedAt: "2026-11-06T12:00:00.000Z",
   agreement: {
@@ -95,14 +96,16 @@ const DISPUTE: Dispute = {
   ],
   decision: null,
   outcome: null,
+  version: 1,
   createdAt: "2026-11-06T12:00:00.000Z",
+  updatedAt: "2026-11-06T12:00:00.000Z",
   resolvedAt: null,
 };
 
-function seedScenario(): void {
-  demoStore.createOrder(ORDER);
-  demoStore.createDispute(DISPUTE);
-  demoStore.createPayment({
+async function seedScenario(): Promise<void> {
+  await demoStore.createOrder(ORDER);
+  await demoStore.createDispute(DISPUTE);
+  await demoStore.createPayment({
     id: "pay_pending_funding",
     orderId: ORDER.id,
     milestoneId: null,
@@ -115,7 +118,7 @@ function seedScenario(): void {
     simulated: true,
     createdAt: "2026-11-01T00:00:00.000Z",
   });
-  demoStore.appendLedgerEntry({
+  await demoStore.appendLedgerEntry({
     id: "led_pending_funding",
     paymentReference: "pay_pending_funding",
     orderId: ORDER.id,
@@ -127,30 +130,28 @@ function seedScenario(): void {
   });
 }
 
-function ledger() {
+async function ledger() {
   return getOrderPaymentLedger(ORDER.id);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  demoStore.reset("2026-11-06T12:00:00.000Z");
-  seedScenario();
+  await demoStore.reset("2026-11-06T12:00:00.000Z");
+  await seedScenario();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
-describe("a stored pending decision can only be finished with its own amounts", () => {
-  it("rejects a retry with a different action and moves no further money", async () => {
-    const refundSpy = vi
-      .spyOn(paymentProvider, "refundDispute")
-      .mockResolvedValueOnce({
-        ok: false,
-        code: "RELEASE_EVENT_REJECTED",
-        message: "forced refund leg failure",
-      });
+describe("a failed split leaves no half-finished decision behind", () => {
+  async function failFirstSplit(): Promise<void> {
+    vi.spyOn(paymentProvider, "refundDispute").mockResolvedValueOnce({
+      ok: false,
+      code: "RELEASE_EVENT_REJECTED",
+      message: "forced refund leg failure",
+    });
 
     const started = await decideDispute({
       disputeId: DISPUTE.id,
@@ -164,95 +165,73 @@ describe("a stored pending decision can only be finished with its own amounts", 
     });
 
     expect(started.ok).toBe(false);
-    expect(ledger().summary.releasedKobo).toBe(4_000_000);
-    expect(ledger().summary.refundedKobo).toBe(0);
+    expect((await ledger()).summary).toEqual({
+      fundedKobo: 6_000_000,
+      releasedKobo: 0,
+      refundedKobo: 0,
+      heldKobo: 6_000_000,
+    });
+    expect((await demoStore.getDispute(DISPUTE.id))?.pendingDecision ?? null).toBeNull();
+    expect(await demoStore.getDisputeDecisionAttempt(DISPUTE.id)).toBeNull();
+    expect((await demoStore.getOrder(ORDER.id))?.status).toBe("disputed");
+    expect((await demoStore.getDispute(DISPUTE.id))?.status).toBe("under_review");
+  }
 
-    refundSpy.mockRestore();
+  it("rolls back a failed split so a different action can start cleanly", async () => {
+    await failFirstSplit();
+    vi.restoreAllMocks();
 
-    const differentAction = await decideDispute({
+    const release = await decideDispute({
       disputeId: DISPUTE.id,
       reviewerId: REVIEWER_ID,
       action: "release",
       amountKobo: 6_000_000,
-      explanation: "Both sides share responsibility.",
+      explanation: "The seller eventually delivered.",
       now: "2026-11-08T12:05:00.000Z",
     });
 
-    expect(differentAction.ok).toBe(false);
-
-    if (!differentAction.ok) {
-      expect(differentAction.code).toBe("DISPUTE_DECISION_IN_PROGRESS");
-      expect(differentAction.message).toContain("already in progress");
-    }
-
-    expect(ledger().summary.releasedKobo).toBe(4_000_000);
-    expect(ledger().summary.refundedKobo).toBe(0);
+    expect(release.ok).toBe(true);
+    expect((await ledger()).summary.releasedKobo).toBe(6_000_000);
+    expect(
+      (await ledger()).entries.filter((entry) => entry.type === "released"),
+    ).toHaveLength(1);
+    expect((await ledger()).summary.refundedKobo).toBe(0);
+    expect((await demoStore.getOrder(ORDER.id))?.status).toBe("completed");
   });
 
-  it("rejects a retry with different split amounts and moves no further money", async () => {
-    const refundSpy = vi
-      .spyOn(paymentProvider, "refundDispute")
-      .mockResolvedValueOnce({
-        ok: false,
-        code: "RELEASE_EVENT_REJECTED",
-        message: "forced refund leg failure",
-      });
+  it("rolls back a failed split so different split amounts can start cleanly", async () => {
+    await failFirstSplit();
+    vi.restoreAllMocks();
 
-    await decideDispute({
-      disputeId: DISPUTE.id,
-      reviewerId: REVIEWER_ID,
-      action: "split",
-      amountKobo: 6_000_000,
-      releaseKobo: 4_000_000,
-      refundKobo: 2_000_000,
-      explanation: "Both sides share responsibility.",
-      now: "2026-11-08T12:00:00.000Z",
-    });
-
-    refundSpy.mockRestore();
-
-    const differentAmounts = await decideDispute({
+    const split = await decideDispute({
       disputeId: DISPUTE.id,
       reviewerId: REVIEWER_ID,
       action: "split",
       amountKobo: 6_000_000,
       releaseKobo: 3_000_000,
       refundKobo: 3_000_000,
-      explanation: "Both sides share responsibility.",
+      explanation: "Both sides share responsibility equally.",
       now: "2026-11-08T12:05:00.000Z",
     });
 
-    expect(differentAmounts.ok).toBe(false);
-
-    if (!differentAmounts.ok) {
-      expect(differentAmounts.code).toBe("DISPUTE_DECISION_IN_PROGRESS");
-    }
-
-    expect(ledger().summary.releasedKobo).toBe(4_000_000);
-    expect(ledger().summary.refundedKobo).toBe(0);
+    expect(split.ok).toBe(true);
+    expect((await ledger()).summary).toEqual({
+      fundedKobo: 6_000_000,
+      releasedKobo: 3_000_000,
+      refundedKobo: 3_000_000,
+      heldKobo: 0,
+    });
+    expect(
+      (await ledger()).entries.filter((entry) => entry.type === "released"),
+    ).toHaveLength(1);
+    expect(
+      (await ledger()).entries.filter((entry) => entry.type === "refunded"),
+    ).toHaveLength(1);
   });
 
-  it("finishes the stored decision on a matching retry", async () => {
-    const refundSpy = vi
-      .spyOn(paymentProvider, "refundDispute")
-      .mockResolvedValueOnce({
-        ok: false,
-        code: "RELEASE_EVENT_REJECTED",
-        message: "forced refund leg failure",
-      });
-
-    await decideDispute({
-      disputeId: DISPUTE.id,
-      reviewerId: REVIEWER_ID,
-      action: "split",
-      amountKobo: 6_000_000,
-      releaseKobo: 4_000_000,
-      refundKobo: 2_000_000,
-      explanation: "Both sides share responsibility.",
-      now: "2026-11-08T12:00:00.000Z",
-    });
-
-    refundSpy.mockRestore();
+  it("retries a split once after the failure without moving money twice", async () => {
+    await failFirstSplit();
+    vi.restoreAllMocks();
 
     const retry = await decideDispute({
       disputeId: DISPUTE.id,
@@ -266,11 +245,18 @@ describe("a stored pending decision can only be finished with its own amounts", 
     });
 
     expect(retry.ok).toBe(true);
-    expect(ledger().summary).toEqual({
+    expect((await ledger()).summary).toEqual({
       fundedKobo: 6_000_000,
       releasedKobo: 4_000_000,
       refundedKobo: 2_000_000,
       heldKobo: 0,
     });
+    expect(
+      (await ledger()).entries.filter((entry) => entry.type === "released"),
+    ).toHaveLength(1);
+    expect(
+      (await ledger()).entries.filter((entry) => entry.type === "refunded"),
+    ).toHaveLength(1);
+    expect(await demoStore.getDisputeDecisionAttempt(DISPUTE.id)).toBeNull();
   });
 });

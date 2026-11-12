@@ -13,12 +13,12 @@ import {
   recordOrderCancelled,
   recordOrderCompleted,
 } from "../sellerTrust";
-import { createDemoStore, type DemoStore } from "../store";
+import { closeAllDemoStores, createDemoStore, type DemoStore } from "../store";
 
 let tempDir: string;
 let store: DemoStore;
 
-beforeEach(() => {
+beforeEach(async () => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "trustbridge-trust-"));
   store = createDemoStore(
     path.join(tempDir, "db.json"),
@@ -26,7 +26,8 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await closeAllDemoStores();
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
@@ -57,7 +58,7 @@ function orderWithDeliveryMarks(
 }
 
 describe("seller trust recording", () => {
-  it("uses the first seller mark-delivered entry for on-time timing", () => {
+  it("uses the first seller mark-delivered entry for on-time timing", async () => {
     const order = orderWithDeliveryMarks([
       { id: "aud_first", createdAt: "2026-10-30T22:00:00.000Z" },
       { id: "aud_second", createdAt: "2026-11-05T22:00:00.000Z" },
@@ -70,7 +71,7 @@ describe("seller trust recording", () => {
     });
   });
 
-  it("marks a delivery after the deadline date as late", () => {
+  it("marks a delivery after the deadline date as late", async () => {
     const order = orderWithDeliveryMarks(
       [{ id: "aud_late", createdAt: "2026-11-02T09:00:00.000Z" }],
       "2026-11-01T23:59:59.999Z",
@@ -94,7 +95,7 @@ describe("seller trust recording", () => {
     },
   );
 
-  it("records one completion event for repeated confirmations", () => {
+  it("records one completion event for repeated confirmations", async () => {
     const order = orderWithDeliveryMarks([
       { id: "aud_delivered", createdAt: "2026-10-30T09:00:00.000Z" },
     ]);
@@ -115,13 +116,12 @@ describe("seller trust recording", () => {
       ],
     };
 
-    recordOrderCompleted(store, withConfirmation, NOW);
-    recordOrderCompleted(store, withConfirmation, NOW);
+    await store.createOrder(withConfirmation);
+    await recordOrderCompleted(store, withConfirmation, NOW);
+    await recordOrderCompleted(store, withConfirmation, NOW);
 
     expect(
-      store
-        .getSellerTrustEvents()
-        .filter((event) => event.sourceKey === "order:ord_trust_test:completed"),
+      (await store.getSellerTrustEvents()).filter((event) => event.sourceKey === "order:ord_trust_test:completed"),
     ).toEqual([
       expect.objectContaining({
         kind: "completed",
@@ -131,7 +131,7 @@ describe("seller trust recording", () => {
     ]);
   });
 
-  it("records which party cancelled and from which status", () => {
+  it("records which party cancelled and from which status", async () => {
     const order = makeOrder({
       id: "ord_cancelled",
       status: "cancelled",
@@ -151,12 +151,11 @@ describe("seller trust recording", () => {
       ],
     });
 
-    recordOrderCancelled(store, order, NOW);
+    await store.createOrder(order);
+    await recordOrderCancelled(store, order, NOW);
 
     expect(
-      store
-        .getSellerTrustEvents()
-        .find((event) => event.sourceKey === "order:ord_cancelled:cancelled"),
+      (await store.getSellerTrustEvents()).find((event) => event.sourceKey === "order:ord_cancelled:cancelled"),
     ).toMatchObject({
       kind: "cancelled",
       cancelledBy: "buyer",
@@ -165,7 +164,7 @@ describe("seller trust recording", () => {
     });
   });
 
-  it("backfills missing events from completed orders once", () => {
+  it("backfills missing events from completed orders once", async () => {
     const order = orderWithDeliveryMarks([
       { id: "aud_backfill_delivered", createdAt: "2026-10-30T09:00:00.000Z" },
     ]);
@@ -187,19 +186,17 @@ describe("seller trust recording", () => {
       ],
     };
 
-    store.createOrder(completed);
+    await store.createOrder(completed);
 
-    expect(reconcileSellerTrustEvents(store, NOW).added).toBe(1);
-    expect(reconcileSellerTrustEvents(store, NOW).added).toBe(0);
+    expect((await reconcileSellerTrustEvents(store, NOW)).added).toBe(1);
+    expect((await reconcileSellerTrustEvents(store, NOW)).added).toBe(0);
     expect(
-      store
-        .getSellerTrustEvents()
-        .filter((event) => event.sourceKey === "order:ord_backfill:completed"),
+      (await store.getSellerTrustEvents()).filter((event) => event.sourceKey === "order:ord_backfill:completed"),
     ).toHaveLength(1);
   });
 
-  it("does not backfill completion for reviewer-released disputes", () => {
-    store.createOrder(
+  it("does not backfill completion for reviewer-released disputes", async () => {
+    await store.createOrder(
       makeOrder({
         id: "ord_reviewer_completed",
         status: "completed",
@@ -218,19 +215,17 @@ describe("seller trust recording", () => {
       }),
     );
 
-    reconcileSellerTrustEvents(store, NOW);
+    await reconcileSellerTrustEvents(store, NOW);
 
     expect(
-      store
-        .getSellerTrustEvents()
-        .filter(
+      (await store.getSellerTrustEvents()).filter(
           (event) => event.orderId === "ord_reviewer_completed",
         ),
     ).toHaveLength(0);
   });
 
-  it("backfills a missing cancellation event", () => {
-    store.createOrder(
+  it("backfills a missing cancellation event", async () => {
+    await store.createOrder(
       makeOrder({
         id: "ord_backfill_cancel",
         status: "cancelled",
@@ -251,21 +246,19 @@ describe("seller trust recording", () => {
       }),
     );
 
-    expect(reconcileSellerTrustEvents(store, NOW).added).toBe(1);
+    expect((await reconcileSellerTrustEvents(store, NOW)).added).toBe(1);
     expect(
-      store
-        .getSellerTrustEvents()
-        .filter(
+      (await store.getSellerTrustEvents()).filter(
           (event) =>
             event.sourceKey === "order:ord_backfill_cancel:cancelled",
         ),
     ).toHaveLength(1);
   });
 
-  it("backfills a missing dispute outcome event", () => {
+  it("backfills a missing dispute outcome event", async () => {
     const order = makeOrder({ id: "ord_backfill_dispute", status: "completed" });
-    store.createOrder(order);
-    store.createDispute({
+    await store.createOrder(order);
+    await store.createDispute({
       id: "dis_backfill",
       orderId: order.id,
       milestoneId: null,
@@ -288,22 +281,22 @@ describe("seller trust recording", () => {
         idempotencyKey: "dispute:dis_backfill:seller_upheld",
       },
       outcome: "seller_upheld",
+      version: 1,
       createdAt: "2026-11-02T09:00:00.000Z",
+      updatedAt: "2026-11-02T09:00:00.000Z",
       resolvedAt: "2026-11-03T09:00:00.000Z",
     });
 
-    expect(reconcileSellerTrustEvents(store, NOW).added).toBe(1);
+    expect((await reconcileSellerTrustEvents(store, NOW)).added).toBe(1);
     expect(
-      store
-        .getSellerTrustEvents()
-        .filter(
+      (await store.getSellerTrustEvents()).filter(
           (event) => event.sourceKey === "dispute:dis_backfill:outcome",
         ),
     ).toHaveLength(1);
   });
 
-  it("reports a missing seller delivery mark without guessing an event", () => {
-    store.createOrder(
+  it("reports a missing seller delivery mark without guessing an event", async () => {
+    await store.createOrder(
       makeOrder({
         id: "ord_missing_mark",
         status: "completed",
@@ -322,7 +315,7 @@ describe("seller trust recording", () => {
       }),
     );
 
-    const result = reconcileSellerTrustEvents(store, NOW);
+    const result = await reconcileSellerTrustEvents(store, NOW);
 
     expect(result.issues).toEqual([
       {
@@ -331,15 +324,13 @@ describe("seller trust recording", () => {
       },
     ]);
     expect(
-      store
-        .getSellerTrustEvents()
-        .filter((event) => event.orderId === "ord_missing_mark"),
+      (await store.getSellerTrustEvents()).filter((event) => event.orderId === "ord_missing_mark"),
     ).toHaveLength(0);
   });
 
-  it("records a withdrawn dispute outcome privately without a completed order", () => {
+  it("records a withdrawn dispute outcome privately without a completed order", async () => {
     const order = makeOrder({ id: "ord_dispute", status: "awaiting_delivery" });
-    store.createOrder(order);
+    await store.createOrder(order);
 
     const dispute: Dispute = {
       id: "dis_withdrawn",
@@ -364,16 +355,17 @@ describe("seller trust recording", () => {
         idempotencyKey: "dispute:dis_withdrawn:withdrawn",
       },
       outcome: "withdrawn",
+      version: 1,
       createdAt: "2026-11-02T09:00:00.000Z",
+      updatedAt: "2026-11-02T09:00:00.000Z",
       resolvedAt: "2026-11-03T09:00:00.000Z",
     };
 
-    recordDisputeOutcome(store, dispute, NOW);
+    await store.createDispute(dispute);
+    await recordDisputeOutcome(store, dispute, NOW);
 
     expect(
-      store
-        .getSellerTrustEvents()
-        .find(
+      (await store.getSellerTrustEvents()).find(
           (event) => event.sourceKey === "dispute:dis_withdrawn:outcome",
         ),
     ).toMatchObject({
