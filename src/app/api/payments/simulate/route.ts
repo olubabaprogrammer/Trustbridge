@@ -8,6 +8,17 @@ import type { PaymentEventStatus } from "@/types";
 // in for the payment provider. It authenticates the demo buyer, builds a signed
 // event, and delivers it to the same handler used by the provider webhook.
 export async function POST(request: Request) {
+  if (process.env.PAYMENT_PROVIDER !== "simulated") {
+    return Response.json(
+      {
+        error:
+          "Simulated payments are disabled. Set PAYMENT_PROVIDER=simulated to use this demo route.",
+        code: "SIMULATION_DISABLED",
+      },
+      { status: 409 },
+    );
+  }
+
   const user = await getSessionUser();
 
   if (!user) {
@@ -54,7 +65,7 @@ export async function POST(request: Request) {
   const order = await demoStore.getOrder(payment.orderId);
 
   if (!order || order.realm !== user.realm) {
-    return Response.json({ error: "Order not found." }, { status: 404 });
+    return Response.json({ error: "Payment not found." }, { status: 404 });
   }
 
   if (user.role !== "buyer" || order.buyerId !== user.id) {

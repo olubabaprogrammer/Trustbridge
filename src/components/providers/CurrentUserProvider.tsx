@@ -108,3 +108,7 @@ export function useCurrentUser(): CurrentUserContextValue {
 
   return context;
 }
+
+export function useOptionalCurrentUser(): CurrentUserContextValue | null {
+  return useContext(CurrentUserContext);
+}

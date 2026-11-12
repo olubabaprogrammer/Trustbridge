@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 
 import { setSessionCookie } from "@/lib/session";
-import { authenticateRealUser } from "@/server/auth/accounts";
+import { authenticateRealUser, normalizeEmail } from "@/server/auth/accounts";
+import {
+  consumeRateLimit,
+  loginRateLimitKey,
+} from "@/server/auth/rate-limit";
+import { clientIpFromHeaders } from "@/server/auth/security";
 import { createSessionForUser } from "@/server/auth/sessions";
 import { demoStore } from "@/server/store";
 
@@ -32,6 +37,24 @@ export async function POST(request: Request) {
     payload.password.length === 0
   ) {
     return NextResponse.json({ error: INVALID_LOGIN }, { status: 401 });
+  }
+
+  const ip = clientIpFromHeaders(request.headers, process.env);
+  const limit = consumeRateLimit(
+    loginRateLimitKey(ip, normalizeEmail(payload.email)),
+  );
+
+  if (!limit.ok) {
+    return NextResponse.json(
+      {
+        error: "Too many login attempts. Wait 15 minutes and try again.",
+        code: "RATE_LIMITED",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      },
+    );
   }
 
   const user = await authenticateRealUser(

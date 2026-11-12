@@ -128,6 +128,7 @@ const draft = {
 
 beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
+  vi.stubEnv("PAYMENT_PROVIDER", "simulated");
   vi.clearAllMocks();
   await demoStore.reset("2026-11-06T12:00:00.000Z");
 });

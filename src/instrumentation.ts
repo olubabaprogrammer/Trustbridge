@@ -16,4 +16,12 @@ export async function register() {
     "@/server/auth/startup"
   );
   await cleanupExpiredSessionsOnStartup();
+
+  const { ensureAdminOnStartup } = await import("@/server/auth/admin");
+  await ensureAdminOnStartup();
+
+  const { assertSecurityConfigOrExit } = await import(
+    "@/server/auth/security"
+  );
+  assertSecurityConfigOrExit();
 }

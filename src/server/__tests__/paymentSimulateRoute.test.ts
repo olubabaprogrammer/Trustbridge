@@ -36,6 +36,7 @@ function simulateRequest(body: unknown): Request {
 
 beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
+  vi.stubEnv("PAYMENT_PROVIDER", "simulated");
   await demoStore.reset("2026-11-06T12:00:00.000Z");
   auth.getSessionUser.mockReset();
   auth.getSessionUser.mockResolvedValue({
@@ -44,6 +45,19 @@ beforeEach(async () => {
     businessId: null,
     realm: "demo",
     createdAt: "2026-11-06T12:00:00.000Z",
+  });
+});
+
+describe("simulated payment provider switch", () => {
+  it("refuses when the payment provider is not simulated", async () => {
+    vi.stubEnv("PAYMENT_PROVIDER", "real");
+
+    const response = await simulateRoute(
+      simulateRequest({ paymentId: "pay_seed_1003_funding", status: "succeeded" }),
+    );
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("SIMULATION_DISABLED");
   });
 });
 

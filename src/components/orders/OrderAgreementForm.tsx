@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "@/api/client";
 import { createOrder, updateOrder } from "@/api/orders";
 import { getUsers } from "@/api/users";
+import { useOptionalCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonStyles } from "@/components/ui/Button";
@@ -94,6 +95,9 @@ export function OrderAgreementForm({
   order,
 }: OrderAgreementFormProps) {
   const router = useRouter();
+  const currentUser = useOptionalCurrentUser();
+  const isRealSeller = currentUser?.user?.realm === "real";
+  const [buyerEmail, setBuyerEmail] = useState("");
   const [draft, setDraft] = useState<OrderAgreementDraft>(() =>
     initialDraft(order),
   );
@@ -107,6 +111,12 @@ export function OrderAgreementForm({
 
   useEffect(() => {
     let cancelled = false;
+
+    if (isRealSeller) {
+      return () => {
+        cancelled = true;
+      };
+    }
 
     getUsers()
       .then((users) => {
@@ -133,7 +143,7 @@ export function OrderAgreementForm({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isRealSeller]);
 
   function clearFieldError(key: string) {
     setFieldErrors((current) => {
@@ -212,8 +222,24 @@ export function OrderAgreementForm({
       return;
     }
 
+    if (isRealSeller && buyerEmail.trim().length === 0) {
+      setFieldErrors({
+        ...fieldErrors,
+        buyerEmail: {
+          code: "REQUIRED",
+          message: "Buyer email is required. Enter the real buyer's email.",
+        },
+      });
+      return;
+    }
+
     const timeZone = getUserTimeZone();
-    const payload = { ...draft, timeZone };
+    const payload = {
+      ...draft,
+      buyerId: isRealSeller ? "buyer-by-email" : draft.buyerId,
+      buyerEmail: isRealSeller ? buyerEmail.trim() : undefined,
+      timeZone,
+    };
     const validation = validateOrderAgreementDraft(payload, { timeZone });
 
     if (!validation.ok) {
@@ -325,28 +351,43 @@ export function OrderAgreementForm({
           <Badge variant="warning">Simulated payment, no real money</Badge>
         </div>
 
-        <Select
-          id="buyerId"
-          label="Buyer"
-          value={draft.buyerId}
-          onChange={(event) => updateField("buyerId", event.target.value)}
-          error={fieldErrors.buyerId?.message}
-          hint={
-            buyersState === "loading"
-              ? "Loading demo buyers…"
-              : "Choose one of the demo buyers."
-          }
-          disabled={buyersState !== "ready"}
-        >
-          <option value="">Choose a demo buyer</option>
-          {buyers.map((buyer) => (
-            <option key={buyer.id} value={buyer.id}>
-              {buyer.fullName}
-            </option>
-          ))}
-        </Select>
+        {isRealSeller ? (
+          <Input
+            id="buyerEmail"
+            label="Buyer email"
+            type="email"
+            value={buyerEmail}
+            onChange={(event) => {
+              setBuyerEmail(event.target.value);
+              clearFieldError("buyerEmail");
+            }}
+            error={fieldErrors.buyerEmail?.message}
+            hint="The buyer must already have a real TrustBridge account."
+          />
+        ) : (
+          <Select
+            id="buyerId"
+            label="Buyer"
+            value={draft.buyerId}
+            onChange={(event) => updateField("buyerId", event.target.value)}
+            error={fieldErrors.buyerId?.message}
+            hint={
+              buyersState === "loading"
+                ? "Loading demo buyers…"
+                : "Choose one of the demo buyers."
+            }
+            disabled={buyersState !== "ready"}
+          >
+            <option value="">Choose a demo buyer</option>
+            {buyers.map((buyer) => (
+              <option key={buyer.id} value={buyer.id}>
+                {buyer.fullName}
+              </option>
+            ))}
+          </Select>
+        )}
 
-        {buyersState === "error" ? (
+        {!isRealSeller && buyersState === "error" ? (
           <Alert variant="error">
             {buyersError ??
               "The demo buyers could not be loaded. Check your connection and reload the page."}

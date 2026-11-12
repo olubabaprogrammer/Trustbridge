@@ -3,6 +3,7 @@ import { readTimeZone } from "@/lib/dateOnly";
 import { getSessionUser } from "@/lib/session";
 import { buildDraftOrder } from "@/server/orderDrafts";
 import { canViewOrder } from "@/server/orderAccess";
+import { resolveBuyerForOrder } from "@/server/orderBuyer";
 import { demoStore } from "@/server/store";
 import type { Order } from "@/types";
 
@@ -78,8 +79,30 @@ export async function POST(request: Request) {
     );
   }
 
+  const buyerResolution = await resolveBuyerForOrder(body, user, demoStore);
+
+  if (!buyerResolution.ok && user.realm === "real") {
+    return Response.json(
+      {
+        error: buyerResolution.message,
+        code: "VALIDATION_FAILED",
+        fieldErrors: {
+          [user.realm === "real" ? "buyerEmail" : "buyerId"]: {
+            code: "BUYER_NOT_FOUND",
+            message: buyerResolution.message,
+          },
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  const orderBody = {
+    ...(typeof body === "object" && body !== null ? body : {}),
+    ...(buyerResolution.ok ? { buyerId: buyerResolution.buyerId } : {}),
+  };
   const now = new Date().toISOString();
-  const validation = validateOrderAgreementDraft(body, {
+  const validation = validateOrderAgreementDraft(orderBody, {
     now,
     timeZone: readTimeZone(body),
   });
@@ -105,15 +128,19 @@ export async function POST(request: Request) {
   );
 
   if (!buyer) {
+    const message =
+      user.realm === "real"
+        ? "No real buyer uses that email. Ask them to create an account first, or check the address."
+        : "That buyer is not in the demo data. Choose one of the demo buyers from the list.";
+
     return Response.json(
       {
-        error: "That buyer is not in the demo data. Choose one of the demo buyers from the list.",
+        error: message,
         code: "VALIDATION_FAILED",
         fieldErrors: {
-          buyerId: {
+          [user.realm === "real" ? "buyerEmail" : "buyerId"]: {
             code: "BUYER_NOT_FOUND",
-            message:
-              "That buyer is not in the demo data. Choose one of the demo buyers from the list.",
+            message,
           },
         },
       },
