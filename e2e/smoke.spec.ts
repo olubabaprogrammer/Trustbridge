@@ -19,8 +19,8 @@ test("home page hydrates and leaves the checking-session state", async ({
       name: "Verified commerce for small fashion businesses",
     }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Try the demo" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Try the demo" })).toBeVisible();
   await expect(page.getByText("Checking session…")).toHaveCount(0);
 });
 

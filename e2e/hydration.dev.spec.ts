@@ -10,7 +10,7 @@ test("dev server hydrates the header on 127.0.0.1 and leaves Checking session…
       name: "Verified commerce for small fashion businesses",
     }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Try the demo" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Try the demo" })).toBeVisible();
   await expect(page.getByText("Checking session…")).toHaveCount(0);
 });
