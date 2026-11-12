@@ -81,7 +81,7 @@ function actionRequest(orderId: string, body: unknown): Request {
 }
 
 function failTransactionMethod(
-  method: "updateOrder" | "appendSellerTrustEvent",
+  method: "updateOrder" | "appendSellerTrustEvent" | "appendLedgerEntry",
 ) {
   const originalTransaction = demoStore.transaction.bind(demoStore);
 
@@ -97,6 +97,79 @@ function failTransactionMethod(
         } as typeof tx),
       ),
     );
+}
+
+function failSucceededPaymentUpdate() {
+  const originalTransaction = demoStore.transaction.bind(demoStore);
+
+  return vi
+    .spyOn(demoStore, "transaction")
+    .mockImplementation(async (work) =>
+      originalTransaction(async (tx) => {
+        const originalUpdatePayment = tx.updatePayment.bind(tx);
+
+        return work({
+          ...tx,
+          updatePayment: async (payment: PaymentRecord) => {
+            if (payment.status === "succeeded") {
+              throw new Error("Simulated succeeded payment update failure.");
+            }
+
+            return originalUpdatePayment(payment);
+          },
+        } as typeof tx);
+      }),
+    );
+}
+
+async function fundWithReference(order: Order, reference: string) {
+  await demoStore.createPayment({
+    id: reference,
+    orderId: order.id,
+    milestoneId: null,
+    type: "funding",
+    amountKobo: order.totalAmountKobo,
+    currency: "NGN",
+    status: "succeeded",
+    reference,
+    eventId: `evt_${reference}`,
+    simulated: true,
+    createdAt: "2026-11-01T08:00:00.000Z",
+  });
+  await demoStore.appendLedgerEntry({
+    id: `led_${reference}`,
+    paymentReference: reference,
+    orderId: order.id,
+    milestoneId: null,
+    type: "funded",
+    amountKobo: order.totalAmountKobo,
+    idempotencyKey: `funding:${reference}`,
+    createdAt: "2026-11-01T08:00:00.000Z",
+  });
+}
+
+async function refundableDispute(order: Order): Promise<string> {
+  await demoStore.createDispute({
+    id: "dis_refund_event",
+    orderId: order.id,
+    milestoneId: null,
+    raisedBy: buyer.id,
+    assignedReviewerId: reviewer.id,
+    reasonCategory: "work_not_delivered",
+    description: "The work was not delivered.",
+    status: "under_review",
+    responseDeadlineAt: "2026-11-20T12:00:00.000Z",
+    heldAtOpeningKobo: order.totalAmountKobo,
+    evidence: [],
+    decision: null,
+    outcome: null,
+    version: 1,
+    createdAt: "2026-11-08T08:00:00.000Z",
+    updatedAt: "2026-11-08T08:00:00.000Z",
+    resolvedAt: null,
+  });
+
+  return "dis_refund_event";
 }
 
 async function setMilestonePending() {
@@ -473,6 +546,122 @@ describe("Stage 1 transaction rollbacks", () => {
     expect((await demoStore.getOrder("ord_1002"))?.status).toBe(
       "awaiting_funding",
     );
+  });
+
+  it("release rolls back the ledger entry when the payment update fails", async () => {
+    const order = await awaitingDeliveryOrder();
+    await demoStore.createOrder(order);
+    await fundWithReference(order, "pay_release_event_funding");
+    failSucceededPaymentUpdate();
+
+    await expect(
+      paymentProvider.releaseFunds({
+        orderId: order.id,
+        milestoneId: "ms_completion_rollback",
+        amountKobo: 100_000,
+        reference: "pay_release_event_payment",
+        idempotencyKey: "release:event:payment",
+      }),
+    ).rejects.toThrow("Simulated succeeded payment update failure");
+
+    expect(
+      await demoStore.getPaymentByReference("pay_release_event_payment"),
+    ).toBeNull();
+    expect(
+      (await demoStore.getLedgerEntries()).filter(
+        (entry) =>
+          entry.paymentReference === "pay_release_event_payment" &&
+          entry.type === "released",
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("release rolls back the payment status when the ledger entry fails", async () => {
+    const order = await awaitingDeliveryOrder();
+    await demoStore.createOrder(order);
+    await fundWithReference(order, "pay_release_event_funding");
+    failTransactionMethod("appendLedgerEntry");
+
+    await expect(
+      paymentProvider.releaseFunds({
+        orderId: order.id,
+        milestoneId: "ms_completion_rollback",
+        amountKobo: 100_000,
+        reference: "pay_release_event_ledger",
+        idempotencyKey: "release:event:ledger",
+      }),
+    ).rejects.toThrow("Simulated appendLedgerEntry failure");
+
+    expect(
+      await demoStore.getPaymentByReference("pay_release_event_ledger"),
+    ).toBeNull();
+    expect(
+      (await demoStore.getLedgerEntries()).filter(
+        (entry) =>
+          entry.paymentReference === "pay_release_event_ledger" &&
+          entry.type === "released",
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("refund rolls back the ledger entry when the payment update fails", async () => {
+    const order = await awaitingDeliveryOrder();
+    await demoStore.createOrder(order);
+    await fundWithReference(order, "pay_refund_event_funding");
+    const disputeId = await refundableDispute(order);
+    failSucceededPaymentUpdate();
+
+    await expect(
+      paymentProvider.refundDispute({
+        disputeId,
+        reviewerId: reviewer.id,
+        amountKobo: 100_000,
+        reason: "Refund the held balance.",
+        reference: "pay_refund_event_payment",
+        idempotencyKey: "dispute:refund:event:payment",
+      }),
+    ).rejects.toThrow("Simulated succeeded payment update failure");
+
+    expect(
+      await demoStore.getPaymentByReference("pay_refund_event_payment"),
+    ).toBeNull();
+    expect(
+      (await demoStore.getLedgerEntries()).filter(
+        (entry) =>
+          entry.paymentReference === "pay_refund_event_payment" &&
+          entry.type === "refunded",
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("refund rolls back the payment status when the ledger entry fails", async () => {
+    const order = await awaitingDeliveryOrder();
+    await demoStore.createOrder(order);
+    await fundWithReference(order, "pay_refund_event_funding");
+    const disputeId = await refundableDispute(order);
+    failTransactionMethod("appendLedgerEntry");
+
+    await expect(
+      paymentProvider.refundDispute({
+        disputeId,
+        reviewerId: reviewer.id,
+        amountKobo: 100_000,
+        reason: "Refund the held balance.",
+        reference: "pay_refund_event_ledger",
+        idempotencyKey: "dispute:refund:event:ledger",
+      }),
+    ).rejects.toThrow("Simulated appendLedgerEntry failure");
+
+    expect(
+      await demoStore.getPaymentByReference("pay_refund_event_ledger"),
+    ).toBeNull();
+    expect(
+      (await demoStore.getLedgerEntries()).filter(
+        (entry) =>
+          entry.paymentReference === "pay_refund_event_ledger" &&
+          entry.type === "refunded",
+      ),
+    ).toHaveLength(0);
   });
 
   it("the funding ledger rolls back when the payment update fails", async () => {

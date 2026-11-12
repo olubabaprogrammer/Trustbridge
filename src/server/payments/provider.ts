@@ -59,6 +59,7 @@ export type ReleaseDisputeFundsInput = {
   reference?: string;
   idempotencyKey?: string;
   allowPartial?: boolean;
+  store?: RepositoryClient;
 };
 
 export type RefundDisputeInput = {
@@ -69,6 +70,7 @@ export type RefundDisputeInput = {
   reference?: string;
   idempotencyKey?: string;
   allowPartial?: boolean;
+  store?: RepositoryClient;
 };
 
 export type PaymentEventDelivery = {
