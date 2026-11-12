@@ -17,17 +17,15 @@
 - Payment release, remaining-balance release and the ledger are implemented.
   Replacing the simulated provider still has the pre-real-provider gaps listed
   above.
-- Demo authentication is passwordless and temporary. Every demo-session and
-  role check is marked `MOVE TO BACKEND`.
+- Demo login is passwordless by design, but it creates a hashed session for a
+  demo account. Real login accepts only real-realm accounts with a password.
 - Order actions are enforced through the demo state machine; approval, change
   requests, delivery, completion and every dispute action are server-enforced.
 - `cacheComponents` and `partialPrefetching` are unchanged. Keep `usePathname`
   and `useParams` inside `<Suspense>`.
 - Vitest is installed and available through `npm test`.
-- The starter `README.md` and unused starter SVGs are still present; the README
-  will be replaced in Block 10.
-- **Start Block 8 by reading this file.** Block 8 is the seller trust profile,
-  track record, public profile and simulated verification badge.
+- The README and deployment notes are current; unused starter SVGs may still be
+  present.
 - **Retained for the Block 10 real provider:** the pending-decision withdrawal
   guard in `disputeWithdrawPending.test.ts` and the `allowPartial` stored-leg
   guard in `disputeAllowPartialGuard.test.ts` stay in place. A real provider may

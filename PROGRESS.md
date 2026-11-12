@@ -1,10 +1,9 @@
 # TrustBridge — Progress
 
-**Current block:** Block 10 implementation is complete on
-`block-10-accounts`; awaiting merge confirmation.
+**Current block:** Block 10 complete. Deployment notes and the README are ready;
+the design pass is next.
 **Last updated:** 2026-11-12
-**Working branch:** `block-10-accounts`, branched from `main` after Block 9;
-not pushed.
+**Working branch:** `main`.
 
 ## Contents
 
