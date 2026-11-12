@@ -49,6 +49,7 @@ function makeOrder(overrides: Partial<Order> = {}): Order {
     totalAmountKobo: 100_000,
     currency: "NGN",
     status: "draft",
+    realm: "demo",
     version: 1,
     createdAt: "2026-10-01T00:00:00.000Z",
     updatedAt: "2026-10-01T00:00:00.000Z",

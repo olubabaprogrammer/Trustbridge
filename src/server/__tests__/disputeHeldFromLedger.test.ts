@@ -35,6 +35,7 @@ const ORDER: Order = {
   totalAmountKobo: 6_000_000,
   currency: "NGN",
   status: "disputed",
+  realm: "demo",
   version: 1,
   createdAt: "2026-11-01T00:00:00.000Z",
   updatedAt: "2026-11-06T12:00:00.000Z",

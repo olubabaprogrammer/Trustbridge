@@ -1,5 +1,6 @@
 import type {
   BusinessCategory,
+  Realm,
   CompletionTiming,
   DemoVerificationCheckName,
   DemoVerificationStatus,
@@ -42,6 +43,7 @@ export type PublicSellerStatistics = {
 
 export type PublicSellerProfile = {
   businessId: string;
+  realm: Realm;
   businessName: string;
   category: BusinessCategory;
   location: string;

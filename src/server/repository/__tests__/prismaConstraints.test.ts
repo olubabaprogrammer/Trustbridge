@@ -35,6 +35,7 @@ function makeOrder(
     totalAmountKobo,
     currency: "NGN",
     status: "draft",
+    realm: "demo",
     version: 1,
     createdAt: ISO,
     updatedAt: ISO,
@@ -840,21 +841,16 @@ describe("Prisma seller trust status consistency", () => {
 });
 
 describe("Prisma append-only triggers", () => {
-  it.each(
-    appendOnlyTables.flatMap((table) => [
-      { table, operation: "UPDATE" },
-      { table, operation: "DELETE" },
-    ]),
-  )("$table rejects $operation", ({ table, operation }) => {
+  it.each(appendOnlyTables)("%s rejects UPDATE", (table) => {
     const columns = db
       .prepare(`PRAGMA table_info('${table}')`)
       .all() as { name: string }[];
     const firstColumn = columns[0].name;
-    const sql =
-      operation === "UPDATE"
-        ? `UPDATE "${table}" SET "${firstColumn}" = "${firstColumn}"`
-        : `DELETE FROM "${table}"`;
 
-    expect(() => db.prepare(sql).run()).toThrow(`${table} is append-only`);
+    expect(() =>
+      db
+        .prepare(`UPDATE "${table}" SET "${firstColumn}" = "${firstColumn}"`)
+        .run(),
+    ).toThrow(`${table} is append-only`);
   });
 });

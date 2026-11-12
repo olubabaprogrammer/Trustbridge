@@ -7,14 +7,19 @@ datasource db {
 }
 
 model User {
-  id         String  @id
-  fullName   String
-  email      String  @unique
-  role       String
-  businessId String?
-  createdAt  String
+  id           String  @id
+  fullName     String
+  email        String
+  role         String
+  businessId   String?
+  realm        String  @default("demo")
+  passwordHash String?
+  createdAt    String
+  sessions     Session[]
 
+  @@unique([realm, email])
   @@index([businessId])
+  @@index([realm])
 }
 
 model Business {
@@ -24,8 +29,10 @@ model Business {
   category    String
   description String
   location    String
+  realm       String @default("demo")
 
   @@index([ownerId])
+  @@index([realm])
 }
 
 model Order {
@@ -41,6 +48,7 @@ model Order {
   currency          String
   status            String
   version           Int                @default(1)
+  realm             String @default("demo")
   createdAt         String
   updatedAt         String
   agreement         OrderAgreement?
@@ -50,6 +58,7 @@ model Order {
   @@index([buyerId])
   @@index([sellerId])
   @@index([businessId])
+  @@index([realm])
 }
 
 model OrderAgreement {
@@ -116,10 +125,12 @@ model Payment {
   eventId        String?
   idempotencyKey String?
   simulated      Boolean
+  realm          String @default("demo")
   createdAt      String
 
   @@index([orderId])
   @@index([milestoneId])
+  @@index([realm])
 }
 
 model LedgerEntry {
@@ -164,6 +175,7 @@ model Dispute {
   heldAtOpeningKobo  BigInt
   outcome            String?
   version            Int                     @default(1)
+  realm              String @default("demo")
   createdAt          String
   updatedAt          String
   resolvedAt         String?
@@ -173,6 +185,7 @@ model Dispute {
   sellerTrustEvents  SellerTrustEvent[]
 
   @@index([orderId])
+  @@index([realm])
 }
 
 model DisputeEvidence {
@@ -290,4 +303,17 @@ model ProcessedPaymentEvent {
   processedAt      String
 
   @@index([paymentReference])
+}
+
+model Session {
+  id        String @id
+  userId    String
+  realm     String
+  tokenHash String @unique
+  createdAt String
+  expiresAt String
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }

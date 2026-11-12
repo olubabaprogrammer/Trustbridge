@@ -1,6 +1,6 @@
 import type { Business } from "@/types";
 
-export const businesses: Business[] = [
+const demoBusinesses: Omit<Business, "realm">[] = [
   {
     id: "biz_amara",
     ownerId: "usr_seller_amara",
@@ -29,3 +29,8 @@ export const businesses: Business[] = [
     location: "Enugu, Nigeria",
   },
 ];
+
+export const businesses: Business[] = demoBusinesses.map((business) => ({
+  ...business,
+  realm: "demo",
+}));

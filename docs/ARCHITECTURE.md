@@ -23,7 +23,7 @@
 - **API errors:** `src/api/client.ts` exports `ApiError` with `status`,
   `fetchJson` and `postJson`. A `401` from the orders API redirects the client to
   `/demo-login`.
-- **Demo session:** `src/lib/demoSession.ts` owns the `demoUserId` cookie.
+- **Session:** `src/lib/session.ts` owns the `tb_session` cookie. Tokens are stored hashed in the `Session` table; demo and real accounts share the same mechanism.
   `GET /api/session`, `POST /api/demo-login` and `POST /api/demo-logout` are the
   only auth routes. `CurrentUserProvider` loads the session once for the header
   and guards. This is temporary until Block 10.
@@ -124,7 +124,7 @@ src/
                        disputes, auditLogs, verifications and seed shifting
   domain/              orderStateMachine.ts, auditLog.ts, availableEvents.ts,
                        __tests__/
-  lib/                 cn(), format helpers, demoSession, orderLabels,
+  lib/                 cn(), format helpers, session, orderLabels,
                        disputeLabels, disputeText, sellerTrustText, format
   server/              store, sellerTrust (record/derive/reconcile),
                        sellerTrustStats, payments, disputes, order access

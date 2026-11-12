@@ -1,32 +1,21 @@
 import { auditLogsByOrderId } from "@/data/auditLogs";
 import { validateOrderAgreementDraft } from "@/domain/orderAgreement";
 import { readTimeZone } from "@/lib/dateOnly";
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import { applyAgreementEdit } from "@/server/orderDrafts";
+import { canViewOrder } from "@/server/orderAccess";
+import { resolveBuyerForOrder } from "@/server/orderBuyer";
 import { demoStore } from "@/server/store";
-import type { Order, User } from "@/types";
 
 type OrderRouteContext = {
   params: Promise<{ id: string }>;
 };
 
-// MOVE TO BACKEND (replace with real auth in Block 10): the 403 check must be
-// enforced by a real server-side authorization layer, not only in the UI.
-function canViewOrder(order: Order, user: User): boolean {
-  if (user.role === "reviewer") {
-    return true;
-  }
-
-  return user.role === "buyer"
-    ? order.buyerId === user.id
-    : order.sellerId === user.id;
-}
-
 export async function GET(
   _request: Request,
   context: OrderRouteContext,
 ) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -39,6 +28,10 @@ export async function GET(
   const order = await demoStore.getOrder(id);
 
   if (!order) {
+    return Response.json({ error: "Order not found." }, { status: 404 });
+  }
+
+  if (order.realm !== user.realm) {
     return Response.json({ error: "Order not found." }, { status: 404 });
   }
 
@@ -61,7 +54,7 @@ export async function PATCH(
   request: Request,
   context: OrderRouteContext,
 ) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -89,6 +82,17 @@ export async function PATCH(
   const order = await demoStore.getOrder(id);
 
   if (!order) {
+    return Response.json(
+      {
+        error:
+          "This order no longer exists. Return to the orders list and choose another order.",
+        code: "ORDER_NOT_FOUND",
+      },
+      { status: 404 },
+    );
+  }
+
+  if (order.realm !== user.realm) {
     return Response.json(
       {
         error:
@@ -136,8 +140,30 @@ export async function PATCH(
     );
   }
 
+  const buyerResolution = await resolveBuyerForOrder(body, user, demoStore);
+
+  if (!buyerResolution.ok && user.realm === "real") {
+    return Response.json(
+      {
+        error: buyerResolution.message,
+        code: "VALIDATION_FAILED",
+        fieldErrors: {
+          [user.realm === "real" ? "buyerEmail" : "buyerId"]: {
+            code: "BUYER_NOT_FOUND",
+            message: buyerResolution.message,
+          },
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  const orderBody = {
+    ...(typeof body === "object" && body !== null ? body : {}),
+    ...(buyerResolution.ok ? { buyerId: buyerResolution.buyerId } : {}),
+  };
   const now = new Date().toISOString();
-  const validation = validateOrderAgreementDraft(body, {
+  const validation = validateOrderAgreementDraft(orderBody, {
     now,
     timeZone: readTimeZone(body),
   });
@@ -156,19 +182,26 @@ export async function PATCH(
   }
 
   const buyer = (await demoStore.getUsers()).find(
-    (item) => item.id === validation.value.buyerId && item.role === "buyer",
+    (item) =>
+      item.id === validation.value.buyerId &&
+      item.role === "buyer" &&
+      item.realm === user.realm,
   );
 
   if (!buyer) {
+    const message =
+      user.realm === "real"
+        ? "No real buyer uses that email. Ask them to create an account first, or check the address."
+        : "That buyer is not in the demo data. Choose one of the demo buyers from the list.";
+
     return Response.json(
       {
-        error: "That buyer is not in the demo data. Choose one of the demo buyers from the list.",
+        error: message,
         code: "VALIDATION_FAILED",
         fieldErrors: {
-          buyerId: {
+          [user.realm === "real" ? "buyerEmail" : "buyerId"]: {
             code: "BUYER_NOT_FOUND",
-            message:
-              "That buyer is not in the demo data. Choose one of the demo buyers from the list.",
+            message,
           },
         },
       },

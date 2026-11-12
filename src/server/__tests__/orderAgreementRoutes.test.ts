@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { User } from "@/types";
 
 const mocks = vi.hoisted(() => ({
-  getDemoUser: vi.fn(),
+  getSessionUser: vi.fn(),
   store: {
     getUsers: vi.fn(),
     getOrders: vi.fn(),
@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: mocks.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: mocks.getSessionUser }));
 vi.mock("@/server/store", () => ({ demoStore: mocks.store }));
 
 import { POST as createOrderRoute } from "@/app/api/orders/route";
@@ -21,6 +21,7 @@ const seller: User = {
   email: "amara@amarathreads.example",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
@@ -30,6 +31,7 @@ const buyer: User = {
   email: "chiamaka.eze@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 
@@ -43,7 +45,7 @@ function request(body: unknown): Request {
 
 describe("POST /api/orders validation shape", () => {
   it("returns one coded entry per field with the plain message", async () => {
-    mocks.getDemoUser.mockResolvedValue(seller);
+    mocks.getSessionUser.mockResolvedValue(seller);
 
     const response = await createOrderRoute(
       request({ timeZone: "Africa/Lagos" }),
@@ -74,7 +76,7 @@ describe("POST /api/orders validation shape", () => {
     vi.setSystemTime(new Date("2026-11-07T22:30:00.000Z"));
 
     try {
-      mocks.getDemoUser.mockResolvedValue(seller);
+      mocks.getSessionUser.mockResolvedValue(seller);
       mocks.store.getUsers.mockReturnValue([buyer]);
       mocks.store.getOrders.mockReturnValue([]);
       mocks.store.createOrder.mockImplementation((order) => order);

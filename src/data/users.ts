@@ -1,6 +1,6 @@
 import type { User } from "@/types";
 
-export const users: User[] = [
+const demoUsers: Omit<User, "realm">[] = [
   {
     id: "usr_seller_amara",
     fullName: "Amara Okafor",
@@ -50,3 +50,8 @@ export const users: User[] = [
     createdAt: "2025-07-01T07:00:00.000Z",
   },
 ];
+
+export const users: User[] = demoUsers.map((user) => ({
+  ...user,
+  realm: "demo",
+}));

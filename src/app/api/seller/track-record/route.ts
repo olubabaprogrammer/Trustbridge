@@ -1,9 +1,9 @@
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import { buildSellerTrackRecord } from "@/server/sellerTrackRecord";
 import { demoStore } from "@/server/store";
 
 export async function GET(request: Request) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -30,6 +30,20 @@ export async function GET(request: Request) {
   const requestedSellerId = new URL(request.url).searchParams.get(
     "sellerId",
   );
+
+  if (requestedSellerId) {
+    const requested = await demoStore.getUser(requestedSellerId);
+
+    if (!requested || requested.realm !== user.realm) {
+      return Response.json(
+        {
+          error: "Seller not found. Check the seller id and try again.",
+          code: "SELLER_NOT_FOUND",
+        },
+        { status: 404 },
+      );
+    }
+  }
 
   if (user.role === "seller" && requestedSellerId !== null) {
     if (requestedSellerId !== user.id) {
@@ -65,6 +79,18 @@ export async function GET(request: Request) {
         code: "SELLER_ID_REQUIRED",
       },
       { status: 400 },
+    );
+  }
+
+  const seller = await demoStore.getUser(sellerId);
+
+  if (!seller || seller.role !== "seller" || seller.realm !== user.realm) {
+    return Response.json(
+      {
+        error: "Seller not found. Check the seller id and try again.",
+        code: "SELLER_NOT_FOUND",
+      },
+      { status: 404 },
     );
   }
 

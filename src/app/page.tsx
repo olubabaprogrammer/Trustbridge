@@ -52,6 +52,24 @@ export default function HomePage() {
               Browse sellers
             </Link>
             <Link
+              href="/login"
+              className={buttonStyles({ variant: "outline", size: "md" })}
+            >
+              Log in
+            </Link>
+            <Link
+              href="/signup"
+              className={buttonStyles({ variant: "secondary", size: "md" })}
+            >
+              Sign up
+            </Link>
+            <Link
+              href="/demo-login"
+              className={buttonStyles({ variant: "outline", size: "md" })}
+            >
+              Try the demo
+            </Link>
+            <Link
               href="/orders"
               className={buttonStyles({ variant: "outline", size: "md" })}
             >

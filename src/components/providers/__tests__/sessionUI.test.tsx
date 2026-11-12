@@ -98,7 +98,7 @@ describe("session loading state", () => {
 });
 
 describe("RoleGuard", () => {
-  it("sends logged-out users to the demo login page", async () => {
+  it("sends logged-out users to the sign-in page", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ user: null })));
 
     render(
@@ -110,7 +110,7 @@ describe("RoleGuard", () => {
     );
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith("/demo-login");
+      expect(replace).toHaveBeenCalledWith("/login");
     });
   });
 
@@ -129,7 +129,7 @@ describe("RoleGuard", () => {
     );
 
     expect(
-      await screen.findByText("Could not check your demo session."),
+      await screen.findByText("Could not check your session."),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();

@@ -1,4 +1,4 @@
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import { canViewOrder } from "@/server/orderAccess";
 import { demoStore } from "@/server/store";
 
@@ -10,7 +10,7 @@ export async function GET(
   _request: Request,
   context: PaymentRouteContext,
 ) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -30,8 +30,8 @@ export async function GET(
 
   const order = await demoStore.getOrder(payment.orderId);
 
-  if (!order) {
-    return Response.json({ error: "Order not found." }, { status: 404 });
+  if (!order || order.realm !== user.realm) {
+    return Response.json({ error: "Payment not found." }, { status: 404 });
   }
 
   if (!canViewOrder(order, user)) {

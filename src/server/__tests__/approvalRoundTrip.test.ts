@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MilestoneStatus, Order, User } from "@/types";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -36,6 +36,7 @@ const seller: User = {
   email: "amara@amarathreads.example",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
@@ -45,6 +46,7 @@ const buyer: User = {
   email: "chiamaka.eze@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 
@@ -114,7 +116,7 @@ afterEach(async () => {
 describe("milestone changes and approval", () => {
   it("runs submit -> request changes -> resubmit -> approve with both evidence rows", async () => {
     await setMilestoneStatus("pending");
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
 
     const firstSubmit = await performAction({
       type: "submit_milestone",
@@ -124,7 +126,7 @@ describe("milestone changes and approval", () => {
 
     expect(firstSubmit.status).toBe(200);
 
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const requested = await performAction({
       type: "request_milestone_changes",
@@ -147,7 +149,7 @@ describe("milestone changes and approval", () => {
       await demoStore.getEvidenceByMilestoneId(milestoneId),
     ).toHaveLength(1);
 
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
 
     const secondSubmit = await performAction({
       type: "submit_milestone",
@@ -165,7 +167,7 @@ describe("milestone changes and approval", () => {
       "Evidence B",
     ]);
 
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const approved = await performAction({
       type: "approve_milestone",
@@ -192,7 +194,7 @@ describe("milestone changes and approval", () => {
   });
 
   it("rejects change requests from the seller and an unrelated buyer", async () => {
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
 
     const sellerResponse = await performAction({
       type: "request_milestone_changes",
@@ -204,7 +206,7 @@ describe("milestone changes and approval", () => {
     expect(sellerResponse.status).toBe(403);
     expect(sellerBody.code).toBe("NOT_ALLOWED_FOR_ROLE");
 
-    auth.getDemoUser.mockResolvedValue({
+    auth.getSessionUser.mockResolvedValue({
       ...buyer,
       id: "usr_buyer_david",
       fullName: "David Adeyemi",
@@ -230,7 +232,7 @@ describe("milestone changes and approval", () => {
   });
 
   it("releases only once when two approvals are sent at the same time", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const [first, second] = await Promise.all([
       performAction({ type: "approve_milestone", milestoneId }),
@@ -259,7 +261,7 @@ describe("milestone changes and approval", () => {
   });
 
   it("retries approval without releasing twice when the first save fails", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const originalTransaction = demoStore.transaction.bind(demoStore);
     const transaction = vi

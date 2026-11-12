@@ -27,10 +27,23 @@ execFileSync(process.execPath, [prepareScript], {
 });
 
 const nextMode = process.env.E2E_MODE === "prod" ? "start" : "dev";
+const origin = `http://127.0.0.1:${port}`;
 const child = spawn(process.execPath, [nextBin, nextMode, "--port", port], {
   cwd: root,
   stdio: "inherit",
-  env: { ...process.env, E2E: "1", DATABASE_URL: databaseUrl },
+  env: {
+    ...process.env,
+    E2E: "1",
+    DATABASE_URL: databaseUrl,
+    APP_ORIGIN: origin,
+    TRUST_PROXY: "0",
+    PAYMENT_PROVIDER: "simulated",
+    PAYMENT_WEBHOOK_SECRET:
+      process.env.PAYMENT_WEBHOOK_SECRET ?? "trustbridge-e2e-secret",
+    ADMIN_EMAIL: "e2e-admin@trustbridge.test",
+    ADMIN_PASSWORD: "e2e-admin-password-only",
+    ALLOW_INSECURE_COOKIES: "1",
+  },
 });
 
 function stop() {

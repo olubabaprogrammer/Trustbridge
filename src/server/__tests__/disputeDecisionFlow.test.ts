@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Dispute, DisputeEvidenceItem, Order } from "@/types";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -35,6 +35,7 @@ const BUYER = {
   id: "usr_buyer_chiamaka",
   role: "buyer",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2026-11-06T12:00:00.000Z",
 };
 
@@ -42,6 +43,7 @@ const SELLER = {
   id: "usr_seller_amara",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2026-11-06T12:00:00.000Z",
 };
 
@@ -49,6 +51,7 @@ const REVIEWER = {
   id: REVIEWER_ID,
   role: "reviewer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-11-06T12:00:00.000Z",
 };
 
@@ -65,6 +68,7 @@ const ORDER = {
   currency: "NGN",
   status: "disputed",
   version: 1,
+  realm: "demo",
   createdAt: "2026-11-01T00:00:00.000Z",
   updatedAt: "2026-11-06T12:00:00.000Z",
   agreement: {
@@ -198,8 +202,8 @@ async function trustFor(orderId: string) {
 
 beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  auth.getDemoUser.mockReset();
-  auth.getDemoUser.mockResolvedValue(REVIEWER);
+  auth.getSessionUser.mockReset();
+  auth.getSessionUser.mockResolvedValue(REVIEWER);
   await demoStore.reset("2026-11-06T12:00:00.000Z");
   await seedScenario();
 });
@@ -414,7 +418,7 @@ describe("reviewer decision flow", () => {
   });
 
   it("rejects a buyer or seller attempting the decision", async () => {
-    auth.getDemoUser.mockResolvedValue(BUYER);
+    auth.getSessionUser.mockResolvedValue(BUYER);
 
     const response = await decideRoute(
       decideRequest({
@@ -634,7 +638,7 @@ describe("decision retry safety", () => {
 
 describe("withdraw dispute route", () => {
   it("lets the opener withdraw an open dispute", async () => {
-    auth.getDemoUser.mockResolvedValue(BUYER);
+    auth.getSessionUser.mockResolvedValue(BUYER);
 
     const response = await withdrawRoute(
       withdrawRequest("dis_1005"),
@@ -655,7 +659,7 @@ describe("withdraw dispute route", () => {
   });
 
   it("records one withdrawal event across a repeated withdraw", async () => {
-    auth.getDemoUser.mockResolvedValue(BUYER);
+    auth.getSessionUser.mockResolvedValue(BUYER);
 
     const first = await withdrawRoute(
       withdrawRequest("dis_1005"),
@@ -672,13 +676,13 @@ describe("withdraw dispute route", () => {
   });
 
   it("rejects the counterpart and a reviewer withdrawing the dispute", async () => {
-    auth.getDemoUser.mockResolvedValue(SELLER);
+    auth.getSessionUser.mockResolvedValue(SELLER);
     const counterpart = await withdrawRoute(
       withdrawRequest("dis_1005"),
       withdrawContext("dis_1005"),
     );
 
-    auth.getDemoUser.mockResolvedValue(REVIEWER);
+    auth.getSessionUser.mockResolvedValue(REVIEWER);
     const reviewer = await withdrawRoute(
       withdrawRequest("dis_1005"),
       withdrawContext("dis_1005"),

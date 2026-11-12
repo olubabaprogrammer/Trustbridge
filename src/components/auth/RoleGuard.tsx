@@ -35,7 +35,7 @@ export function RoleGuard({
 
   useEffect(() => {
     if (status === "ready" && !user) {
-      router.replace("/demo-login");
+      router.replace("/login");
     }
   }, [router, status, user]);
 
@@ -43,7 +43,7 @@ export function RoleGuard({
     return (
       <PageContainer>
         <Card className="text-sm text-ink-700" role="status">
-          Checking your demo session…
+          Checking your session…
         </Card>
       </PageContainer>
     );
@@ -54,7 +54,7 @@ export function RoleGuard({
       <PageContainer>
         <Card className="space-y-3 border-danger-600/30" role="alert">
           <p className="text-sm text-danger-700">
-            Could not check your demo session.
+            Could not check your session.
           </p>
           <Button
             variant="outline"
@@ -74,12 +74,12 @@ export function RoleGuard({
     return (
       <PageContainer>
         <Card className="space-y-3 text-sm text-ink-700" role="status">
-          <p>You need to choose a demo user first.</p>
+          <p>You need to sign in first.</p>
           <Link
-            href="/demo-login"
+            href="/login"
             className={buttonStyles({ variant: "outline", size: "sm" })}
           >
-            Go to demo login
+            Go to sign in
           </Link>
         </Card>
       </PageContainer>
@@ -106,10 +106,10 @@ export function RoleGuard({
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/demo-login"
+              href="/login"
               className={buttonStyles({ variant: "outline", size: "sm" })}
             >
-              Switch user
+              Switch demo user
             </Link>
             <Link href="/orders" className={buttonStyles({ size: "sm" })}>
               Go to orders

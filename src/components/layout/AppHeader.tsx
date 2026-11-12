@@ -64,7 +64,7 @@ export function AppHeader() {
     try {
       await logout();
       setMenuOpen(false);
-      router.push("/demo-login");
+      router.push("/login");
     } catch {
       setSessionError("Could not log out. Please try again.");
     } finally {
@@ -129,15 +129,17 @@ export function AppHeader() {
                     {user.fullName}
                   </p>
                   <p className="text-[11px] uppercase tracking-wide text-ink-500">
-                    {roleLabel(user.role)} · demo
+                    {roleLabel(user.role)} · {user.realm}
                   </p>
                 </div>
-                <Link
-                  href="/demo-login"
-                  className={buttonStyles({ variant: "outline", size: "sm" })}
-                >
-                  Switch user
-                </Link>
+                {user.realm === "demo" ? (
+                  <Link
+                    href="/demo-login"
+                    className={buttonStyles({ variant: "outline", size: "sm" })}
+                  >
+                    Switch demo user
+                  </Link>
+                ) : null}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -150,12 +152,26 @@ export function AppHeader() {
                 </Button>
               </div>
             ) : (
-              <Link
-                href="/demo-login"
-                className={buttonStyles({ size: "sm" })}
-              >
-                Demo login
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/login"
+                  className={buttonStyles({ variant: "outline", size: "sm" })}
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/signup"
+                  className={buttonStyles({ variant: "secondary", size: "sm" })}
+                >
+                  Sign up
+                </Link>
+                <Link
+                  href="/demo-login"
+                  className={buttonStyles({ size: "sm" })}
+                >
+                  Try the demo
+                </Link>
+              </div>
             )}
           </div>
 
@@ -256,20 +272,22 @@ export function AppHeader() {
                         {user.fullName}
                       </p>
                       <p className="text-xs text-ink-500">
-                        {roleLabel(user.role)} · demo session
+                        {roleLabel(user.role)} · {user.realm} session
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Link
-                        href="/demo-login"
-                        className={buttonStyles({
-                          variant: "outline",
-                          size: "sm",
-                        })}
-                        onClick={() => setMenuOpen(false)}
-                      >
-                        Switch user
-                      </Link>
+                      {user.realm === "demo" ? (
+                        <Link
+                          href="/demo-login"
+                          className={buttonStyles({
+                            variant: "outline",
+                            size: "sm",
+                          })}
+                          onClick={() => setMenuOpen(false)}
+                        >
+                          Switch demo user
+                        </Link>
+                      ) : null}
                       <Button
                         variant="ghost"
                         size="sm"
@@ -283,13 +301,29 @@ export function AppHeader() {
                     </div>
                   </>
                 ) : (
-                  <Link
-                    href="/demo-login"
-                    className={buttonStyles({ size: "sm" })}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    Demo login
-                  </Link>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href="/login"
+                      className={buttonStyles({ variant: "outline", size: "sm" })}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Log in
+                    </Link>
+                    <Link
+                      href="/signup"
+                      className={buttonStyles({ variant: "secondary", size: "sm" })}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Sign up
+                    </Link>
+                    <Link
+                      href="/demo-login"
+                      className={buttonStyles({ size: "sm" })}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Try the demo
+                    </Link>
+                  </div>
                 )}
               </div>
             </PageContainer>

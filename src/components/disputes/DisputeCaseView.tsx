@@ -100,7 +100,7 @@ function DisputeCaseContent({ id }: { id: string }) {
 
         if (error instanceof ApiError) {
           if (error.status === 401) {
-            router.replace("/demo-login");
+            router.replace("/login");
             return;
           }
 

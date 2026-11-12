@@ -91,7 +91,7 @@ function OrdersContent() {
         }
 
         if (error instanceof ApiError && error.status === 401) {
-          router.replace("/demo-login");
+          router.replace("/login");
           return;
         }
 

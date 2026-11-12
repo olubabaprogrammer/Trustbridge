@@ -131,6 +131,7 @@ export function mapUser(row: Prisma.UserGetPayload<object>): User {
     email: row.email,
     role: row.role as UserRole,
     businessId: row.businessId,
+    realm: row.realm as User["realm"],
     createdAt: row.createdAt,
   };
 }
@@ -145,6 +146,7 @@ export function mapBusiness(
     category: row.category as Business["category"],
     description: row.description,
     location: row.location,
+    realm: row.realm as Business["realm"],
   };
 }
 
@@ -213,6 +215,7 @@ export function mapOrder(row: OrderRow): Order {
     currency: row.currency as Order["currency"],
     status: row.status as OrderStatus,
     version: row.version,
+    realm: row.realm as Order["realm"],
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     agreement: row.agreement ? mapAgreement(row.agreement) : null,

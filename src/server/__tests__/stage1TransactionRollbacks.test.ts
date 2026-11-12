@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Dispute, Order, PaymentRecord, User } from "@/types";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -40,6 +40,7 @@ const buyer: User = {
   email: "chiamaka.eze@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 
@@ -49,6 +50,7 @@ const seller: User = {
   email: "amara@amarathreads.example",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
@@ -65,6 +67,7 @@ const reviewer: User = {
   email: "kemi@trustbridge.example",
   role: "reviewer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-01T08:00:00.000Z",
 };
 
@@ -215,6 +218,7 @@ async function awaitingDeliveryOrder(): Promise<Order> {
     businessId: "biz_amara",
     totalAmountKobo: 100_000,
     status: "awaiting_delivery",
+    realm: "demo",
     version: 1,
     auditLog: [
       {
@@ -284,7 +288,7 @@ async function fundOrder(order: Order): Promise<void> {
 
 beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  auth.getDemoUser.mockReset();
+  auth.getSessionUser.mockReset();
   await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
@@ -297,7 +301,7 @@ afterEach(async () => {
 describe("Stage 1 transaction rollbacks", () => {
   it("milestone evidence rolls back when the order update fails", async () => {
     await setMilestonePending();
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
     failTransactionMethod("updateOrder");
 
     const response = await orderAction(
@@ -324,7 +328,7 @@ describe("Stage 1 transaction rollbacks", () => {
     const order = await awaitingDeliveryOrder();
     await demoStore.createOrder(order);
     await fundOrder(order);
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     failTransactionMethod("appendSellerTrustEvent");
 
     const response = await orderAction(
@@ -374,7 +378,7 @@ describe("Stage 1 transaction rollbacks", () => {
       },
       order.version,
     );
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const response = await orderAction(
       actionRequest(ORDER_ID, {
@@ -403,7 +407,7 @@ describe("Stage 1 transaction rollbacks", () => {
   });
 
   it("cancellation rolls back when its trust event is rejected", async () => {
-    auth.getDemoUser.mockResolvedValue(david);
+    auth.getSessionUser.mockResolvedValue(david);
     failTransactionMethod("appendSellerTrustEvent");
 
     const response = await orderAction(
@@ -423,7 +427,7 @@ describe("Stage 1 transaction rollbacks", () => {
   });
 
   it("agreement decline rolls back when its trust event is rejected", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     failTransactionMethod("appendSellerTrustEvent");
 
     const response = await orderAction(
@@ -443,7 +447,7 @@ describe("Stage 1 transaction rollbacks", () => {
   });
 
   it("opening a dispute rolls back the dispute row when the order change fails", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     failTransactionMethod("updateOrder");
 
     const response = await openDisputeRoute(
@@ -464,7 +468,7 @@ describe("Stage 1 transaction rollbacks", () => {
   });
 
   it("rechecks the open-dispute guard inside the transaction and writes nothing", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     const originalTransaction = demoStore.transaction.bind(demoStore);
     let injected = false;
 
@@ -525,7 +529,7 @@ describe("Stage 1 transaction rollbacks", () => {
   });
 
   it("rechecks the dispute limit inside the transaction and writes nothing", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     const originalTransaction = demoStore.transaction.bind(demoStore);
     let injected = false;
 
@@ -592,7 +596,7 @@ describe("Stage 1 transaction rollbacks", () => {
   });
 
   it("taking a dispute rolls back when its order audit entry cannot be saved", async () => {
-    auth.getDemoUser.mockResolvedValue(reviewer);
+    auth.getSessionUser.mockResolvedValue(reviewer);
     failTransactionMethod("updateOrder");
 
     const response = await takeDisputeRoute(
@@ -615,7 +619,7 @@ describe("Stage 1 transaction rollbacks", () => {
   });
 
   it("withdrawal rolls back when its trust event is rejected", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     failTransactionMethod("appendSellerTrustEvent");
 
     const response = await withdrawDisputeRoute(

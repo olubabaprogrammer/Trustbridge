@@ -46,7 +46,10 @@ export async function buildSellerPublicProfile(
 
   const seller =
     (await store.getUsers()).find(
-      (user) => user.role === "seller" && user.businessId === business.id,
+      (user) =>
+        user.role === "seller" &&
+        user.businessId === business.id &&
+        user.realm === business.realm,
     ) ?? null;
   const verification = await store.getVerificationByBusinessId(business.id);
   const stats = computeSellerTrustStats({
@@ -57,6 +60,7 @@ export async function buildSellerPublicProfile(
 
   return {
     businessId: business.id,
+    realm: business.realm,
     businessName: business.name,
     category: business.category,
     location: business.location,

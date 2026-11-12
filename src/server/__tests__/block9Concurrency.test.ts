@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Dispute, DisputeEvidenceItem, Order, User } from "@/types";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -38,6 +38,7 @@ const BUYER: User = {
   email: "chiamaka.eze@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 
@@ -107,6 +108,7 @@ function orderFixture(
     totalAmountKobo: 6_000_000,
     currency: "NGN",
     status,
+    realm: "demo",
     version: 1,
     createdAt: "2026-11-01T00:00:00.000Z",
     updatedAt: "2026-11-06T12:00:00.000Z",
@@ -215,8 +217,8 @@ async function seedDecisionScenario(): Promise<{ orderId: string; disputeId: str
 
 beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  auth.getDemoUser.mockReset();
-  auth.getDemoUser.mockResolvedValue(BUYER);
+  auth.getSessionUser.mockReset();
+  auth.getSessionUser.mockResolvedValue(BUYER);
   await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 

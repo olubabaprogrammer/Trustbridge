@@ -1,27 +1,20 @@
 import { validateOrderAgreementDraft } from "@/domain/orderAgreement";
 import { readTimeZone } from "@/lib/dateOnly";
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import { buildDraftOrder } from "@/server/orderDrafts";
+import { canViewOrder } from "@/server/orderAccess";
+import { resolveBuyerForOrder } from "@/server/orderBuyer";
 import { demoStore } from "@/server/store";
-import type { Order, User } from "@/types";
+import type { Order } from "@/types";
 
-// MOVE TO BACKEND (replace with real auth in Block 10): visibility is decided
-// here from the demo cookie. Never move this filtering into the browser.
-function getVisibleOrders(orders: Order[], user: User): Order[] {
-  const visible =
-    user.role === "reviewer"
-      ? orders
-      : orders.filter((order) =>
-          user.role === "buyer"
-            ? order.buyerId === user.id
-            : order.sellerId === user.id,
-        );
+function getVisibleOrders(orders: Order[], user: Parameters<typeof canViewOrder>[1]): Order[] {
+  const visible = orders.filter((order) => canViewOrder(order, user));
 
   return [...visible].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function GET() {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -36,7 +29,7 @@ export async function GET() {
 // MOVE TO BACKEND (replace with real auth in Block 10): the seller identity
 // comes from the demo cookie. Re-validate every field on the server.
 export async function POST(request: Request) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -86,8 +79,30 @@ export async function POST(request: Request) {
     );
   }
 
+  const buyerResolution = await resolveBuyerForOrder(body, user, demoStore);
+
+  if (!buyerResolution.ok && user.realm === "real") {
+    return Response.json(
+      {
+        error: buyerResolution.message,
+        code: "VALIDATION_FAILED",
+        fieldErrors: {
+          [user.realm === "real" ? "buyerEmail" : "buyerId"]: {
+            code: "BUYER_NOT_FOUND",
+            message: buyerResolution.message,
+          },
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  const orderBody = {
+    ...(typeof body === "object" && body !== null ? body : {}),
+    ...(buyerResolution.ok ? { buyerId: buyerResolution.buyerId } : {}),
+  };
   const now = new Date().toISOString();
-  const validation = validateOrderAgreementDraft(body, {
+  const validation = validateOrderAgreementDraft(orderBody, {
     now,
     timeZone: readTimeZone(body),
   });
@@ -106,19 +121,26 @@ export async function POST(request: Request) {
   }
 
   const buyer = (await demoStore.getUsers()).find(
-    (item) => item.id === validation.value.buyerId && item.role === "buyer",
+    (item) =>
+      item.id === validation.value.buyerId &&
+      item.role === "buyer" &&
+      item.realm === user.realm,
   );
 
   if (!buyer) {
+    const message =
+      user.realm === "real"
+        ? "No real buyer uses that email. Ask them to create an account first, or check the address."
+        : "That buyer is not in the demo data. Choose one of the demo buyers from the list.";
+
     return Response.json(
       {
-        error: "That buyer is not in the demo data. Choose one of the demo buyers from the list.",
+        error: message,
         code: "VALIDATION_FAILED",
         fieldErrors: {
-          buyerId: {
+          [user.realm === "real" ? "buyerEmail" : "buyerId"]: {
             code: "BUYER_NOT_FOUND",
-            message:
-              "That buyer is not in the demo data. Choose one of the demo buyers from the list.",
+            message,
           },
         },
       },

@@ -70,6 +70,7 @@ export function buildDraftOrder(
     currency: "NGN",
     status: "draft",
     version: 1,
+    realm: seller.realm,
     createdAt: now,
     updatedAt: now,
     agreement: {

@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Dispute, Order } from "@/types";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -40,11 +40,12 @@ const TEST_SECRET = "test-payment-webhook-secret";
 
 beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  auth.getDemoUser.mockReset();
-  auth.getDemoUser.mockResolvedValue({
+  auth.getSessionUser.mockReset();
+  auth.getSessionUser.mockResolvedValue({
     id: "usr_buyer_chiamaka",
     role: "buyer",
     businessId: "biz_amara",
+    realm: "demo",
     createdAt: "2026-11-06T12:00:00.000Z",
   });
   await demoStore.reset("2026-11-06T12:00:00.000Z");
@@ -562,10 +563,11 @@ describe("taking a dispute case", () => {
 
   it("lets a reviewer take a dispute case at the route", async () => {
     await makeOpenDispute({ id: "dis_1003", status: "open" });
-    auth.getDemoUser.mockResolvedValue({
+    auth.getSessionUser.mockResolvedValue({
       id: "usr_reviewer_kemi",
       role: "reviewer",
       businessId: null,
+      realm: "demo",
       createdAt: "2026-11-06T12:00:00.000Z",
     });
 
@@ -738,10 +740,11 @@ describe("dispute evidence route", () => {
       evidenceContext(),
     );
 
-    auth.getDemoUser.mockResolvedValue({
+    auth.getSessionUser.mockResolvedValue({
       id: "usr_seller_amara",
       role: "seller",
       businessId: "biz_amara",
+      realm: "demo",
       createdAt: "2026-11-06T12:00:00.000Z",
     });
 
@@ -761,10 +764,11 @@ describe("dispute evidence route", () => {
 
   it("rejects a reviewer submitting evidence", async () => {
     await makeOpenDispute({ id: "dis_1003", status: "open" });
-    auth.getDemoUser.mockResolvedValue({
+    auth.getSessionUser.mockResolvedValue({
       id: "usr_reviewer_kemi",
       role: "reviewer",
       businessId: null,
+      realm: "demo",
       createdAt: "2026-11-06T12:00:00.000Z",
     });
 
@@ -780,10 +784,11 @@ describe("dispute evidence route", () => {
 
   it("rejects an unrelated user with ACTOR_NOT_PARTY", async () => {
     await makeOpenDispute({ id: "dis_1003", status: "open" });
-    auth.getDemoUser.mockResolvedValue({
+    auth.getSessionUser.mockResolvedValue({
       id: "usr_other_buyer",
       role: "buyer",
       businessId: null,
+      realm: "demo",
       createdAt: "2026-11-06T12:00:00.000Z",
     });
 
@@ -1000,6 +1005,7 @@ describe("approval and dispute races", () => {
       totalAmountKobo: 6_000_000,
       currency: "NGN",
       status: "in_progress",
+      realm: "demo",
       version: 1,
       createdAt: "2026-11-01T00:00:00.000Z",
       updatedAt: "2026-11-01T00:00:00.000Z",

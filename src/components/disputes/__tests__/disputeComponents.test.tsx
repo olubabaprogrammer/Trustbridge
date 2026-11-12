@@ -31,6 +31,7 @@ const buyer: User = {
   email: "chiamaka@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 
@@ -40,6 +41,7 @@ const seller: User = {
   email: "amara@example.com",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
@@ -49,6 +51,7 @@ const reviewer: User = {
   email: "kemi@example.com",
   role: "reviewer",
   businessId: null,
+  realm: "demo",
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 

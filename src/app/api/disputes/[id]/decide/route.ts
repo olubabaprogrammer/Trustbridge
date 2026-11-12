@@ -1,4 +1,4 @@
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import { decideDispute } from "@/server/disputes";
 import { demoStore } from "@/server/store";
 
@@ -43,7 +43,7 @@ export async function POST(
   request: Request,
   context: DisputeRouteContext,
 ) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -63,6 +63,15 @@ export async function POST(
   const dispute = await demoStore.getDispute(id);
 
   if (!dispute) {
+    return Response.json(
+      { error: "Dispute not found.", code: "DISPUTE_NOT_FOUND" },
+      { status: 404 },
+    );
+  }
+
+  const order = await demoStore.getOrder(dispute.orderId);
+
+  if (!order || order.realm !== user.realm) {
     return Response.json(
       { error: "Dispute not found.", code: "DISPUTE_NOT_FOUND" },
       { status: 404 },

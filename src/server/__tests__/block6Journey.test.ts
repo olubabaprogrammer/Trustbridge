@@ -10,9 +10,9 @@ import type {
   User,
 } from "@/types";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -47,6 +47,7 @@ const seller: User = {
   email: "amara@amarathreads.example",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
@@ -56,6 +57,7 @@ const buyer: User = {
   email: "chiamaka.eze@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 
@@ -65,6 +67,7 @@ const otherBuyer: User = {
   email: "david.adeyemi@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-02-01T10:00:00.000Z",
 };
 
@@ -125,6 +128,7 @@ const draft = {
 
 beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
+  vi.stubEnv("PAYMENT_PROVIDER", "simulated");
   vi.clearAllMocks();
   await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
@@ -135,7 +139,7 @@ afterEach(async () => {
 
 describe("full Block 6 journey", () => {
   it("runs seller -> buyer -> funding -> evidence -> approvals -> delivery -> completion", async () => {
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
 
     const createResponse = await createOrderRoute(
       jsonRequest("http://localhost/api/orders", draft),
@@ -156,19 +160,19 @@ describe("full Block 6 journey", () => {
       return;
     }
 
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
     let response = await performAction(orderId, { type: "send_agreement" });
     let body = (await response.json()) as { order: Order };
     expect(response.status).toBe(200);
     expect(body.order.status).toBe("awaiting_acceptance");
 
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     response = await performAction(orderId, { type: "accept_agreement" });
     body = (await response.json()) as { order: Order };
     expect(response.status).toBe(200);
     expect(body.order.status).toBe("awaiting_funding");
 
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     response = await fundOrderRoute(
       new Request(`http://localhost/api/orders/${orderId}/fund`, {
         method: "POST",
@@ -178,7 +182,7 @@ describe("full Block 6 journey", () => {
     const payment = (await response.json()) as PaymentRecord;
     expect(response.status).toBe(201);
 
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     response = await simulatePaymentRoute(
       jsonRequest("http://localhost/api/payments/simulate", {
         paymentId: payment.id,
@@ -190,7 +194,7 @@ describe("full Block 6 journey", () => {
     expect(body.order.status).toBe("in_progress");
 
     for (const milestone of [firstMilestone, secondMilestone]) {
-      auth.getDemoUser.mockResolvedValue(seller);
+      auth.getSessionUser.mockResolvedValue(seller);
       response = await performAction(orderId, {
         type: "submit_milestone",
         milestoneId: milestone.id,
@@ -199,7 +203,7 @@ describe("full Block 6 journey", () => {
       body = (await response.json()) as { order: Order };
       expect(response.status).toBe(200);
 
-      auth.getDemoUser.mockResolvedValue(buyer);
+      auth.getSessionUser.mockResolvedValue(buyer);
       response = await performAction(orderId, {
         type: "approve_milestone",
         milestoneId: milestone.id,
@@ -214,19 +218,19 @@ describe("full Block 6 journey", () => {
       ).toBe("approved");
     }
 
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
     response = await performAction(orderId, { type: "mark_delivered" });
     body = (await response.json()) as { order: Order };
     expect(response.status).toBe(200);
     expect(body.order.status).toBe("awaiting_delivery");
 
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     response = await performAction(orderId, { type: "confirm_delivery" });
     body = (await response.json()) as { order: Order };
     expect(response.status).toBe(200);
     expect(body.order.status).toBe("completed");
 
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     response = await getLedgerRoute(
       new Request(
         `http://localhost/api/payments/ledger?orderId=${orderId}`,
@@ -246,7 +250,7 @@ describe("full Block 6 journey", () => {
   });
 
   it("rejects approving before evidence is submitted", async () => {
-    auth.getDemoUser.mockResolvedValue(otherBuyer);
+    auth.getSessionUser.mockResolvedValue(otherBuyer);
     let response = await fundOrderRoute(
       new Request("http://localhost/api/orders/ord_1002/fund", {
         method: "POST",
@@ -262,7 +266,7 @@ describe("full Block 6 journey", () => {
       }),
     );
 
-    auth.getDemoUser.mockResolvedValue(otherBuyer);
+    auth.getSessionUser.mockResolvedValue(otherBuyer);
     response = await performAction("ord_1002", {
       type: "approve_milestone",
       milestoneId: "ms_1002_1",
@@ -274,7 +278,7 @@ describe("full Block 6 journey", () => {
   });
 
   it("rejects approval from the seller", async () => {
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
 
     const response = await performAction("ord_1003", {
       type: "approve_milestone",
@@ -288,7 +292,7 @@ describe("full Block 6 journey", () => {
   });
 
   it("rejects a second approval and releases only once", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const first = await performAction("ord_1003", {
       type: "approve_milestone",
@@ -316,7 +320,7 @@ describe("full Block 6 journey", () => {
   });
 
   it("ignores a second signed release event for the same milestone", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const approved = await performAction("ord_1003", {
       type: "approve_milestone",
@@ -359,7 +363,7 @@ describe("full Block 6 journey", () => {
   });
 
   it("rejects confirming delivery before all milestones are approved", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const response = await performAction("ord_1003", {
       type: "confirm_delivery",
@@ -372,7 +376,7 @@ describe("full Block 6 journey", () => {
   });
 
   it("rejects an unrelated buyer approving", async () => {
-    auth.getDemoUser.mockResolvedValue(otherBuyer);
+    auth.getSessionUser.mockResolvedValue(otherBuyer);
 
     const response = await performAction("ord_1003", {
       type: "approve_milestone",

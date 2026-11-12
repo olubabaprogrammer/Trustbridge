@@ -1,8 +1,8 @@
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import { getDisputesForUser } from "@/server/disputes";
 
 export async function GET() {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(

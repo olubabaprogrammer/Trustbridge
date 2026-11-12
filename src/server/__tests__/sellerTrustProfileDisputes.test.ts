@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -41,7 +41,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(NOW));
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", SECRET);
-  auth.getDemoUser.mockReset();
+  auth.getSessionUser.mockReset();
   await resetStore();
 });
 
@@ -85,7 +85,7 @@ describe("seller profile dispute journeys", () => {
     const before = await publicProfile("biz_amara");
     const disputeId = await openDisputeOnThirdOrder();
 
-    auth.getDemoUser.mockResolvedValue(chiamaka);
+    auth.getSessionUser.mockResolvedValue(chiamaka);
     const withdrawn = await withdrawRoute(
       new Request(
         `http://localhost/api/disputes/${disputeId}/withdraw`,

@@ -1,4 +1,4 @@
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import { paymentProvider } from "@/server/payments";
 import { demoStore } from "@/server/store";
 
@@ -13,7 +13,7 @@ export async function POST(
   _request: Request,
   context: OrderRouteContext,
 ) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -32,7 +32,7 @@ export async function POST(
   const { id } = await context.params;
   const order = await demoStore.getOrder(id);
 
-  if (!order) {
+  if (!order || order.realm !== user.realm) {
     return Response.json(
       { error: "Order not found.", code: "ORDER_NOT_FOUND" },
       { status: 404 },

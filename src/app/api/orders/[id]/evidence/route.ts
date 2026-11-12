@@ -1,26 +1,17 @@
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
+import { canViewOrder } from "@/server/orderAccess";
 import { demoStore } from "@/server/store";
-import type { EvidenceItem, Order, User } from "@/types";
+import type { EvidenceItem } from "@/types";
 
 type OrderRouteContext = {
   params: Promise<{ id: string }>;
 };
 
-function canViewOrder(order: Order, user: User): boolean {
-  if (user.role === "reviewer") {
-    return true;
-  }
-
-  return user.role === "buyer"
-    ? order.buyerId === user.id
-    : order.sellerId === user.id;
-}
-
 export async function GET(
   _request: Request,
   context: OrderRouteContext,
 ) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -33,6 +24,10 @@ export async function GET(
   const order = await demoStore.getOrder(id);
 
   if (!order) {
+    return Response.json({ error: "Order not found." }, { status: 404 });
+  }
+
+  if (order.realm !== user.realm) {
     return Response.json({ error: "Order not found." }, { status: 404 });
   }
 

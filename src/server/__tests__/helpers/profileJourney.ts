@@ -1,6 +1,6 @@
 import { expect, vi } from "vitest";
 
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import {
   GET as getProfileRoute,
 } from "@/app/api/sellers/[businessId]/profile/route";
@@ -28,6 +28,7 @@ export const amara: User = {
   email: "amara@amarathreads.example",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 export const tunde: User = {
@@ -36,6 +37,7 @@ export const tunde: User = {
   email: "tunde@tundestudio.example",
   role: "seller",
   businessId: "biz_tunde",
+  realm: "demo",
   createdAt: "2025-08-19T10:00:00.000Z",
 };
 export const chiamaka: User = {
@@ -44,6 +46,7 @@ export const chiamaka: User = {
   email: "chiamaka.eze@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 export const david: User = {
@@ -52,6 +55,7 @@ export const david: User = {
   email: "david.adeyemi@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2025-12-02T09:45:00.000Z",
 };
 export const kemi: User = {
@@ -60,6 +64,7 @@ export const kemi: User = {
   email: "kemi@trustbridge.example",
   role: "reviewer",
   businessId: null,
+  realm: "demo",
   createdAt: "2025-07-01T07:00:00.000Z",
 };
 
@@ -87,7 +92,7 @@ export async function publicProfile(businessId: string) {
 }
 
 export async function trackRecord(user: User, sellerId?: string) {
-  vi.mocked(getDemoUser).mockResolvedValue(user);
+  vi.mocked(getSessionUser).mockResolvedValue(user);
   const response = await getTrackRecordRoute(
     new Request(
       `http://localhost/api/seller/track-record${
@@ -102,7 +107,7 @@ export async function trackRecord(user: User, sellerId?: string) {
 }
 
 export async function confirmDelivery(orderId: string, buyer: User) {
-  vi.mocked(getDemoUser).mockResolvedValue(buyer);
+  vi.mocked(getSessionUser).mockResolvedValue(buyer);
   return confirmDeliveryRoute(
     jsonRequest(`/api/orders/${orderId}/actions`, {
       type: "confirm_delivery",
@@ -112,7 +117,7 @@ export async function confirmDelivery(orderId: string, buyer: User) {
 }
 
 export async function openDisputeOnThirdOrder() {
-  vi.mocked(getDemoUser).mockResolvedValue(chiamaka);
+  vi.mocked(getSessionUser).mockResolvedValue(chiamaka);
   const response = await openDisputeRoute(
     jsonRequest("/api/orders/ord_1003/disputes", {
       reasonCategory: "work_not_delivered",
@@ -127,7 +132,7 @@ export async function openDisputeOnThirdOrder() {
 }
 
 export async function addSellerEvidence(disputeId: string) {
-  vi.mocked(getDemoUser).mockResolvedValue(amara);
+  vi.mocked(getSessionUser).mockResolvedValue(amara);
   const response = await evidenceRoute(
     jsonRequest(`/api/disputes/${disputeId}/evidence`, {
       description: "The seller's account of the work.",
@@ -139,7 +144,7 @@ export async function addSellerEvidence(disputeId: string) {
 }
 
 export async function takeAndDecide(disputeId: string, body: unknown) {
-  vi.mocked(getDemoUser).mockResolvedValue(kemi);
+  vi.mocked(getSessionUser).mockResolvedValue(kemi);
   const taken = await takeRoute(
     new Request(`http://localhost/api/disputes/${disputeId}/take`, {
       method: "POST",

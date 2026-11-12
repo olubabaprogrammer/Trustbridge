@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Order, PaymentRecord, User } from "@/types";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -34,6 +34,7 @@ const buyer: User = {
   email: "chiamaka.eze@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 
@@ -43,6 +44,7 @@ const seller: User = {
   email: "amara@amarathreads.example",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
@@ -171,7 +173,7 @@ describe("delivery and completion", () => {
       { ...seed, status: "in_progress" },
       seed.version,
     );
-    auth.getDemoUser.mockResolvedValue({
+    auth.getSessionUser.mockResolvedValue({
       ...seller,
       id: "usr_seller_tunde",
       fullName: "Tunde Balogun",
@@ -191,7 +193,7 @@ describe("delivery and completion", () => {
     const order = await makeAwaitingDeliveryOrder();
     await demoStore.createOrder(order);
     await addFunding(order);
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const response = await performAction(order.id, {
       type: "confirm_delivery",
@@ -228,7 +230,7 @@ describe("delivery and completion", () => {
   });
 
   it("confirms the fresh seeded ord_1004 as on time exactly once", async () => {
-    auth.getDemoUser.mockResolvedValue(david);
+    auth.getSessionUser.mockResolvedValue(david);
 
     const first = await performAction("ord_1004", {
       type: "confirm_delivery",
@@ -256,7 +258,7 @@ describe("delivery and completion", () => {
   });
 
   it("records a buyer cancellation through the real action route once", async () => {
-    auth.getDemoUser.mockResolvedValue(david);
+    auth.getSessionUser.mockResolvedValue(david);
 
     const first = await performAction("ord_1002", { type: "cancel_order" });
     const second = await performAction("ord_1002", { type: "cancel_order" });
@@ -277,7 +279,7 @@ describe("delivery and completion", () => {
   });
 
   it("records a seller cancellation through the real action route once", async () => {
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
 
     const first = await performAction("ord_1001", { type: "cancel_order" });
     const second = await performAction("ord_1001", { type: "cancel_order" });
@@ -298,7 +300,7 @@ describe("delivery and completion", () => {
   });
 
   it("records a buyer agreement decline as one cancellation", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const first = await performAction("ord_1001", {
       type: "decline_agreement",
@@ -344,7 +346,7 @@ describe("delivery and completion", () => {
     };
 
     await demoStore.createOrder(notReady);
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const response = await performAction(notReady.id, {
       type: "confirm_delivery",
