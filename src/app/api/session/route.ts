@@ -1,9 +1,7 @@
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 
-// MOVE TO BACKEND (replace with real auth in Block 10): returns the demo user
-// from an unsigned cookie. A real endpoint would validate a signed session.
 export async function GET() {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   return Response.json({ user });
 }

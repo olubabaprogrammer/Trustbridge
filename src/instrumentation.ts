@@ -11,4 +11,9 @@ export async function register() {
     "@/server/payments/ensureConfig"
   );
   assertPaymentWebhookConfigOrExit();
+
+  const { cleanupExpiredSessionsOnStartup } = await import(
+    "@/server/auth/startup"
+  );
+  await cleanupExpiredSessionsOnStartup();
 }
