@@ -49,6 +49,9 @@ beforeEach(async () => {
   await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
+// Retained for Block 10: a real provider may leave an attempt pending while an
+// external payment finishes, so withdrawal must stay blocked until that stored
+// decision is completed or rolled back.
 describe("withdrawing a dispute while a decision is in progress", () => {
   it("rejects a withdrawal when a pending decision exists even with no leg done", async () => {
     const dispute = await demoStore.getDispute(DISPUTE_ID) as Dispute;

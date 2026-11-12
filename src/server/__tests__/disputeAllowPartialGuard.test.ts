@@ -151,6 +151,9 @@ beforeEach(async () => {
   await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
+// Retained for Block 10: a real provider may resume a stored partial leg, so
+// allowPartial must only accept the attempt's own amount, reference and
+// idempotency key.
 describe("allowPartial is only valid for a stored reviewer decision", () => {
   it("ignores allowPartial on an ordinary releaseFunds call and still requires the milestone amount", async () => {
     await seedScenario();
