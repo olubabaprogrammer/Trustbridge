@@ -1,32 +1,20 @@
 import { auditLogsByOrderId } from "@/data/auditLogs";
 import { validateOrderAgreementDraft } from "@/domain/orderAgreement";
 import { readTimeZone } from "@/lib/dateOnly";
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import { applyAgreementEdit } from "@/server/orderDrafts";
+import { canViewOrder } from "@/server/orderAccess";
 import { demoStore } from "@/server/store";
-import type { Order, User } from "@/types";
 
 type OrderRouteContext = {
   params: Promise<{ id: string }>;
 };
 
-// MOVE TO BACKEND (replace with real auth in Block 10): the 403 check must be
-// enforced by a real server-side authorization layer, not only in the UI.
-function canViewOrder(order: Order, user: User): boolean {
-  if (user.role === "reviewer") {
-    return true;
-  }
-
-  return user.role === "buyer"
-    ? order.buyerId === user.id
-    : order.sellerId === user.id;
-}
-
 export async function GET(
   _request: Request,
   context: OrderRouteContext,
 ) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -39,6 +27,10 @@ export async function GET(
   const order = await demoStore.getOrder(id);
 
   if (!order) {
+    return Response.json({ error: "Order not found." }, { status: 404 });
+  }
+
+  if (order.realm !== user.realm) {
     return Response.json({ error: "Order not found." }, { status: 404 });
   }
 
@@ -61,7 +53,7 @@ export async function PATCH(
   request: Request,
   context: OrderRouteContext,
 ) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -99,7 +91,7 @@ export async function PATCH(
     );
   }
 
-  if (order.sellerId !== user.id) {
+  if (order.realm !== user.realm || order.sellerId !== user.id) {
     return Response.json(
       {
         error:
@@ -156,7 +148,10 @@ export async function PATCH(
   }
 
   const buyer = (await demoStore.getUsers()).find(
-    (item) => item.id === validation.value.buyerId && item.role === "buyer",
+    (item) =>
+      item.id === validation.value.buyerId &&
+      item.role === "buyer" &&
+      item.realm === user.realm,
   );
 
   if (!buyer) {

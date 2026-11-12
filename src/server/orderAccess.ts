@@ -1,6 +1,10 @@
 import type { Order, User } from "@/types";
 
 export function canViewOrder(order: Order, user: User): boolean {
+  if (order.realm !== user.realm) {
+    return false;
+  }
+
   if (user.role === "reviewer") {
     return true;
   }

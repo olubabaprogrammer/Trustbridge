@@ -1,4 +1,4 @@
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import { demoStore } from "@/server/store";
 import { isDisputeVisible } from "@/server/disputes";
 
@@ -10,7 +10,7 @@ export async function GET(
   _request: Request,
   context: DisputeRouteContext,
 ) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(

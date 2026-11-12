@@ -1,27 +1,19 @@
 import { validateOrderAgreementDraft } from "@/domain/orderAgreement";
 import { readTimeZone } from "@/lib/dateOnly";
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import { buildDraftOrder } from "@/server/orderDrafts";
+import { canViewOrder } from "@/server/orderAccess";
 import { demoStore } from "@/server/store";
-import type { Order, User } from "@/types";
+import type { Order } from "@/types";
 
-// MOVE TO BACKEND (replace with real auth in Block 10): visibility is decided
-// here from the demo cookie. Never move this filtering into the browser.
-function getVisibleOrders(orders: Order[], user: User): Order[] {
-  const visible =
-    user.role === "reviewer"
-      ? orders
-      : orders.filter((order) =>
-          user.role === "buyer"
-            ? order.buyerId === user.id
-            : order.sellerId === user.id,
-        );
+function getVisibleOrders(orders: Order[], user: Parameters<typeof canViewOrder>[1]): Order[] {
+  const visible = orders.filter((order) => canViewOrder(order, user));
 
   return [...visible].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function GET() {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -36,7 +28,7 @@ export async function GET() {
 // MOVE TO BACKEND (replace with real auth in Block 10): the seller identity
 // comes from the demo cookie. Re-validate every field on the server.
 export async function POST(request: Request) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -106,7 +98,10 @@ export async function POST(request: Request) {
   }
 
   const buyer = (await demoStore.getUsers()).find(
-    (item) => item.id === validation.value.buyerId && item.role === "buyer",
+    (item) =>
+      item.id === validation.value.buyerId &&
+      item.role === "buyer" &&
+      item.realm === user.realm,
   );
 
   if (!buyer) {

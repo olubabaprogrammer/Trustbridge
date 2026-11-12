@@ -41,11 +41,8 @@ export async function getDisputesByOrderId(orderId: string): Promise<Dispute[]> 
 }
 
 export async function getDisputesForUser(user: User): Promise<Dispute[]> {
-  const orders = (await demoStore.getOrders()).filter(
-    (order) =>
-      user.role === "reviewer" ||
-      order.buyerId === user.id ||
-      order.sellerId === user.id,
+  const orders = (await demoStore.getOrders()).filter((order) =>
+    canViewOrder(order, user),
   );
   const visibleOrderIds = new Set(orders.map((order) => order.id));
   const disputes = await demoStore.getDisputes();

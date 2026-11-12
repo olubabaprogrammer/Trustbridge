@@ -1,4 +1,4 @@
-import { getDemoUser } from "@/lib/demoSession";
+import { getSessionUser } from "@/lib/session";
 import { paymentProvider } from "@/server/payments";
 import { createSimulatedFundingEvent } from "@/server/payments/simulatedProvider";
 import { demoStore } from "@/server/store";
@@ -8,7 +8,7 @@ import type { PaymentEventStatus } from "@/types";
 // in for the payment provider. It authenticates the demo buyer, builds a signed
 // event, and delivers it to the same handler used by the provider webhook.
 export async function POST(request: Request) {
-  const user = await getDemoUser();
+  const user = await getSessionUser();
 
   if (!user) {
     return Response.json(
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
 
   const order = await demoStore.getOrder(payment.orderId);
 
-  if (!order) {
+  if (!order || order.realm !== user.realm) {
     return Response.json({ error: "Order not found." }, { status: 404 });
   }
 
