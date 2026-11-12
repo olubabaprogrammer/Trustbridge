@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Order, PaymentRecord, User } from "@/types";
+import type { Dispute, Order, PaymentRecord, User } from "@/types";
 
 const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
 
@@ -461,6 +461,134 @@ describe("Stage 1 transaction rollbacks", () => {
     expect(response.status).toBe(400);
     expect(await demoStore.getDisputesByOrderId(ORDER_ID)).toHaveLength(0);
     expect((await demoStore.getOrder(ORDER_ID))?.status).toBe("in_progress");
+  });
+
+  it("rechecks the open-dispute guard inside the transaction and writes nothing", async () => {
+    auth.getDemoUser.mockResolvedValue(buyer);
+    const originalTransaction = demoStore.transaction.bind(demoStore);
+    let injected = false;
+
+    vi.spyOn(demoStore, "transaction").mockImplementation(async (work) => {
+      if (!injected) {
+        injected = true;
+        const raceDispute: Dispute = {
+          id: "dis_race_open",
+          orderId: ORDER_ID,
+          milestoneId: null,
+          raisedBy: buyer.id,
+          assignedReviewerId: null,
+          reasonCategory: "work_not_delivered",
+          description: "A competing dispute won the race.",
+          status: "open",
+          responseDeadlineAt: "2026-11-20T12:00:00.000Z",
+          heldAtOpeningKobo: 0,
+          evidence: [],
+          decision: null,
+          outcome: null,
+          version: 1,
+          createdAt: "2026-11-08T12:00:00.000Z",
+          updatedAt: "2026-11-08T12:00:00.000Z",
+          resolvedAt: null,
+        };
+
+        await demoStore.createDispute(raceDispute);
+      }
+
+      return originalTransaction(work);
+    });
+
+    const response = await openDisputeRoute(
+      new Request(`http://localhost/api/orders/${ORDER_ID}/disputes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reasonCategory: "work_not_delivered",
+          description: "The work was not delivered.",
+        }),
+      }),
+      context(ORDER_ID),
+    );
+
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { code: string }).code).toBe(
+      "DISPUTE_ALREADY_OPEN",
+    );
+    expect(await demoStore.getDisputesByOrderId(ORDER_ID)).toEqual([
+      expect.objectContaining({ id: "dis_race_open" }),
+    ]);
+    expect((await demoStore.getOrder(ORDER_ID))?.status).toBe("in_progress");
+    expect(
+      (await demoStore.getOrder(ORDER_ID))?.auditLog?.some(
+        (entry) => entry.event === "open_dispute",
+      ),
+    ).toBe(false);
+  });
+
+  it("rechecks the dispute limit inside the transaction and writes nothing", async () => {
+    auth.getDemoUser.mockResolvedValue(buyer);
+    const originalTransaction = demoStore.transaction.bind(demoStore);
+    let injected = false;
+
+    vi.spyOn(demoStore, "transaction").mockImplementation(async (work) => {
+      if (!injected) {
+        injected = true;
+
+        for (const [index, status] of (
+          ["resolved_buyer", "resolved_seller", "withdrawn"] as const
+        ).entries()) {
+          await demoStore.createDispute({
+            id: `dis_limit_${index + 1}`,
+            orderId: ORDER_ID,
+            milestoneId: null,
+            raisedBy: buyer.id,
+            assignedReviewerId: null,
+            reasonCategory: "work_not_delivered",
+            description: "An earlier dispute.",
+            status,
+            responseDeadlineAt: "2026-11-20T12:00:00.000Z",
+            heldAtOpeningKobo: 0,
+            evidence: [],
+            decision: null,
+            outcome:
+              status === "withdrawn"
+                ? "withdrawn"
+                : status === "resolved_buyer"
+                  ? "buyer_upheld"
+                  : "seller_upheld",
+            version: 1,
+            createdAt: "2026-11-08T12:00:00.000Z",
+            updatedAt: "2026-11-08T12:00:00.000Z",
+            resolvedAt: "2026-11-09T12:00:00.000Z",
+          });
+        }
+      }
+
+      return originalTransaction(work);
+    });
+
+    const response = await openDisputeRoute(
+      new Request(`http://localhost/api/orders/${ORDER_ID}/disputes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reasonCategory: "work_not_delivered",
+          description: "The work was not delivered.",
+        }),
+      }),
+      context(ORDER_ID),
+    );
+
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { code: string }).code).toBe(
+      "DISPUTE_LIMIT_REACHED",
+    );
+    expect(await demoStore.getDisputesByOrderId(ORDER_ID)).toHaveLength(3);
+    expect((await demoStore.getOrder(ORDER_ID))?.status).toBe("in_progress");
+    expect(
+      (await demoStore.getOrder(ORDER_ID))?.auditLog?.some(
+        (entry) => entry.event === "open_dispute",
+      ),
+    ).toBe(false);
   });
 
   it("taking a dispute rolls back when its order audit entry cannot be saved", async () => {
