@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -38,6 +38,7 @@ const buyer = {
   id: "usr_buyer_chiamaka",
   role: "buyer",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2026-11-06T12:00:00.000Z",
 };
 
@@ -45,6 +46,7 @@ const seller = {
   id: "usr_seller_amara",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2026-11-06T12:00:00.000Z",
 };
 
@@ -52,6 +54,7 @@ const reviewer = {
   id: "usr_reviewer_kemi",
   role: "reviewer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-11-06T12:00:00.000Z",
 };
 
@@ -59,6 +62,7 @@ const unrelatedBuyer = {
   id: "usr_buyer_david",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-11-06T12:00:00.000Z",
 };
 
@@ -75,7 +79,7 @@ function jsonRequest(path: string, body: unknown): Request {
 }
 
 async function openDispute(): Promise<string> {
-  auth.getDemoUser.mockResolvedValue(buyer);
+  auth.getSessionUser.mockResolvedValue(buyer);
   const response = await openDisputeRoute(
     jsonRequest(`/api/orders/${ORDER_ID}/disputes`, {
       reasonCategory: "work_not_delivered",
@@ -91,7 +95,7 @@ async function openDispute(): Promise<string> {
 }
 
 async function addSellerEvidence(disputeId: string): Promise<void> {
-  auth.getDemoUser.mockResolvedValue(seller);
+  auth.getSessionUser.mockResolvedValue(seller);
   const response = await evidenceRoute(
     jsonRequest(`/api/disputes/${disputeId}/evidence`, {
       description: "The seller's account.",
@@ -103,7 +107,7 @@ async function addSellerEvidence(disputeId: string): Promise<void> {
 }
 
 async function takeCase(disputeId: string): Promise<void> {
-  auth.getDemoUser.mockResolvedValue(reviewer);
+  auth.getSessionUser.mockResolvedValue(reviewer);
   const response = await takeRoute(
     new Request(`http://localhost/api/disputes/${disputeId}/take`, {
       method: "POST",
@@ -118,7 +122,7 @@ async function decide(
   disputeId: string,
   body: Record<string, unknown>,
 ) {
-  auth.getDemoUser.mockResolvedValue(reviewer);
+  auth.getSessionUser.mockResolvedValue(reviewer);
   return decideRoute(
     jsonRequest(`/api/disputes/${disputeId}/decide`, body),
     context(disputeId),
@@ -135,7 +139,7 @@ async function readyCase(): Promise<string> {
 
 beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  auth.getDemoUser.mockReset();
+  auth.getSessionUser.mockReset();
   await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
@@ -210,7 +214,7 @@ describe("Block 7 break-it: actors and access", () => {
   it("rejects a buyer and a seller attempting the decision", async () => {
     const disputeId = await readyCase();
 
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     const buyerAttempt = await decideRoute(
       jsonRequest(`/api/disputes/${disputeId}/decide`, {
         action: "refund",
@@ -220,7 +224,7 @@ describe("Block 7 break-it: actors and access", () => {
       context(disputeId),
     );
 
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
     const sellerAttempt = await decideRoute(
       jsonRequest(`/api/disputes/${disputeId}/decide`, {
         action: "refund",
@@ -262,7 +266,7 @@ describe("Block 7 break-it: actors and access", () => {
   });
 
   it("rejects an unrelated user opening a dispute", async () => {
-    auth.getDemoUser.mockResolvedValue(unrelatedBuyer);
+    auth.getSessionUser.mockResolvedValue(unrelatedBuyer);
 
     const response = await openDisputeRoute(
       jsonRequest(`/api/orders/${ORDER_ID}/disputes`, {
@@ -283,7 +287,7 @@ describe("Block 7 break-it: dispute lifecycle", () => {
   it("rejects a second open dispute on the same order", async () => {
     await openDispute();
 
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     const second = await openDisputeRoute(
       jsonRequest(`/api/orders/${ORDER_ID}/disputes`, {
         reasonCategory: "work_not_as_agreed",
@@ -301,7 +305,7 @@ describe("Block 7 break-it: dispute lifecycle", () => {
   it("rejects approving a milestone during a dispute", async () => {
     await openDispute();
 
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     const response = await actionRoute(
       jsonRequest(`/api/orders/${ORDER_ID}/actions`, {
         type: "approve_milestone",
@@ -331,10 +335,11 @@ describe("Block 7 break-it: dispute lifecycle", () => {
       order.version,
     );
 
-    auth.getDemoUser.mockResolvedValue({
+    auth.getSessionUser.mockResolvedValue({
       id: "usr_buyer_david",
       role: "buyer",
       businessId: null,
+      realm: "demo",
       createdAt: "2026-11-06T12:00:00.000Z",
     });
     const response = await actionRoute(

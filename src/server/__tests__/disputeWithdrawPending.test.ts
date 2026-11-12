@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Dispute, Order } from "@/types";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -39,11 +39,12 @@ function withdrawContext(): { params: Promise<{ id: string }> } {
 }
 
 beforeEach(async () => {
-  auth.getDemoUser.mockReset();
-  auth.getDemoUser.mockResolvedValue({
+  auth.getSessionUser.mockReset();
+  auth.getSessionUser.mockResolvedValue({
     id: "usr_buyer_chiamaka",
     role: "buyer",
     businessId: "biz_amara",
+    realm: "demo",
     createdAt: "2026-11-06T12:00:00.000Z",
   });
   await demoStore.reset("2026-11-06T12:00:00.000Z");

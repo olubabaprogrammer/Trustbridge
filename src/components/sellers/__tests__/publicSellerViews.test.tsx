@@ -53,6 +53,7 @@ function profile({
 } = {}): PublicSellerProfile {
   return {
     businessId,
+    realm: "demo",
     businessName,
     category: "fashion",
     location: "Lagos, Nigeria",

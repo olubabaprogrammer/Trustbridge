@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -36,6 +36,7 @@ const buyer = {
   id: "usr_buyer_chiamaka",
   role: "buyer",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2026-11-06T12:00:00.000Z",
 };
 
@@ -43,6 +44,7 @@ const seller = {
   id: "usr_seller_amara",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2026-11-06T12:00:00.000Z",
 };
 
@@ -50,6 +52,7 @@ const reviewer = {
   id: "usr_reviewer_kemi",
   role: "reviewer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-11-06T12:00:00.000Z",
 };
 
@@ -87,7 +90,7 @@ async function addEvidence(
   user: typeof buyer,
   description: string,
 ): Promise<void> {
-  auth.getDemoUser.mockResolvedValue(user);
+  auth.getSessionUser.mockResolvedValue(user);
   const response = await evidenceRoute(
     jsonRequest(`/api/disputes/${disputeId}/evidence`, { description }),
     context(disputeId),
@@ -97,7 +100,7 @@ async function addEvidence(
 }
 
 async function takeCase(disputeId: string): Promise<void> {
-  auth.getDemoUser.mockResolvedValue(reviewer);
+  auth.getSessionUser.mockResolvedValue(reviewer);
   const response = await takeRoute(
     new Request(`http://localhost/api/disputes/${disputeId}/take`, {
       method: "POST",
@@ -112,7 +115,7 @@ async function decide(
   disputeId: string,
   body: Record<string, unknown>,
 ) {
-  auth.getDemoUser.mockResolvedValue(reviewer);
+  auth.getSessionUser.mockResolvedValue(reviewer);
   const response = await decideRoute(
     jsonRequest(`/api/disputes/${disputeId}/decide`, body),
     context(disputeId),
@@ -123,13 +126,13 @@ async function decide(
 
 beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
-  auth.getDemoUser.mockReset();
+  auth.getSessionUser.mockReset();
   await demoStore.reset("2026-11-06T12:00:00.000Z");
 });
 
 describe("Block 7 journey: buyer opens and the reviewer releases", () => {
   it("completes the order and balances the ledger after both sides add evidence", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     const disputeId = await openDispute();
 
     await addEvidence(disputeId, buyer, "The buyer's account of the work.");
@@ -168,7 +171,7 @@ describe("Block 7 journey: buyer opens and the reviewer releases", () => {
 
 describe("Block 7 journey: seller opens and the reviewer refunds", () => {
   it("cancels the order and keeps the earlier release, refund and zero held", async () => {
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
     const disputeId = await openDispute({
       reasonCategory: "buyer_unresponsive",
       description: "The buyer did not respond to the final fitting.",
@@ -207,7 +210,7 @@ describe("Block 7 journey: seller opens and the reviewer refunds", () => {
 
 describe("Block 7 journey: split that adds up exactly", () => {
   it("releases and refunds the held balance across two legs", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     const disputeId = await openDispute();
 
     await addEvidence(disputeId, seller, "The seller's account.");
@@ -247,7 +250,7 @@ describe("Block 7 journey: split that adds up exactly", () => {
 
 describe("Block 7 access proof", () => {
   it("lists a dispute only for its parties and reviewers", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     const disputeId = await openDispute();
 
     const buyerList = (await (
@@ -255,10 +258,11 @@ describe("Block 7 access proof", () => {
     ).json()) as Array<{ id: string }>;
     expect(buyerList.map((item) => item.id)).toContain(disputeId);
 
-    auth.getDemoUser.mockResolvedValue({
+    auth.getSessionUser.mockResolvedValue({
       id: "usr_buyer_david",
       role: "buyer",
       businessId: null,
+      realm: "demo",
       createdAt: "2026-11-06T12:00:00.000Z",
     });
     const unrelatedList = (await (
@@ -266,7 +270,7 @@ describe("Block 7 access proof", () => {
     ).json()) as Array<{ id: string }>;
     expect(unrelatedList.map((item) => item.id)).not.toContain(disputeId);
 
-    auth.getDemoUser.mockResolvedValue(reviewer);
+    auth.getSessionUser.mockResolvedValue(reviewer);
     const reviewerList = (await (
       await listDisputesRoute()
     ).json()) as Array<{ id: string }>;
@@ -274,13 +278,14 @@ describe("Block 7 access proof", () => {
   });
 
   it("hides the dispute from an unrelated user", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
     const disputeId = await openDispute();
 
-    auth.getDemoUser.mockResolvedValue({
+    auth.getSessionUser.mockResolvedValue({
       id: "usr_buyer_david",
       role: "buyer",
       businessId: null,
+      realm: "demo",
       createdAt: "2026-11-06T12:00:00.000Z",
     });
 

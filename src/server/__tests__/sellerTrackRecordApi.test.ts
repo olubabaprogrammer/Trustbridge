@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { User } from "@/types";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -34,6 +34,7 @@ const seller: User = {
   email: "amara@amarathreads.example",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
@@ -43,6 +44,7 @@ const buyer: User = {
   email: "chiamaka.eze@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 
@@ -52,6 +54,7 @@ const reviewer: User = {
   email: "kemi@trustbridge.example",
   role: "reviewer",
   businessId: null,
+  realm: "demo",
   createdAt: "2025-07-01T07:00:00.000Z",
 };
 
@@ -64,7 +67,7 @@ function request(query = "") {
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(NOW));
-  auth.getDemoUser.mockReset();
+  auth.getSessionUser.mockReset();
   await demoStore.reset(NOW);
 });
 
@@ -74,7 +77,7 @@ afterEach(async () => {
 
 describe("GET /api/seller/track-record", () => {
   it("returns 401 for an anonymous request", async () => {
-    auth.getDemoUser.mockResolvedValue(null);
+    auth.getSessionUser.mockResolvedValue(null);
 
     const response = await getTrackRecord(request());
 
@@ -82,7 +85,7 @@ describe("GET /api/seller/track-record", () => {
   });
 
   it("returns 403 for a buyer", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const response = await getTrackRecord(request());
 
@@ -90,7 +93,7 @@ describe("GET /api/seller/track-record", () => {
   });
 
   it("returns the seller's own events with reasons and order details", async () => {
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
 
     const response = await getTrackRecord(request());
     const body = (await response.json()) as SellerTrackRecord;
@@ -126,7 +129,7 @@ describe("GET /api/seller/track-record", () => {
   });
 
   it("returns 403 when a seller asks for another seller", async () => {
-    auth.getDemoUser.mockResolvedValue(seller);
+    auth.getSessionUser.mockResolvedValue(seller);
 
     const response = await getTrackRecord(
       request("?sellerId=usr_seller_tunde"),
@@ -136,7 +139,7 @@ describe("GET /api/seller/track-record", () => {
   });
 
   it("lets a reviewer read a given seller's record", async () => {
-    auth.getDemoUser.mockResolvedValue(reviewer);
+    auth.getSessionUser.mockResolvedValue(reviewer);
 
     const response = await getTrackRecord(
       request("?sellerId=usr_seller_amara"),
@@ -152,7 +155,7 @@ describe("GET /api/seller/track-record", () => {
   });
 
   it("requires a seller id from a reviewer", async () => {
-    auth.getDemoUser.mockResolvedValue(reviewer);
+    auth.getSessionUser.mockResolvedValue(reviewer);
 
     const response = await getTrackRecord(request());
 
@@ -163,7 +166,7 @@ describe("GET /api/seller/track-record", () => {
   });
 
   it("returns 404 for an unknown seller", async () => {
-    auth.getDemoUser.mockResolvedValue(reviewer);
+    auth.getSessionUser.mockResolvedValue(reviewer);
 
     const response = await getTrackRecord(
       request("?sellerId=usr_seller_missing"),

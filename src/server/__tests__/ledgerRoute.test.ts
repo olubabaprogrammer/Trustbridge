@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OrderPaymentLedger, User } from "@/types";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -31,6 +31,7 @@ const buyer: User = {
   email: "chiamaka.eze@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 
@@ -40,6 +41,7 @@ const otherSeller: User = {
   email: "tunde@tundestudio.example",
   role: "seller",
   businessId: "biz_tunde",
+  realm: "demo",
   createdAt: "2025-08-19T10:00:00.000Z",
 };
 
@@ -49,6 +51,7 @@ const reviewer: User = {
   email: "kemi@trustbridge.example",
   role: "reviewer",
   businessId: null,
+  realm: "demo",
   createdAt: "2025-09-01T09:00:00.000Z",
 };
 
@@ -66,7 +69,7 @@ afterEach(async () => {
 
 describe("GET /api/payments/ledger", () => {
   it("returns 401 without a demo session", async () => {
-    auth.getDemoUser.mockResolvedValue(null);
+    auth.getSessionUser.mockResolvedValue(null);
 
     const response = await getLedgerRoute(request("?orderId=ord_1003"));
 
@@ -74,7 +77,7 @@ describe("GET /api/payments/ledger", () => {
   });
 
   it("returns 400 without an order id", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const response = await getLedgerRoute(request());
 
@@ -85,7 +88,7 @@ describe("GET /api/payments/ledger", () => {
   });
 
   it("returns 404 for an unknown order", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const response = await getLedgerRoute(request("?orderId=ord_missing"));
 
@@ -93,7 +96,7 @@ describe("GET /api/payments/ledger", () => {
   });
 
   it("returns 403 for a user who is not a party", async () => {
-    auth.getDemoUser.mockResolvedValue(otherSeller);
+    auth.getSessionUser.mockResolvedValue(otherSeller);
 
     const response = await getLedgerRoute(request("?orderId=ord_1003"));
 
@@ -101,7 +104,7 @@ describe("GET /api/payments/ledger", () => {
   });
 
   it("returns ledger totals and entries for a party", async () => {
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const response = await getLedgerRoute(request("?orderId=ord_1003"));
     const body = (await response.json()) as OrderPaymentLedger;
@@ -119,7 +122,7 @@ describe("GET /api/payments/ledger", () => {
   });
 
   it("lets a reviewer read any order ledger", async () => {
-    auth.getDemoUser.mockResolvedValue(reviewer);
+    auth.getSessionUser.mockResolvedValue(reviewer);
 
     const response = await getLedgerRoute(request("?orderId=ord_1005"));
     const body = (await response.json()) as OrderPaymentLedger;

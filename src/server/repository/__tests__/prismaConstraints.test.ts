@@ -35,6 +35,7 @@ function makeOrder(
     totalAmountKobo,
     currency: "NGN",
     status: "draft",
+    realm: "demo",
     version: 1,
     createdAt: ISO,
     updatedAt: ISO,

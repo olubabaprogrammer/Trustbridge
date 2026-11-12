@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -37,11 +37,12 @@ function simulateRequest(body: unknown): Request {
 beforeEach(async () => {
   vi.stubEnv("PAYMENT_WEBHOOK_SECRET", TEST_SECRET);
   await demoStore.reset("2026-11-06T12:00:00.000Z");
-  auth.getDemoUser.mockReset();
-  auth.getDemoUser.mockResolvedValue({
+  auth.getSessionUser.mockReset();
+  auth.getSessionUser.mockResolvedValue({
     id: "usr_buyer_david",
     role: "buyer",
     businessId: null,
+    realm: "demo",
     createdAt: "2026-11-06T12:00:00.000Z",
   });
 });

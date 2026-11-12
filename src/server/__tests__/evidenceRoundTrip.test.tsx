@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Order, User } from "@/types";
 
-const auth = vi.hoisted(() => ({ getDemoUser: vi.fn() }));
+const auth = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: auth.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: auth.getSessionUser }));
 
 vi.mock("@/server/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/store")>();
@@ -62,6 +62,7 @@ const seller: User = {
   email: "amara@amarathreads.example",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
@@ -71,6 +72,7 @@ const buyer: User = {
   email: "chiamaka.eze@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 
@@ -80,6 +82,7 @@ const unrelatedSeller: User = {
   email: "tunde@tundestudio.example",
   role: "seller",
   businessId: "biz_tunde",
+  realm: "demo",
   createdAt: "2025-08-19T10:00:00.000Z",
 };
 
@@ -188,7 +191,7 @@ const fetchMock = vi.fn(
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  auth.getDemoUser.mockResolvedValue(seller);
+  auth.getSessionUser.mockResolvedValue(seller);
   await demoStore.reset("2026-11-06T12:00:00.000Z");
   await makeMilestonePending();
   vi.stubGlobal("fetch", fetchMock);
@@ -245,7 +248,7 @@ describe("evidence round trip", () => {
   it("lets the buyer on the order see the evidence", async () => {
     await submitEvidence();
 
-    auth.getDemoUser.mockResolvedValue(buyer);
+    auth.getSessionUser.mockResolvedValue(buyer);
 
     const response = await getEvidence();
     const body = (await response.json()) as Array<{ description: string }>;
@@ -256,7 +259,7 @@ describe("evidence round trip", () => {
   });
 
   it("returns 403 for an unrelated user", async () => {
-    auth.getDemoUser.mockResolvedValue(unrelatedSeller);
+    auth.getSessionUser.mockResolvedValue(unrelatedSeller);
 
     const response = await getEvidence();
 

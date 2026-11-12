@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Order, PaymentRecord, User } from "@/types";
 
 const mocks = vi.hoisted(() => ({
-  getDemoUser: vi.fn(),
+  getSessionUser: vi.fn(),
   store: {
     getOrders: vi.fn(),
     getOrder: vi.fn(),
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/demoSession", () => ({ getDemoUser: mocks.getDemoUser }));
+vi.mock("@/lib/session", () => ({ getSessionUser: mocks.getSessionUser }));
 vi.mock("@/server/store", () => ({ demoStore: mocks.store }));
 
 import { GET as getPaymentsRoute } from "@/app/api/payments/route";
@@ -24,6 +24,7 @@ const buyer: User = {
   email: "chiamaka.eze@example.com",
   role: "buyer",
   businessId: null,
+  realm: "demo",
   createdAt: "2026-01-14T14:20:00.000Z",
 };
 
@@ -33,6 +34,7 @@ const seller: User = {
   email: "amara@amarathreads.example",
   role: "seller",
   businessId: "biz_amara",
+  realm: "demo",
   createdAt: "2025-11-03T08:30:00.000Z",
 };
 
@@ -42,6 +44,7 @@ const otherSeller: User = {
   email: "tunde@tundestudio.example",
   role: "seller",
   businessId: "biz_tunde",
+  realm: "demo",
   createdAt: "2025-08-19T10:00:00.000Z",
 };
 
@@ -51,6 +54,7 @@ const reviewer: User = {
   email: "kemi@trustbridge.example",
   role: "reviewer",
   businessId: null,
+  realm: "demo",
   createdAt: "2025-09-01T09:00:00.000Z",
 };
 
@@ -67,6 +71,7 @@ const order1003: Order = {
   currency: "NGN",
   status: "in_progress",
   version: 1,
+  realm: "demo",
   createdAt: "2026-10-10T13:10:00.000Z",
   updatedAt: "2026-11-04T18:25:00.000Z",
   agreement: null,
@@ -119,7 +124,7 @@ beforeEach(async () => {
 
 describe("GET /api/payments", () => {
   it("returns 401 without a demo session", async () => {
-    mocks.getDemoUser.mockResolvedValue(null);
+    mocks.getSessionUser.mockResolvedValue(null);
 
     const response = await getPaymentsRoute(
       request("http://test/api/payments"),
@@ -129,7 +134,7 @@ describe("GET /api/payments", () => {
   });
 
   it("returns the payments for a visible order", async () => {
-    mocks.getDemoUser.mockResolvedValue(seller);
+    mocks.getSessionUser.mockResolvedValue(seller);
     mocks.store.getOrder.mockReturnValue(order1003);
     mocks.store.getPayments.mockReturnValue([payment1003, payment1002]);
 
@@ -142,7 +147,7 @@ describe("GET /api/payments", () => {
   });
 
   it("returns 403 when the user is not a party to the order", async () => {
-    mocks.getDemoUser.mockResolvedValue(otherSeller);
+    mocks.getSessionUser.mockResolvedValue(otherSeller);
     mocks.store.getOrder.mockReturnValue(order1003);
 
     const response = await getPaymentsRoute(
@@ -153,7 +158,7 @@ describe("GET /api/payments", () => {
   });
 
   it("returns 404 when the order does not exist", async () => {
-    mocks.getDemoUser.mockResolvedValue(seller);
+    mocks.getSessionUser.mockResolvedValue(seller);
 
     const response = await getPaymentsRoute(
       request("http://test/api/payments?orderId=ord_missing"),
@@ -163,7 +168,7 @@ describe("GET /api/payments", () => {
   });
 
   it("filters payments by visibility when no orderId is given", async () => {
-    mocks.getDemoUser.mockResolvedValue(seller);
+    mocks.getSessionUser.mockResolvedValue(seller);
     mocks.store.getOrders.mockReturnValue([order1003, order1002]);
     mocks.store.getPayments.mockReturnValue([payment1003, payment1002]);
 
@@ -176,7 +181,7 @@ describe("GET /api/payments", () => {
   });
 
   it("lets a reviewer see every payment", async () => {
-    mocks.getDemoUser.mockResolvedValue(reviewer);
+    mocks.getSessionUser.mockResolvedValue(reviewer);
     mocks.store.getOrders.mockReturnValue([order1003, order1002]);
     mocks.store.getPayments.mockReturnValue([payment1003, payment1002]);
 
@@ -197,7 +202,7 @@ describe("GET /api/payments/[id]", () => {
   }
 
   it("returns 401 without a demo session", async () => {
-    mocks.getDemoUser.mockResolvedValue(null);
+    mocks.getSessionUser.mockResolvedValue(null);
 
     const response = await call("pay_1003");
 
@@ -205,7 +210,7 @@ describe("GET /api/payments/[id]", () => {
   });
 
   it("returns 404 when the payment does not exist", async () => {
-    mocks.getDemoUser.mockResolvedValue(seller);
+    mocks.getSessionUser.mockResolvedValue(seller);
 
     const response = await call("pay_missing");
 
@@ -213,7 +218,7 @@ describe("GET /api/payments/[id]", () => {
   });
 
   it("returns 403 when the user is not a party to the order", async () => {
-    mocks.getDemoUser.mockResolvedValue(otherSeller);
+    mocks.getSessionUser.mockResolvedValue(otherSeller);
     mocks.store.getPayments.mockReturnValue([payment1003]);
     mocks.store.getOrder.mockReturnValue(order1003);
 
@@ -223,7 +228,7 @@ describe("GET /api/payments/[id]", () => {
   });
 
   it("returns the payment for a party", async () => {
-    mocks.getDemoUser.mockResolvedValue(seller);
+    mocks.getSessionUser.mockResolvedValue(seller);
     mocks.store.getPayments.mockReturnValue([payment1003]);
     mocks.store.getOrder.mockReturnValue(order1003);
 
@@ -234,7 +239,7 @@ describe("GET /api/payments/[id]", () => {
   });
 
   it("lets a reviewer see the payment", async () => {
-    mocks.getDemoUser.mockResolvedValue(reviewer);
+    mocks.getSessionUser.mockResolvedValue(reviewer);
     mocks.store.getPayments.mockReturnValue([payment1003]);
     mocks.store.getOrder.mockReturnValue(order1003);
 
@@ -253,7 +258,7 @@ describe("POST /api/orders/[id]/fund", () => {
   }
 
   it("returns the created payment directly", async () => {
-    mocks.getDemoUser.mockResolvedValue({
+    mocks.getSessionUser.mockResolvedValue({
       ...buyer,
       id: order1002.buyerId,
     });
@@ -275,7 +280,7 @@ describe("POST /api/orders/[id]/fund", () => {
   });
 
   it("reuses an existing pending funding payment instead of creating another", async () => {
-    mocks.getDemoUser.mockResolvedValue({
+    mocks.getSessionUser.mockResolvedValue({
       ...buyer,
       id: order1002.buyerId,
     });
