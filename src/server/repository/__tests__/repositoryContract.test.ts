@@ -181,6 +181,68 @@ describe.each(implementations)("$name repository contract", ({ create }) => {
     });
   });
 
+  it("rolls back the order, agreement, milestones and audit entry when creation fails", async () => {
+    const repo = await setup();
+
+    function atomicOrder(id: string, reference: string): Order {
+      return makeOrder({
+        id,
+        reference,
+        agreement: {
+          id: `agr_${id}`,
+          orderId: id,
+          acceptanceCriteria: "Accepted.",
+          cancellationTerms: "Cancel before funding.",
+          refundTerms: "Unapproved milestones are refunded.",
+          deliveryDeadline: "2026-12-01T00:00:00.000Z",
+          createdBySellerAt: "2026-10-01T00:00:00.000Z",
+          acceptedByBuyerAt: null,
+          milestones: [
+            {
+              id: `ms_${id}`,
+              agreementId: `agr_${id}`,
+              orderId: id,
+              position: 1,
+              title: "Only milestone",
+              description: "Only milestone",
+              amountKobo: 100_000,
+              dueDate: "2026-11-15T00:00:00.000Z",
+              status: "pending",
+              submittedAt: null,
+              approvedAt: null,
+            },
+          ],
+        },
+        auditLog: [
+          {
+            id: "aud_atomic_shared",
+            orderId: id,
+            actorId: "usr_seller",
+            actorRole: "seller",
+            action: "order.created",
+            event: "send_agreement",
+            description: "Created.",
+            milestoneId: null,
+            fromStatus: null,
+            toStatus: "awaiting_acceptance",
+            createdAt: "2026-10-01T00:00:00.000Z",
+          },
+        ],
+      });
+    }
+
+    await repo.createOrder(atomicOrder("ord_atomic_1", "TB-ATOMIC-1"));
+
+    await expect(
+      repo.createOrder(atomicOrder("ord_atomic_2", "TB-ATOMIC-2")),
+    ).rejects.toThrow();
+
+    expect(await repo.getOrder("ord_atomic_2")).toBeNull();
+    expect(
+      (await repo.getOrders()).some((order) => order.id === "ord_atomic_2"),
+    ).toBe(false);
+  });
+
   it("rejects updates to missing records with a typed not-found error", async () => {
     const repo = await setup();
 

@@ -1,5 +1,6 @@
 import { demoStore } from "@/server/store";
 import { getOrderPaymentLedger, paymentProvider } from "@/server/payments";
+import { createPaymentLedger } from "@/server/payments/ledger";
 import { recordDisputeOutcome } from "@/server/sellerTrust";
 import { transition, type TransitionActor } from "@/domain/orderStateMachine";
 import { canViewOrder } from "@/server/orderAccess";
@@ -19,6 +20,16 @@ import type {
 export const DISPUTE_RESPONSE_WINDOW_DAYS = 7;
 
 export { DISPUTE_EVIDENCE_DISCLAIMER };
+
+class DisputeOperationAbort extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly guard?: string,
+  ) {
+    super(message);
+  }
+}
 
 export async function getDispute(id: string): Promise<Dispute | null> {
   return await demoStore.getDispute(id);
@@ -131,62 +142,119 @@ export async function openDispute({
     };
   }
 
-  const result = transition(
+  const preview = transition(
     order,
     { type: "open_dispute", reasonCategory, description },
     actor,
     now,
   );
 
-  if (!result.ok) {
+  if (!preview.ok) {
     return {
       ok: false,
-      code: result.error.code,
-      message: result.error.message,
-      guard: result.error.guard,
+      code: preview.error.code,
+      message: preview.error.message,
+      guard: preview.error.guard,
     };
   }
 
-  const existing = await demoStore.getDisputesByOrderId(orderId);
-  if (existing.length >= 3) {
+  try {
+    return await demoStore.transaction(async (tx) => {
+      const currentOrder = await tx.getOrder(orderId);
+
+      if (!currentOrder) {
+        throw new DisputeOperationAbort(
+          "ORDER_NOT_FOUND",
+          "Order not found.",
+        );
+      }
+
+      const currentDisputes = await tx.getDisputesByOrderId(orderId);
+
+      if (
+        currentDisputes.some(
+          (dispute) =>
+            dispute.status === "open" || dispute.status === "under_review",
+        )
+      ) {
+        throw new DisputeOperationAbort(
+          "DISPUTE_ALREADY_OPEN",
+          `Cannot open a dispute on order ${order.reference}: an open dispute already exists. Withdraw it or wait for the reviewer's decision.`,
+        );
+      }
+
+      if (currentDisputes.length >= 3) {
+        throw new DisputeOperationAbort(
+          "DISPUTE_LIMIT_REACHED",
+          "No more disputes can be opened on this order (3 of 3 used). Disputes that were withdrawn count toward this limit.",
+        );
+      }
+
+      const result = transition(
+        currentOrder,
+        { type: "open_dispute", reasonCategory, description },
+        actor,
+        now,
+      );
+
+      if (!result.ok) {
+        throw new DisputeOperationAbort(
+          result.error.code,
+          result.error.message,
+          result.error.guard,
+        );
+      }
+
+      const disputeId =
+        currentDisputes.length === 0
+          ? `dis_${orderId}`
+          : `dis_${orderId}_${currentDisputes.length + 1}`;
+      const dispute: Dispute = {
+        id: disputeId,
+        orderId: currentOrder.id,
+        milestoneId: null,
+        raisedBy: actor.id,
+        assignedReviewerId: null,
+        reasonCategory: reasonCategory as Dispute["reasonCategory"],
+        description,
+        status: "open",
+        responseDeadlineAt: new Date(
+          Date.parse(now) + DISPUTE_RESPONSE_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+        ).toISOString(),
+        heldAtOpeningKobo: (
+          await createPaymentLedger(tx).getSummary(currentOrder.id)
+        ).heldKobo,
+        evidence: [],
+        decision: null,
+        outcome: null,
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        resolvedAt: null,
+      };
+
+      const savedDispute = await tx.createDispute(dispute);
+      const savedOrder = await tx.updateOrder(result.order, currentOrder.version);
+
+      return { ok: true as const, dispute: savedDispute, order: savedOrder };
+    });
+  } catch (error) {
+    if (error instanceof DisputeOperationAbort) {
+      return {
+        ok: false,
+        code: error.code,
+        message: error.message,
+        guard: error.guard,
+      };
+    }
+
     return {
       ok: false,
-      code: "DISPUTE_LIMIT_REACHED",
+      code: "DISPUTE_SAVE_FAILED",
       message:
-        "No more disputes can be opened on this order (3 of 3 used). Disputes that were withdrawn count toward this limit.",
+        "The dispute and the order change could not be saved together. Nothing was saved; retry opening the dispute.",
     };
   }
-
-  const disputeId =
-    existing.length === 0
-      ? `dis_${orderId}`
-      : `dis_${orderId}_${existing.length + 1}`;
-  const dispute: Dispute = {
-    id: disputeId,
-    orderId: order.id,
-    milestoneId: null,
-    raisedBy: actor.id,
-    assignedReviewerId: null,
-    reasonCategory: reasonCategory as Dispute["reasonCategory"],
-    description,
-    status: "open",
-    responseDeadlineAt: new Date(
-      Date.parse(now) + DISPUTE_RESPONSE_WINDOW_DAYS * 24 * 60 * 60 * 1000,
-    ).toISOString(),
-    heldAtOpeningKobo: await getHeldKobo(order.id),
-    evidence: [],
-    decision: null,
-    outcome: null,
-    version: 1,
-    createdAt: now,
-    updatedAt: now,
-    resolvedAt: null,
-  };
-
-  const savedDispute = await demoStore.createDispute(dispute);
-  await demoStore.updateOrder(result.order, order.version);
-
-  return { ok: true, dispute: savedDispute, order: result.order };
 }
 
 export type SubmitEvidenceResult =
@@ -298,36 +366,79 @@ export async function takeDisputeCase({
     return { ok: false, code: "DISPUTE_NOT_OPEN", message: "Only an open dispute can be taken for review." };
   }
 
-  const updatedDispute: Dispute = {
-    ...dispute,
-    status: "under_review",
-    assignedReviewerId: reviewerId,
-    updatedAt: now,
-  };
+  try {
+    const saved = await demoStore.transaction(async (tx) => {
+      const currentDispute = await tx.getDispute(disputeId);
 
-  const saved = await demoStore.updateDispute(updatedDispute, dispute.version);
+      if (!currentDispute) {
+        throw new DisputeOperationAbort(
+          "DISPUTE_NOT_FOUND",
+          "Dispute not found.",
+        );
+      }
 
-  const order = await demoStore.getOrder(dispute.orderId);
-  const auditEntry = {
-    id: `aud_${dispute.orderId}_disputed_${now}`,
-    orderId: dispute.orderId,
-    actorId: reviewerId,
-    actorRole: "reviewer" as const,
-    action: "dispute.taken" as const,
-    event: "take_dispute_case" as const,
-    description: `Reviewer ${reviewerId} took dispute ${disputeId} for review.`,
-    milestoneId: dispute.milestoneId,
-    fromStatus: "disputed" as OrderStatus,
-    toStatus: "disputed" as OrderStatus,
-    createdAt: now,
-  };
+      if (currentDispute.status !== "open") {
+        throw new DisputeOperationAbort(
+          "DISPUTE_NOT_OPEN",
+          "Only an open dispute can be taken for review.",
+        );
+      }
 
-  if (order) {
-    const updatedOrder = { ...order, auditLog: [...(order.auditLog ?? []), auditEntry] };
-    await demoStore.updateOrder(updatedOrder, order.version);
+      const order = await tx.getOrder(currentDispute.orderId);
+
+      if (!order) {
+        throw new DisputeOperationAbort(
+          "ORDER_NOT_FOUND",
+          "Order not found.",
+        );
+      }
+
+      const updatedDispute: Dispute = {
+        ...currentDispute,
+        status: "under_review",
+        assignedReviewerId: reviewerId,
+        updatedAt: now,
+      };
+      const savedDispute = await tx.updateDispute(
+        updatedDispute,
+        currentDispute.version,
+      );
+      const auditEntry = {
+        id: `aud_${currentDispute.orderId}_disputed_${now}`,
+        orderId: currentDispute.orderId,
+        actorId: reviewerId,
+        actorRole: "reviewer" as const,
+        action: "dispute.taken" as const,
+        event: "take_dispute_case" as const,
+        description: `Reviewer ${reviewerId} took dispute ${disputeId} for review.`,
+        milestoneId: currentDispute.milestoneId,
+        fromStatus: "disputed" as OrderStatus,
+        toStatus: "disputed" as OrderStatus,
+        createdAt: now,
+      };
+      const updatedOrder = {
+        ...order,
+        auditLog: [...(order.auditLog ?? []), auditEntry],
+      };
+
+      await tx.updateOrder(updatedOrder, order.version);
+
+      return savedDispute;
+    });
+
+    return { ok: true, dispute: saved };
+  } catch (error) {
+    if (error instanceof DisputeOperationAbort) {
+      return { ok: false, code: error.code, message: error.message };
+    }
+
+    return {
+      ok: false,
+      code: "DISPUTE_SAVE_FAILED",
+      message:
+        "The dispute and its order audit entry could not be saved together. Nothing was saved; retry taking the case.",
+    };
   }
-
-  return { ok: true, dispute: saved };
 }
 
 export type DecideDisputeResult =
@@ -769,42 +880,104 @@ export async function withdrawDispute({
   }
 
   const role: "buyer" | "seller" = order.buyerId === actorId ? "buyer" : "seller";
-  const result = transition(
+  const preview = transition(
     order,
     { type: "withdraw_dispute" },
     { id: actorId, role },
     now,
   );
 
-  if (!result.ok) {
-    return { ok: false, code: result.error.code, message: result.error.message, guard: result.error.guard };
+  if (!preview.ok) {
+    return { ok: false, code: preview.error.code, message: preview.error.message, guard: preview.error.guard };
   }
 
-  const updatedDispute: Dispute = {
-    ...dispute,
-    status: "withdrawn",
-    outcome: "withdrawn",
-    decision: {
-      outcome: "withdrawn",
-      amountKobo: 0,
-      releaseKobo: 0,
-      refundKobo: 0,
-      explanation: "The dispute was withdrawn before a decision.",
-      reviewerId: dispute.assignedReviewerId ?? dispute.raisedBy,
-      decidedAt: now,
-      idempotencyKey: `dispute:${disputeId}:withdrawn`,
-    },
-    updatedAt: now,
-    resolvedAt: now,
-  };
+  try {
+    return await demoStore.transaction(async (tx) => {
+      const currentDispute = await tx.getDispute(disputeId);
 
-  const savedDispute = await demoStore.updateDispute(
-    updatedDispute,
-    dispute.version,
-  );
-  const savedOrder = await demoStore.updateOrder(result.order, order.version);
+      if (!currentDispute) {
+        throw new DisputeOperationAbort(
+          "DISPUTE_NOT_FOUND",
+          "Dispute not found.",
+        );
+      }
 
-  await recordDisputeOutcome(demoStore, savedDispute, new Date().toISOString());
+      if (currentDispute.pendingDecision) {
+        throw new DisputeOperationAbort(
+          "DISPUTE_DECISION_IN_PROGRESS",
+          "A decision for this dispute is already in progress, so it cannot be withdrawn. Finish the decision instead.",
+        );
+      }
 
-  return { ok: true, dispute: savedDispute, order: savedOrder };
+      const currentOrder = await tx.getOrder(currentDispute.orderId);
+
+      if (!currentOrder) {
+        throw new DisputeOperationAbort(
+          "ORDER_NOT_FOUND",
+          "Order not found.",
+        );
+      }
+
+      const currentRole: "buyer" | "seller" =
+        currentOrder.buyerId === actorId ? "buyer" : "seller";
+      const result = transition(
+        currentOrder,
+        { type: "withdraw_dispute" },
+        { id: actorId, role: currentRole },
+        now,
+      );
+
+      if (!result.ok) {
+        throw new DisputeOperationAbort(
+          result.error.code,
+          result.error.message,
+          result.error.guard,
+        );
+      }
+
+      const updatedDispute: Dispute = {
+        ...currentDispute,
+        status: "withdrawn",
+        outcome: "withdrawn",
+        decision: {
+          outcome: "withdrawn",
+          amountKobo: 0,
+          releaseKobo: 0,
+          refundKobo: 0,
+          explanation: "The dispute was withdrawn before a decision.",
+          reviewerId: currentDispute.assignedReviewerId ?? currentDispute.raisedBy,
+          decidedAt: now,
+          idempotencyKey: `dispute:${disputeId}:withdrawn`,
+        },
+        updatedAt: now,
+        resolvedAt: now,
+      };
+
+      const savedDispute = await tx.updateDispute(
+        updatedDispute,
+        currentDispute.version,
+      );
+      const savedOrder = await tx.updateOrder(result.order, currentOrder.version);
+
+      await recordDisputeOutcome(tx, savedDispute, now);
+
+      return { ok: true as const, dispute: savedDispute, order: savedOrder };
+    });
+  } catch (error) {
+    if (error instanceof DisputeOperationAbort) {
+      return {
+        ok: false,
+        code: error.code,
+        message: error.message,
+        guard: error.guard,
+      };
+    }
+
+    return {
+      ok: false,
+      code: "DISPUTE_SAVE_FAILED",
+      message:
+        "The withdrawal, order change and seller trust event could not be saved together. Nothing was saved; retry the withdrawal.",
+    };
+  }
 }
