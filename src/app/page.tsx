@@ -136,7 +136,7 @@ export default function HomePage() {
             href="/demo-login"
             className="inline-block text-sm font-medium text-brand-600 hover:text-brand-700"
           >
-            Choose a demo account
+            Try the demo
           </Link>
         </Card>
       </section>

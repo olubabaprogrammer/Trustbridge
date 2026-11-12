@@ -119,7 +119,7 @@ function OrderDetailContent({ id }: { id: string }) {
 
         if (error instanceof ApiError) {
           if (error.status === 401) {
-            router.replace("/demo-login");
+            router.replace("/login");
             return;
           }
 
@@ -170,7 +170,7 @@ function OrderDetailContent({ id }: { id: string }) {
           paymentsResult.reason instanceof ApiError &&
           paymentsResult.reason.status === 401
         ) {
-          router.replace("/demo-login");
+          router.replace("/login");
           return;
         }
 
@@ -190,7 +190,7 @@ function OrderDetailContent({ id }: { id: string }) {
           ledgerResult.reason instanceof ApiError &&
           ledgerResult.reason.status === 401
         ) {
-          router.replace("/demo-login");
+          router.replace("/login");
           return;
         }
 
@@ -222,7 +222,7 @@ function OrderDetailContent({ id }: { id: string }) {
         }
 
         if (error instanceof ApiError && error.status === 401) {
-          router.replace("/demo-login");
+          router.replace("/login");
           return;
         }
 
@@ -285,7 +285,7 @@ function OrderDetailContent({ id }: { id: string }) {
     } catch (error: unknown) {
       if (error instanceof ApiError) {
         if (error.status === 401) {
-          router.replace("/demo-login");
+          router.replace("/login");
           return;
         }
 
@@ -447,7 +447,7 @@ function OrderDetailContent({ id }: { id: string }) {
       });
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401) {
-        router.replace("/demo-login");
+        router.replace("/login");
         return;
       }
 

@@ -56,7 +56,7 @@ export function OrderDetailForbidden() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/demo-login"
+            href="/login"
             className={buttonStyles({ variant: "outline", size: "sm" })}
           >
             Switch user

@@ -105,12 +105,20 @@ export default function DemoLoginPage() {
             Choose a demo user
           </h1>
           <p className="max-w-2xl text-sm leading-6 text-ink-700">
-            This is a demo login only. There is no password and no real
-            authentication; picking an account just tells the demo which role
-            you want to explore. Real login arrives in Block 10.
+            This is the demo entrance. There is no password; picking an account
+            tells the demo which role you want to explore. Need a real account?
+            Use the login page instead.
           </p>
         </div>
-        <Badge variant="warning">Demo login only</Badge>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/login"
+            className={buttonStyles({ variant: "outline", size: "sm" })}
+          >
+            Real login
+          </Link>
+          <Badge variant="warning">Demo login only</Badge>
+        </div>
       </div>
 
       {status === "loading" ? (

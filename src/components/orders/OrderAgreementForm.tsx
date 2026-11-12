@@ -236,7 +236,7 @@ export function OrderAgreementForm({
     } catch (error: unknown) {
       if (error instanceof ApiError) {
         if (error.status === 401) {
-          router.replace("/demo-login");
+          router.replace("/login");
           return;
         }
 

@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { demoLogout, getSession, SESSION_TIMEOUT_MS } from "@/api/auth";
+import { getSession, logout as logoutRequest, SESSION_TIMEOUT_MS } from "@/api/auth";
 import type { User } from "@/types";
 
 type CurrentUserStatus = "loading" | "ready" | "error";
@@ -82,7 +82,7 @@ export function CurrentUserProvider({
   }, [loadSession]);
 
   const logout = useCallback(async () => {
-    await demoLogout();
+    await logoutRequest();
     setUser(null);
     setStatus("ready");
   }, []);
