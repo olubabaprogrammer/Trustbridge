@@ -325,6 +325,21 @@ export async function POST(
     try {
       const savedOrder = await demoStore.transaction(async (tx) => {
         const current = await tx.getOrder(order.id);
+        const openDispute = current
+          ? (await tx.getDisputesByOrderId(current.id)).find(
+              (dispute) =>
+                dispute.status === "open" ||
+                dispute.status === "under_review",
+            )
+          : null;
+
+        if (current && openDispute) {
+          throw new ReleaseAbort({
+            ok: false,
+            code: "DISPUTE_OPEN",
+            message: `Order ${order.reference} has an open dispute, so held funds cannot be released. A reviewer must decide the dispute first.`,
+          });
+        }
 
         if (!current || current.version !== order.version) {
           throw new VersionConflictError(
