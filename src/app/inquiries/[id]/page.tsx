@@ -144,7 +144,7 @@ export default function InquiryDetailPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-3">
         {/* Inquiry Specs Card */}
         <Card tone="inner" className="p-5 h-fit space-y-3.5 md:col-span-1 border border-black/5 bg-inner-card rounded-2xl">
-          <span className="font-bubbledot text-xs text-black/50 block">DETAILS</span>
+          <span className="text-xs text-black/50 block">DETAILS</span>
           <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-black">
             Request Specifications
           </h2>

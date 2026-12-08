@@ -95,7 +95,7 @@ export function CheckoutView() {
         <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-white/50">
           Escrow Funding
         </p>
-        <h1 className="font-bubbledot text-3xl tracking-tight text-white sm:text-4xl">
+        <h1 className="text-3xl tracking-tight text-white sm:text-4xl">
           Simulated checkout
         </h1>
         <p className="text-sm leading-6 text-white/60">
@@ -128,7 +128,7 @@ export function CheckoutView() {
             <dl className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-black/10 bg-white/60 p-3">
                 <dt className="text-[11px] uppercase tracking-wider text-black/50">Amount</dt>
-                <dd className="mt-1 font-bubbledot text-2xl text-black">
+                <dd className="mt-1 text-2xl text-black">
                   {new Intl.NumberFormat("en-NG", {
                     style: "currency",
                     currency: payment.currency,

@@ -17,7 +17,7 @@ export function OrderSummaryCard({
   return (
     <Card tone="inner" className="p-5 sm:p-6 space-y-4 bg-inner-card border border-black/5 rounded-2xl">
       <div className="space-y-0.5">
-        <span className="font-bubbledot text-xs text-black/50 block">SPECIFICATIONS</span>
+        <span className="text-xs text-black/50 block">SPECIFICATIONS</span>
         <h2 className="text-base font-mono font-bold text-black uppercase">Summary</h2>
       </div>
       <dl className="grid gap-3 sm:grid-cols-2 text-xs font-mono">

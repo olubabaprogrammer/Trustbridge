@@ -127,7 +127,7 @@ function OrdersContent() {
       <div className="flex flex-col gap-4 pb-4 border-b border-white/10 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bubbledot text-xs text-white/50 tracking-wider">
+            <span className="text-xs text-white/50 tracking-wider">
               ORDERS · {roleLabels[user.role].toUpperCase()}
             </span>
             <Badge variant="brand">{roleLabels[user.role]}</Badge>
@@ -211,7 +211,7 @@ function OrdersContent() {
 
       {loadState === "ready" && !hasOrders ? (
         <Card tone="dark" className="text-center py-12 p-6 space-y-2 border-dashed border-white/10">
-          <span className="font-bubbledot text-3xl text-white/30 block">00</span>
+          <span className="text-3xl text-white/30 block">00</span>
           <h2 className="text-base font-mono font-semibold text-white">
             No orders yet
           </h2>

@@ -55,7 +55,7 @@ export default function InquiriesPage() {
         <Card tone="dark" className="p-6 text-xs font-mono text-danger-600 border-danger-600/30">{error}</Card>
       ) : inquiries.length === 0 ? (
         <Card tone="dark" className="text-center py-12 p-6 space-y-3 border-dashed border-white/10">
-          <span className="font-bubbledot text-3xl text-white/30 block">00</span>
+          <span className="text-3xl text-white/30 block">00</span>
           <p className="text-sm font-mono font-semibold text-white">No inquiries yet</p>
           <p className="text-xs font-mono text-ink-600 max-w-md mx-auto">
             {isSeller

@@ -32,7 +32,7 @@ export function SellerStatisticsCard({
     <Card tone="inner" className="p-5 sm:p-6 space-y-4 bg-inner-card border border-black/5 rounded-2xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <span className="font-bubbledot text-xs text-black/50 block">01 · PERFORMANCE</span>
+          <span className="text-xs text-black/50 block">01 · PERFORMANCE</span>
           <h2 className="text-lg font-mono font-bold text-black uppercase">
             Track record
           </h2>

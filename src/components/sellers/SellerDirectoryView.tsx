@@ -127,7 +127,7 @@ export function SellerDirectoryView() {
       {loadState === "ready" ? (
         sellers.length === 0 ? (
           <Card tone="dark" className="text-center py-12 space-y-2 border-dashed border-white/10">
-            <span className="font-bubbledot text-3xl text-white/30 block">00</span>
+            <span className="text-3xl text-white/30 block">00</span>
             <p className="text-sm font-mono font-semibold text-white">
               No {activeTab === "real" ? "real" : "demo"} sellers found
             </p>

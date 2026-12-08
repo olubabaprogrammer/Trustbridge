@@ -64,7 +64,7 @@ export default function DisputesPage() {
       <PageContainer className="space-y-6 py-10 sm:py-16">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-bubbledot text-3xl tracking-tight text-white sm:text-4xl">
+            <h1 className="text-3xl tracking-tight text-white sm:text-4xl">
               Disputes
             </h1>
             <Badge variant="neutral">Reviewer only</Badge>
@@ -138,7 +138,7 @@ export default function DisputesPage() {
                       </div>
                       <div className="text-right">
                         <p className="text-[11px] uppercase tracking-wider text-white/50">Held at opening</p>
-                        <p className="font-bubbledot text-xl text-white">
+                        <p className="text-xl text-white">
                           {formatCurrency(
                             dispute.heldAtOpeningKobo,
                             order?.currency ?? "NGN",

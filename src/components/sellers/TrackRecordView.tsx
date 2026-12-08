@@ -167,7 +167,7 @@ export function TrackRecordView({
           >
             Back to orders
           </Link>
-          <h1 className="font-bubbledot text-3xl tracking-tight text-white sm:text-4xl">
+          <h1 className="text-3xl tracking-tight text-white sm:text-4xl">
             {reviewer ? "Seller track record" : "My track record"}
           </h1>
           <p className="text-sm text-white/70">
@@ -225,7 +225,7 @@ export function TrackRecordView({
                       {event.orderTitle ?? "Order details unavailable"}
                     </h2>
                   </div>
-                  <p className="font-bubbledot text-xl text-white">
+                  <p className="text-xl text-white">
                     {event.orderValueKobo === null
                       ? "Amount unavailable"
                       : formatCurrency(event.orderValueKobo)}

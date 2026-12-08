@@ -19,7 +19,7 @@ export function SellerVerificationCard({
   return (
     <Card tone="dark" className="p-5 sm:p-6 space-y-4 bg-surface-card border border-white/10 rounded-2xl">
       <div className="space-y-1">
-        <span className="font-bubbledot text-xs text-white/50 block">02 · TRUST</span>
+        <span className="text-xs text-white/50 block">02 · TRUST</span>
         <h2 className="text-lg font-mono font-bold text-white uppercase">
           Verification checks
         </h2>
