@@ -3,8 +3,9 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Fixed 2px progress bar. Its horizontal scale follows page scroll progress
- * and is updated inside requestAnimationFrame.
+ * 2px progress bar. Its horizontal scale follows page scroll progress and is
+ * updated inside requestAnimationFrame. Rendered absolutely so it sits flush
+ * under the sticky header that mounts it.
  */
 export function ScrollProgress() {
   const barRef = useRef<HTMLDivElement>(null);
@@ -62,15 +63,15 @@ export function ScrollProgress() {
       ref={barRef}
       aria-hidden="true"
       style={{
-        position: "fixed",
-        top: 0,
+        position: "absolute",
+        bottom: 0,
         left: 0,
         width: "100%",
         height: 2,
         transform: "scaleX(0)",
         transformOrigin: "0 50%",
-        background: "var(--color-signal, #ff5a1f)",
-        zIndex: 60,
+        background: "var(--color-ink, #0f1412)",
+        zIndex: 10,
         pointerEvents: "none",
       }}
     />

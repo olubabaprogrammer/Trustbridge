@@ -13,24 +13,19 @@ export type ButtonVariant =
 export type ButtonSize = "sm" | "md" | "lg";
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary:
-    "bg-black text-white border border-line hover:border-white/30 focus-visible:ring-2 focus-visible:ring-accent-orange/70",
-  white:
-    "bg-white text-black shadow-md hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-black",
-  secondary:
-    "bg-white/10 text-white hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-accent-orange/70",
-  outline:
-    "border border-line bg-surface-card text-ink-700 hover:text-white hover:border-white/30 focus-visible:ring-2 focus-visible:ring-accent-orange/70",
-  ghost:
-    "text-ink-700 hover:text-white hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-accent-orange/70",
+  primary: "border border-ink bg-ink text-lichen hover:bg-ink/90",
+  white: "border border-line bg-lichen text-ink hover:bg-white",
+  secondary: "border border-line bg-transparent text-ink hover:bg-white/60",
+  outline: "border border-line bg-transparent text-ink hover:border-ink/40",
+  ghost: "text-ink hover:bg-ink/5",
   danger:
-    "bg-danger-600 text-white hover:bg-danger-700 focus-visible:ring-2 focus-visible:ring-danger-600",
+    "border border-danger-600 bg-danger-600 text-lichen hover:bg-danger-700",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: "px-3 py-1.5 text-xs rounded-xl",
-  md: "px-4 py-2 text-sm rounded-xl",
-  lg: "px-5 py-3 text-base rounded-2xl",
+  sm: "px-3 py-1.5 text-xs rounded-full",
+  md: "px-4 py-2 text-sm rounded-full",
+  lg: "px-5 py-3 text-base rounded-full",
 };
 
 type ButtonStylesOptions = {
@@ -45,7 +40,7 @@ export function buttonStyles({
   className,
 }: ButtonStylesOptions = {}): string {
   return cn(
-    "group inline-flex items-center justify-center gap-2.5 font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 select-none",
+    "group inline-flex select-none items-center justify-center gap-2.5 font-semibold transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 focus-visible:ring-offset-2 focus-visible:ring-offset-lichen disabled:pointer-events-none disabled:opacity-50",
     variantClasses[variant],
     sizeClasses[size],
     className,
@@ -71,17 +66,12 @@ export function Button({
   ...props
 }: ButtonProps) {
   const resolvedArrowBg =
-    arrowBg ??
-    (variant === "white"
-      ? "black"
-      : variant === "primary"
-      ? "orange"
-      : "white");
+    arrowBg ?? (variant === "primary" ? "white" : "black");
 
   const arrowBgClasses = {
-    orange: "bg-accent-orange text-white",
-    black: "bg-black text-white",
-    white: "bg-white/10 text-white",
+    orange: "bg-signal text-ink",
+    black: "bg-ink text-lichen",
+    white: "bg-lichen text-ink",
   }[resolvedArrowBg];
 
   return (
@@ -94,7 +84,7 @@ export function Button({
       {showArrow && (
         <span
           className={cn(
-            "flex items-center justify-center rounded-lg transition-transform duration-150 group-hover:translate-x-0.5",
+            "flex items-center justify-center rounded-full transition-transform duration-150 group-hover:translate-x-0.5",
             size === "sm" ? "w-5 h-5" : size === "lg" ? "w-7 h-7" : "w-6 h-6",
             arrowBgClasses,
           )}
