@@ -6,14 +6,16 @@ export type BadgeVariant =
   | "brand"
   | "success"
   | "warning"
-  | "danger";
+  | "danger"
+  | "dispute";
 
 const variantClasses: Record<BadgeVariant, string> = {
-  neutral: "border-line bg-canvas text-ink-700",
-  brand: "border-brand-100 bg-brand-50 text-brand-700",
-  success: "border-success-600/20 bg-success-50 text-success-700",
-  warning: "border-warning-600/20 bg-warning-50 text-warning-700",
-  danger: "border-danger-600/20 bg-danger-50 text-danger-700",
+  neutral: "border-white/10 bg-white/5 text-ink-600",
+  brand: "border-accent-orange/30 bg-accent-orange/10 text-accent-orange",
+  success: "border-success-600/30 bg-success-50 text-success-600",
+  warning: "border-warning-600/30 bg-warning-50 text-warning-600",
+  danger: "border-danger-600/30 bg-danger-50 text-danger-600",
+  dispute: "border-dispute-600/30 bg-dispute-50 text-dispute-600",
 };
 
 type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
@@ -28,7 +30,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+        "inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-mono font-medium tracking-tight",
         variantClasses[variant],
         className,
       )}

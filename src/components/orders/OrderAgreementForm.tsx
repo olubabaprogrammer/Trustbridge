@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "@/api/client";
 import { createOrder, updateOrder } from "@/api/orders";
@@ -95,12 +95,27 @@ export function OrderAgreementForm({
   order,
 }: OrderAgreementFormProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const currentUser = useOptionalCurrentUser();
   const isRealSeller = currentUser?.user?.realm === "real";
   const [buyerEmail, setBuyerEmail] = useState("");
-  const [draft, setDraft] = useState<OrderAgreementDraft>(() =>
-    initialDraft(order),
-  );
+  const [draft, setDraft] = useState<OrderAgreementDraft>(() => {
+    const base = initialDraft(order);
+    if (mode === "create") {
+      const qBuyerId = searchParams.get("buyerId");
+      const qTitle = searchParams.get("title");
+      const qDesc = searchParams.get("description");
+      const qAmount = searchParams.get("amount");
+      if (qBuyerId) base.buyerId = qBuyerId;
+      if (qTitle) base.title = qTitle;
+      if (qDesc) base.description = qDesc;
+      if (qAmount) {
+        base.totalPrice = qAmount;
+        base.milestones = [{ title: "Complete Order", amount: qAmount, dueDate: "" }];
+      }
+    }
+    return base;
+  });
   const [fieldErrors, setFieldErrors] =
     useState<OrderAgreementFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);

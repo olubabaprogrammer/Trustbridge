@@ -1,53 +1,152 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-jetbrains: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-bubbledot: var(--font-bubbledot), "Courier New", monospace;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-sans: var(--font-jetbrains), ui-monospace, monospace;
 }
 
 @theme {
-  --color-canvas: #f5f7fa;
-  --color-surface: #ffffff;
-  --color-line: #d9dee7;
-  --color-ink-900: #14181f;
-  --color-ink-700: #3a4250;
-  --color-ink-500: #667085;
+  --color-black: #000000;
+  --color-white: #ffffff;
+  
+  /* Primary Action Accent */
+  --color-accent-orange: #F64302;
+  --color-brand-600: #F64302;
+  --color-brand-500: #FF5A1F;
+  --color-brand-700: #D83A00;
+  --color-brand-50: #FFF3EE;
+  --color-brand-100: #FFE4D6;
 
-  --color-brand-50: #eef4ff;
-  --color-brand-100: #dce8ff;
-  --color-brand-500: #3b6fe0;
-  --color-brand-600: #2f5bc4;
-  --color-brand-700: #274a9f;
+  /* Surfaces & Editorial Palette */
+  --color-canvas: #000000;
+  --color-pale: #f0eded;
+  --color-secondary-light: #E8E5E9;
+  --color-inner-card: #EBE8EB;
+  
+  --color-surface: #0a0a0a;
+  --color-surface-card: #121212;
+  --color-surface-50: #171717;
+  --color-line: rgba(255, 255, 255, 0.12);
+  --color-line-pale: rgba(0, 0, 0, 0.10);
 
-  --color-success-50: #ecfdf3;
-  --color-success-600: #067647;
-  --color-success-700: #05603a;
+  /* Text & Inks */
+  --color-ink-900: #ffffff;
+  --color-ink-700: rgba(255, 255, 255, 0.75);
+  --color-ink-600: rgba(255, 255, 255, 0.60);
+  --color-ink-500: rgba(255, 255, 255, 0.45);
 
-  --color-warning-50: #fffaeb;
-  --color-warning-600: #b54708;
-  --color-warning-700: #93370d;
+  /* Status Colors (Distinct from orange accent) */
+  --color-success-50: #0a2618;
+  --color-success-600: #10b981;
+  --color-success-700: #059669;
 
-  --color-danger-50: #fef3f2;
-  --color-danger-600: #b42318;
-  --color-danger-700: #912018;
+  --color-warning-50: #291e05;
+  --color-warning-600: #f59e0b;
+  --color-warning-700: #d97706;
+
+  --color-danger-50: #2b0b0e;
+  --color-danger-600: #ef4444;
+  --color-danger-700: #dc2626;
+
+  --color-dispute-50: #241432;
+  --color-dispute-600: #a855f7;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes drift {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(4%, 3%) scale(1.05);
+  }
+  100% {
+    transform: translate(-3%, 2%) scale(0.98);
+  }
+}
+
+@keyframes drift2 {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-5%, -4%) scale(1.08);
+  }
+  100% {
+    transform: translate(3%, -2%) scale(0.95);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @layer base {
   html {
     height: 100%;
+    overflow-x: hidden;
   }
 
   body {
     min-height: 100%;
-    background-color: var(--color-canvas);
+    background-color: #000000;
     color: var(--color-ink-900);
-    font-family: var(--font-sans);
+    font-family: var(--font-jetbrains), ui-monospace, monospace;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
   }
 
   a {
     color: inherit;
     text-decoration: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

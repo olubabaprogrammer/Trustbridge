@@ -317,3 +317,37 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
 }
+
+model Inquiry {
+  id              String           @id
+  buyerId         String
+  businessId      String
+  sellerId        String
+  itemTitle       String
+  description     String
+  targetBudgetKobo BigInt?
+  targetDeadline  String?
+  status          String           @default("open")
+  orderId         String?
+  realm           String           @default("demo")
+  createdAt       String
+  updatedAt       String
+  messages        InquiryMessage[]
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([businessId])
+  @@index([realm])
+}
+
+model InquiryMessage {
+  id        String   @id
+  inquiryId String
+  senderId  String
+  message   String
+  createdAt String
+  inquiry   Inquiry  @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+
+  @@index([inquiryId])
+  @@index([senderId])
+}

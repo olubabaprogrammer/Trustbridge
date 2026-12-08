@@ -9,7 +9,7 @@ const statusVariants: Record<OrderStatus, BadgeVariant> = {
   in_progress: "brand",
   awaiting_delivery: "brand",
   completed: "success",
-  disputed: "danger",
+  disputed: "dispute",
   cancelled: "neutral",
 };
 

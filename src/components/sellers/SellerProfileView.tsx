@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { getSellerProfile } from "@/api/sellers";
 import { Badge } from "@/components/ui/Badge";
@@ -10,6 +11,7 @@ import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { SellerStatisticsCard } from "@/components/sellers/SellerStatisticsCard";
 import { SellerVerificationCard } from "@/components/sellers/SellerVerificationCard";
+import { RequestQuoteModal } from "@/components/sellers/RequestQuoteModal";
 import type { PublicSellerProfile } from "@/types/sellers";
 
 type LoadState = "loading" | "ready" | "error" | "not_found";
@@ -23,23 +25,19 @@ export function SellerProfileView({
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
     getSellerProfile(businessId)
       .then((data) => {
-        if (cancelled) {
-          return;
-        }
-
+        if (cancelled) return;
         setProfile(data);
         setLoadState("ready");
       })
       .catch((error: unknown) => {
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
 
         if (error instanceof ApiError && error.status === 404) {
           setLoadState("not_found");
@@ -62,8 +60,8 @@ export function SellerProfileView({
 
   if (loadState === "loading") {
     return (
-      <PageContainer>
-        <Card className="text-sm text-ink-700" role="status">
+      <PageContainer className="pt-6">
+        <Card tone="dark" className="p-6 text-xs font-mono text-ink-600" role="status">
           Loading seller profile…
         </Card>
       </PageContainer>
@@ -72,15 +70,16 @@ export function SellerProfileView({
 
   if (loadState === "not_found" || loadState === "error") {
     return (
-      <PageContainer width="narrow">
-        <Card className="space-y-4 border-danger-600/30">
-          <h1 className="text-xl font-semibold text-ink-900">
+      <PageContainer width="narrow" className="pt-6">
+        <Card tone="dark" className="p-6 space-y-4 border-danger-600/30">
+          <h1 className="text-xl font-mono font-bold text-white">
             Could not show this seller
           </h1>
-          <p className="text-sm text-ink-700">{errorMessage}</p>
+          <p className="text-xs font-mono text-danger-600">{errorMessage}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
+              size="sm"
               onClick={() => {
                 setLoadState("loading");
                 setErrorMessage(null);
@@ -91,7 +90,7 @@ export function SellerProfileView({
             </Button>
             <Link
               href="/sellers"
-              className={buttonStyles({ variant: "ghost" })}
+              className={buttonStyles({ variant: "ghost", size: "sm" })}
             >
               Back to sellers
             </Link>
@@ -106,73 +105,95 @@ export function SellerProfileView({
   }
 
   return (
-    <PageContainer className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <PageContainer className="space-y-6 pt-6">
+      {/* Profile Header */}
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-white/10">
         <div className="space-y-2">
           <Link
             href="/sellers"
-            className="text-sm font-medium text-brand-600 hover:text-brand-700"
+            className="text-xs font-mono font-medium text-accent-orange hover:underline inline-flex items-center gap-1"
           >
-            Back to sellers
+            ← Back to sellers
           </Link>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
+          <h1 className="text-3xl font-mono font-bold tracking-tight text-white uppercase">
             {profile.businessName}
           </h1>
-          <p className="text-sm text-ink-700">
+          <p className="text-xs sm:text-sm font-mono text-ink-600">
             {profile.location} · {profile.category}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 pt-1">
             <Badge variant="brand">Public seller profile</Badge>
             <Badge variant="warning">Simulated checks and payments</Badge>
           </div>
         </div>
 
-        <Card padding="sm" className="space-y-1 bg-brand-50">
-          <p className="text-sm font-semibold text-ink-900">
-            {profile.memberSinceLabel}
-          </p>
-          <p className="text-xs text-ink-600">
-            Account age, not a performance measure.
-          </p>
-        </Card>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5">
+          <Button
+            size="md"
+            variant="white"
+            onClick={() => setIsQuoteModalOpen(true)}
+            showArrow
+            arrowBg="orange"
+          >
+            Contact & Request Quote
+          </Button>
+
+          <Card tone="inner" className="p-3 space-y-0.5 rounded-xl border border-black/5 bg-inner-card">
+            <p className="text-xs font-mono font-bold text-black">
+              {profile.memberSinceLabel}
+            </p>
+            <p className="text-[10px] font-mono text-black/60">
+              Account age, not a performance measure.
+            </p>
+          </Card>
+        </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      {/* Grid: Statistics & Verification */}
+      <div className="grid gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <SellerStatisticsCard statistics={profile.statistics} />
         <SellerVerificationCard checks={profile.verification.checks} />
       </div>
 
-      <Card className="space-y-4">
-        <h2 className="text-lg font-semibold text-ink-900">
+      {/* Editorial Explanations Card */}
+      <Card tone="dark" className="p-6 space-y-4 bg-surface-card border border-white/10 rounded-2xl">
+        <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-white">
           How to read these numbers
         </h2>
         <div className="grid gap-4 md:grid-cols-3">
-          <div>
-            <h3 className="text-sm font-semibold text-ink-900">
+          <div className="space-y-1">
+            <h3 className="text-xs font-mono font-semibold text-accent-orange">
               How they are calculated
             </h3>
-            <p className="mt-1 text-sm leading-6 text-ink-700">
+            <p className="text-xs font-mono leading-relaxed text-ink-600">
               {profile.explanations.calculations}
             </p>
           </div>
-          <div>
-            <h3 className="text-sm font-semibold text-ink-900">
+          <div className="space-y-1">
+            <h3 className="text-xs font-mono font-semibold text-accent-orange">
               Verification
             </h3>
-            <p className="mt-1 text-sm leading-6 text-ink-700">
+            <p className="text-xs font-mono leading-relaxed text-ink-600">
               {profile.explanations.verification}
             </p>
           </div>
-          <div>
-            <h3 className="text-sm font-semibold text-ink-900">
+          <div className="space-y-1">
+            <h3 className="text-xs font-mono font-semibold text-accent-orange">
               What they do not prove
             </h3>
-            <p className="mt-1 text-sm leading-6 text-ink-700">
+            <p className="text-xs font-mono leading-relaxed text-ink-600">
               {profile.explanations.limits}
             </p>
           </div>
         </div>
       </Card>
+
+      <RequestQuoteModal
+        isOpen={isQuoteModalOpen}
+        onClose={() => setIsQuoteModalOpen(false)}
+        businessId={businessId}
+        businessName={profile.businessName}
+      />
     </PageContainer>
   );
 }

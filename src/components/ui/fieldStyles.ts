@@ -1,8 +1,8 @@
-export const labelClasses = "mb-1.5 block text-sm font-medium text-ink-700";
+export const labelClasses = "mb-1.5 block text-xs font-mono font-medium text-ink-700 tracking-tight uppercase";
 
 export const controlClasses =
-  "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink-900 shadow-sm placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-ink-500";
+  "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-mono text-ink-900 placeholder:text-ink-500 transition-colors focus:border-accent-orange focus:outline-none focus:ring-1 focus:ring-accent-orange disabled:cursor-not-allowed disabled:bg-surface/50 disabled:opacity-50";
 
-export const hintClasses = "mt-1.5 text-xs text-ink-500";
+export const hintClasses = "mt-1.5 text-xs font-mono text-ink-500";
 
-export const errorClasses = "mt-1.5 text-xs text-danger-600";
+export const errorClasses = "mt-1.5 text-xs font-mono text-danger-600";

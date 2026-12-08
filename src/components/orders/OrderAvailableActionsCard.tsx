@@ -28,19 +28,19 @@ export function OrderAvailableActionsCard({
   handleSubmitMilestone: (milestoneId: string) => Promise<void>;
 }) {
   return (
-    <Card className="space-y-3">
+    <Card tone="dark" className="space-y-3 p-6">
       <div>
-        <h2 className="text-lg font-semibold text-ink-900">
+        <h2 className="text-lg font-semibold text-white">
           Available actions
         </h2>
-        <p className="mt-1 text-xs text-ink-500">
+        <p className="mt-1 text-xs text-white/50">
           For the {roleLabels[user.role].toLowerCase()} demo role ·
           checked on the server
         </p>
       </div>
 
       {availableEvents.length === 0 ? (
-        <p className="text-sm text-ink-700">
+        <p className="text-sm text-white/60">
           No actions available for you right now.
         </p>
       ) : (
@@ -65,6 +65,7 @@ export function OrderAvailableActionsCard({
                     isAvailable ? actionVariant(event.type) : "outline"
                   }
                   size="sm"
+                  showArrow={isAvailable}
                   className="w-full justify-between gap-3"
                   disabled={!isAvailable || isBusy}
                   onClick={() => {
@@ -85,7 +86,7 @@ export function OrderAvailableActionsCard({
                     {isPending ? "Working…" : label}
                   </span>
                   {!isAvailable ? (
-                    <span className="shrink-0 text-[11px] font-normal text-ink-500">
+                    <span className="shrink-0 text-[11px] font-normal text-white/50">
                       {eventAvailabilityLabel(event.type)}
                     </span>
                   ) : null}
@@ -96,7 +97,7 @@ export function OrderAvailableActionsCard({
         </ul>
       )}
 
-      <p className="border-t border-line pt-3 text-xs leading-5 text-ink-500">
+      <p className="border-t border-white/10 pt-3 text-xs leading-5 text-white/50">
         Milestone approval, change requests, delivery and completion are
         enabled. Every action is re-checked by the server against the state
         machine. Dispute actions live in the dispute section.

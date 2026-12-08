@@ -7,7 +7,7 @@ const statusVariants: Record<MilestoneStatus, BadgeVariant> = {
   in_progress: "brand",
   submitted: "warning",
   approved: "success",
-  disputed: "danger",
+  disputed: "dispute",
   closed_by_dispute: "neutral",
 };
 

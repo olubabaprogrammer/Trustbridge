@@ -34,8 +34,6 @@ const roleDescriptions: Record<UserRole, string> = {
 
 type LoadState = "loading" | "ready" | "error";
 
-// MOVE TO BACKEND (replace with real auth in Block 10): this page is a demo
-// account picker. It intentionally has no password or session protection.
 export default function DemoLoginPage() {
   const router = useRouter();
   const { user, status, refresh } = useCurrentUser();
@@ -53,18 +51,12 @@ export default function DemoLoginPage() {
 
     getUsers()
       .then((data) => {
-        if (cancelled) {
-          return;
-        }
-
+        if (cancelled) return;
         setUsers(data);
         setLoadState("ready");
       })
       .catch((error: unknown) => {
-        if (cancelled) {
-          return;
-        }
-
+        if (cancelled) return;
         setErrorMessage(
           error instanceof Error ? error.message : "Something went wrong.",
         );
@@ -83,7 +75,7 @@ export default function DemoLoginPage() {
     try {
       await demoLogin(userId);
       await refresh();
-      router.push("/orders");
+      router.push("/dashboard");
     } catch (error: unknown) {
       setActionError(
         error instanceof Error ? error.message : "Could not switch demo user.",
@@ -112,9 +104,7 @@ export default function DemoLoginPage() {
       setReloadToken((token) => token + 1);
     } catch (error: unknown) {
       setResetMessage(
-        error instanceof Error
-          ? error.message
-          : "The demo could not be reset. Try again shortly.",
+        error instanceof Error ? error.message : "Could not reset demo data.",
       );
     } finally {
       setResetState("idle");
@@ -122,20 +112,21 @@ export default function DemoLoginPage() {
   }
 
   return (
-    <PageContainer className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-brand-600">Demo session</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
-            Choose a demo user
+    <PageContainer className="space-y-6 pt-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+        <div className="space-y-1">
+          <p className="text-xs font-mono font-medium text-accent-orange uppercase tracking-wider">
+            Demo workspace
+          </p>
+          <h1 className="text-3xl font-mono font-bold tracking-tight text-white uppercase">
+            Choose a demo account
           </h1>
-          <p className="max-w-2xl text-sm leading-6 text-ink-700">
-            This is the demo entrance. There is no password; picking an account
-            tells the demo which role you want to explore. Need a real account?
-            Use the login page instead.
+          <p className="text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
+            Pick a buyer, seller or reviewer to explore TrustBridge.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/login"
             className={buttonStyles({ variant: "outline", size: "sm" })}
@@ -147,26 +138,25 @@ export default function DemoLoginPage() {
       </div>
 
       {status === "loading" ? (
-        <Card className="text-sm text-ink-700" role="status">
-          Checking the current demo sessionâ€¦
+        <Card tone="dark" className="p-4 text-xs font-mono text-ink-600" role="status">
+          Checking the current demo session…
         </Card>
       ) : null}
 
       {user ? (
-        <Card className="flex flex-col gap-3 border-brand-100 bg-brand-50 sm:flex-row sm:items-center sm:justify-between">
+        <Card tone="inner" className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border border-black/5 rounded-2xl">
           <div>
-            <p className="text-sm font-medium text-ink-900">
+            <p className="text-sm font-mono font-bold text-black">
               Signed in as {user.fullName}
             </p>
-            <p className="mt-1 text-sm text-ink-700">
-              Role: {roleLabels[user.role]}. Pick another account below to
-              switch.
+            <p className="mt-0.5 text-xs font-mono text-black/70">
+              Role: {roleLabels[user.role]}. Pick another account below to switch.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/orders"
-              className={buttonStyles({ variant: "secondary", size: "sm" })}
+              className={buttonStyles({ variant: "white", size: "sm" })}
             >
               Go to orders
             </Link>
@@ -174,6 +164,7 @@ export default function DemoLoginPage() {
               <Button
                 variant="outline"
                 size="sm"
+                className="bg-white/80 text-black border-black/20"
                 disabled={resetState === "working"}
                 onClick={() => {
                   void handleReset();
@@ -187,32 +178,32 @@ export default function DemoLoginPage() {
       ) : null}
 
       {resetMessage ? (
-        <Card className="border-brand-100 bg-brand-50 text-sm text-brand-700" role="status">
+        <Card tone="dark" className="p-4 border-accent-orange/30 text-xs font-mono text-accent-orange" role="status">
           {resetMessage}
         </Card>
       ) : null}
 
       {actionError ? (
-        <Card className="border-danger-600/30 text-sm text-danger-700" role="alert">
+        <Card tone="dark" className="p-4 border-danger-600/30 text-xs font-mono text-danger-600" role="alert">
           {actionError}
         </Card>
       ) : null}
 
       {loadState === "loading" ? (
-        <Card className="text-sm text-ink-700" role="status">
-          Loading demo accountsâ€¦
+        <Card tone="dark" className="p-6 text-xs font-mono text-ink-600" role="status">
+          Loading demo accounts…
         </Card>
       ) : null}
 
       {loadState === "error" ? (
-        <Card className="space-y-3 border-danger-600/30">
+        <Card tone="dark" className="p-6 space-y-3 border-danger-600/30">
           <div>
-            <h2 className="text-base font-semibold text-ink-900">
+            <h2 className="text-sm font-mono font-semibold text-white">
               Could not load demo accounts
             </h2>
-            <p className="mt-1 text-sm text-ink-700">{errorMessage}</p>
+            <p className="mt-1 text-xs font-mono text-ink-600">{errorMessage}</p>
           </div>
-          <Button variant="outline" onClick={handleRetry}>
+          <Button variant="outline" size="sm" onClick={handleRetry}>
             Try again
           </Button>
         </Card>
@@ -229,7 +220,7 @@ export default function DemoLoginPage() {
             return (
               <section key={role} className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-semibold text-ink-900">
+                  <h2 className="text-base font-mono font-semibold text-white">
                     {roleLabels[role]} accounts
                   </h2>
                   <Badge variant={roleVariants[role]}>
@@ -237,7 +228,7 @@ export default function DemoLoginPage() {
                   </Badge>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-2 sm:gap-3 md:grid-cols-2">
                   {roleUsers.map((demoUser) => {
                     const isCurrent = user?.id === demoUser.id;
                     const isSubmitting = submittingId === demoUser.id;
@@ -245,14 +236,15 @@ export default function DemoLoginPage() {
                     return (
                       <Card
                         key={demoUser.id}
-                        className="flex flex-col gap-4"
+                        tone="dark"
+                        className="p-5 flex flex-col justify-between gap-4 bg-surface-card border border-white/10 rounded-2xl"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="space-y-1">
-                            <h3 className="text-base font-semibold text-ink-900">
+                            <h3 className="text-base font-mono font-bold text-white">
                               {demoUser.fullName}
                             </h3>
-                            <p className="break-all text-xs text-ink-500">
+                            <p className="break-all text-xs font-mono text-ink-500">
                               {demoUser.email}
                             </p>
                           </div>
@@ -261,21 +253,21 @@ export default function DemoLoginPage() {
                           </Badge>
                         </div>
 
-                        <p className="text-sm text-ink-700">
+                        <p className="text-xs font-mono text-ink-600 leading-relaxed">
                           {roleDescriptions[demoUser.role]}
                         </p>
 
-                        <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
+                        <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/10 pt-4">
                           {isCurrent ? (
                             <Badge variant="brand">Current demo user</Badge>
                           ) : (
-                            <span className="text-xs text-ink-500">
+                            <span className="text-[11px] font-mono text-ink-500">
                               No password required
                             </span>
                           )}
                           <Button
                             size="sm"
-                            variant={isCurrent ? "outline" : "primary"}
+                            variant={isCurrent ? "outline" : "white"}
                             aria-label={`Use ${demoUser.fullName} demo account`}
                             disabled={isCurrent || submittingId !== null}
                             onClick={() => {
@@ -283,10 +275,10 @@ export default function DemoLoginPage() {
                             }}
                           >
                             {isSubmitting
-                              ? "Switchingâ€¦"
+                              ? "Switching…"
                               : isCurrent
-                                ? "Current user"
-                                : "Use this account"}
+                              ? "Current user"
+                              : "Use this account"}
                           </Button>
                         </div>
                       </Card>

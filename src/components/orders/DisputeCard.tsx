@@ -127,43 +127,43 @@ export function DisputeCard({
   }
 
   return (
-    <Card className="space-y-4">
+    <Card tone="dark" className="space-y-4 p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-ink-900">Dispute</h3>
+            <h3 className="text-base font-semibold text-white">Dispute</h3>
             <Badge variant={disputeStatusVariants[dispute.status]}>
               {disputeStatusLabels[dispute.status]}
             </Badge>
           </div>
-          <p className="mt-1 text-sm font-medium text-ink-900">
+          <p className="mt-1 text-sm font-medium text-white/90">
             {disputeReasonLabels[dispute.reasonCategory]}
           </p>
         </div>
-        <p className="text-xs text-ink-500">
+        <p className="text-xs text-white/50">
           Opened by {userNames.get(dispute.raisedBy) ?? dispute.raisedBy} ·{" "}
           {formatDateTime(dispute.createdAt)}
         </p>
       </div>
 
-      <p className="text-sm leading-6 text-ink-700">{dispute.description}</p>
+      <p className="text-sm leading-6 text-white/70">{dispute.description}</p>
 
-      <dl className="grid gap-3 rounded-lg border border-line p-3 text-sm sm:grid-cols-3">
+      <dl className="grid gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm sm:grid-cols-3">
         <div>
-          <dt className="text-xs text-ink-500">Held at opening</dt>
-          <dd className="mt-0.5 font-medium text-ink-900">
+          <dt className="text-[11px] uppercase tracking-wider text-white/50">Held at opening</dt>
+          <dd className="mt-0.5 font-medium text-white">
             {formatCurrency(dispute.heldAtOpeningKobo, order.currency)}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-500">Response deadline</dt>
-          <dd className="mt-0.5 font-medium text-ink-900">
+          <dt className="text-[11px] uppercase tracking-wider text-white/50">Response deadline</dt>
+          <dd className="mt-0.5 font-medium text-white">
             {formatDate(dispute.responseDeadlineAt)}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-500">Assigned reviewer</dt>
-          <dd className="mt-0.5 font-medium text-ink-900">
+          <dt className="text-[11px] uppercase tracking-wider text-white/50">Assigned reviewer</dt>
+          <dd className="mt-0.5 font-medium text-white">
             {dispute.assignedReviewerId
               ? (userNames.get(dispute.assignedReviewerId) ??
                 dispute.assignedReviewerId)
@@ -173,11 +173,11 @@ export function DisputeCard({
       </dl>
 
       <div className="space-y-2">
-        <p className="text-sm font-semibold text-ink-900">
+        <p className="text-sm font-semibold text-white">
           Evidence ({sortedEvidence.length})
         </p>
         {sortedEvidence.length === 0 ? (
-          <p className="text-sm text-ink-700">
+          <p className="text-sm text-white/60">
             No evidence has been submitted yet.
           </p>
         ) : (
@@ -185,20 +185,20 @@ export function DisputeCard({
             {sortedEvidence.map((item) => (
               <li
                 key={item.id}
-                className="rounded-lg border border-line bg-canvas/40 p-3"
+                className="rounded-xl border border-white/10 bg-white/[0.03] p-3"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="neutral">
                     {roleLabel(item.submittedByRole)}
                   </Badge>
-                  <p className="text-sm font-medium text-ink-900">
+                  <p className="text-sm font-medium text-white">
                     {userNames.get(item.submittedBy) ?? item.submittedBy}
                   </p>
-                  <p className="text-xs text-ink-500">
+                  <p className="text-xs text-white/50">
                     {formatDateTime(item.createdAt)}
                   </p>
                 </div>
-                <p className="mt-1 text-sm leading-6 text-ink-700">
+                <p className="mt-1 text-sm leading-6 text-white/70">
                   {item.description}
                 </p>
                 {item.url ? (
@@ -206,7 +206,7 @@ export function DisputeCard({
                     href={item.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-1 inline-block text-sm font-medium text-brand-600 hover:text-brand-700"
+                    className="mt-1 inline-block text-sm font-medium text-[#F64302] hover:underline"
                   >
                     {item.url}
                   </a>
@@ -215,20 +215,20 @@ export function DisputeCard({
             ))}
           </ol>
         )}
-        <p className="text-xs leading-5 text-ink-500">
+        <p className="text-xs leading-5 text-white/50">
           {DISPUTE_EVIDENCE_DISCLAIMER}
         </p>
       </div>
 
       {dispute.decision ? (
-        <div className="space-y-2 rounded-lg border border-line p-3">
-          <p className="text-sm font-semibold text-ink-900">
+        <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+          <p className="text-sm font-semibold text-white">
             Reviewer decision: {disputeOutcomeLabels[dispute.decision.outcome]}
           </p>
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
             <div>
-              <dt className="text-xs text-ink-500">Released to seller</dt>
-              <dd className="mt-0.5 font-medium text-ink-900">
+              <dt className="text-[11px] uppercase tracking-wider text-white/50">Released to seller</dt>
+              <dd className="mt-0.5 font-medium text-white">
                 {dispute.decision.releaseKobo === null
                   ? "None"
                   : formatCurrency(
@@ -238,8 +238,8 @@ export function DisputeCard({
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-ink-500">Refunded to buyer</dt>
-              <dd className="mt-0.5 font-medium text-ink-900">
+              <dt className="text-[11px] uppercase tracking-wider text-white/50">Refunded to buyer</dt>
+              <dd className="mt-0.5 font-medium text-white">
                 {dispute.decision.refundKobo === null
                   ? "None"
                   : formatCurrency(

@@ -15,75 +15,40 @@ export function OrderSummaryCard({
   const deadline = getDeadline(order);
 
   return (
-    <Card className="space-y-4">
-      <h2 className="text-lg font-semibold text-ink-900">Summary</h2>
-      <dl className="grid gap-4 sm:grid-cols-2">
+    <Card tone="inner" className="p-5 sm:p-6 space-y-4 bg-inner-card border border-black/5 rounded-2xl">
+      <div className="space-y-0.5">
+        <span className="font-bubbledot text-xs text-black/50 block">SPECIFICATIONS</span>
+        <h2 className="text-base font-mono font-bold text-black uppercase">Summary</h2>
+      </div>
+      <dl className="grid gap-3 sm:grid-cols-2 text-xs font-mono">
         <div>
-          <dt className="text-xs text-ink-500">Buyer</dt>
-          <dd className="mt-0.5 text-sm font-medium text-ink-900">
+          <dt className="text-[10px] uppercase font-bold text-black/50">Buyer</dt>
+          <dd className="mt-0.5 text-sm font-bold text-black">
             {buyerName}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-500">Seller</dt>
-          <dd className="mt-0.5 text-sm font-medium text-ink-900">
+          <dt className="text-[10px] uppercase font-bold text-black/50">Seller</dt>
+          <dd className="mt-0.5 text-sm font-bold text-black">
             {sellerName}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-500">Total</dt>
-          <dd className="mt-0.5 text-sm font-medium text-ink-900">
+          <dt className="text-[10px] uppercase font-bold text-black/50">Total</dt>
+          <dd className="mt-0.5 text-sm font-bold text-black">
             {formatCurrency(order.totalAmountKobo, order.currency)}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-500">Quantity</dt>
-          <dd className="mt-0.5 text-sm font-medium text-ink-900">
+          <dt className="text-[10px] uppercase font-bold text-black/50">Quantity</dt>
+          <dd className="mt-0.5 text-sm font-bold text-black">
             {order.quantity}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-500">Deadline</dt>
-          <dd className="mt-0.5 text-sm font-medium text-ink-900">
+          <dt className="text-[10px] uppercase font-bold text-black/50">Deadline</dt>
+          <dd className="mt-0.5 text-xs font-bold text-black">
             {deadline ? formatDate(deadline) : "No milestones yet"}
-          </dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs text-ink-500">Items</dt>
-          <dd className="mt-0.5 text-sm text-ink-700">
-            {order.quantity} × {order.title}. {order.description}
-          </dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs text-ink-500">Acceptance criteria</dt>
-          <dd className="mt-0.5 text-sm text-ink-700">
-            {order.agreement?.acceptanceCriteria ??
-              "No agreement has been created yet."}
-          </dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs text-ink-500">Cancellation terms</dt>
-          <dd className="mt-0.5 text-sm text-ink-700">
-            {order.agreement?.cancellationTerms ??
-              "No cancellation terms yet."}
-          </dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs text-ink-500">Refund terms</dt>
-          <dd className="mt-0.5 text-sm text-ink-700">
-            {order.agreement?.refundTerms ?? "No refund terms yet."}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-ink-500">Created</dt>
-          <dd className="mt-0.5 text-sm text-ink-700">
-            {formatDate(order.createdAt)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-ink-500">Last updated</dt>
-          <dd className="mt-0.5 text-sm text-ink-700">
-            {formatDate(order.updatedAt)}
           </dd>
         </div>
       </dl>

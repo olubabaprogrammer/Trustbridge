@@ -17,39 +17,40 @@ export function SellerVerificationCard({
   checks,
 }: SellerVerificationCardProps) {
   return (
-    <Card className="space-y-4">
+    <Card tone="dark" className="p-5 sm:p-6 space-y-4 bg-surface-card border border-white/10 rounded-2xl">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold text-ink-900">
+        <span className="font-bubbledot text-xs text-white/50 block">02 · TRUST</span>
+        <h2 className="text-lg font-mono font-bold text-white uppercase">
           Verification checks
         </h2>
-        <p className="text-sm leading-6 text-ink-700">
+        <p className="text-xs font-mono text-ink-600">
           Simulated demo checks, not a real identity or business verification.
         </p>
       </div>
 
-      <ul className="space-y-3">
+      <ul className="space-y-2">
         {checks.map((check) => {
           const passed = check.status === "demo_verified";
 
           return (
             <li
               key={check.name}
-              className="rounded-lg border border-line p-3"
+              className="rounded-xl border border-white/10 bg-white/5 p-3.5 space-y-1"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium text-ink-900">
+                <p className="text-xs font-mono font-bold text-white uppercase">
                   {checkLabels[check.name]}
                 </p>
                 <Badge variant={passed ? "success" : "neutral"}>
                   {passed ? "Demo verified" : "Unverified"}
                 </Badge>
               </div>
-              <p className="mt-1 text-xs text-ink-500">
+              <p className="text-[11px] font-mono text-ink-500">
                 {check.checkedAt
                   ? `Checked ${formatDate(check.checkedAt)}`
                   : "Not checked in this demo"}
               </p>
-              <p className="mt-2 text-sm leading-6 text-ink-700">
+              <p className="pt-1 text-xs font-mono leading-relaxed text-ink-600">
                 {check.explanation}
               </p>
             </li>

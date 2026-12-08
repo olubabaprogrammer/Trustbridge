@@ -1,3 +1,33 @@
+export type InquiryStatus = "open" | "converted" | "declined";
+
+export type InquiryMessage = {
+  id: string;
+  inquiryId: string;
+  senderId: string;
+  message: string;
+  createdAt: string;
+};
+
+export type Inquiry = {
+  id: string;
+  buyerId: string;
+  businessId: string;
+  sellerId: string;
+  itemTitle: string;
+  description: string;
+  targetBudgetKobo: number | null;
+  targetDeadline: string | null;
+  status: InquiryStatus;
+  orderId: string | null;
+  realm: Realm;
+  createdAt: string;
+  updatedAt: string;
+  messages?: InquiryMessage[];
+  business?: Business;
+  buyer?: User;
+  seller?: User;
+};
+
 export type UserRole = "buyer" | "seller" | "reviewer";
 
 export type Realm = "demo" | "real";

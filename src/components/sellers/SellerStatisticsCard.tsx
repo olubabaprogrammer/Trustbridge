@@ -13,11 +13,11 @@ function StatRow({
   detail?: string;
 }) {
   return (
-    <div className="border-t border-line pt-4">
-      <dt className="text-sm font-medium text-ink-900">{label}</dt>
-      <dd className="mt-1 text-sm text-ink-700">{value}</dd>
+    <div className="border-t border-black/10 pt-3.5">
+      <dt className="text-xs font-mono font-bold uppercase tracking-wider text-black">{label}</dt>
+      <dd className="mt-1 text-sm font-mono text-black/90 font-medium">{value}</dd>
       {detail ? (
-        <dd className="mt-1 text-xs text-ink-500">{detail}</dd>
+        <dd className="mt-0.5 text-[11px] font-mono text-black/60">{detail}</dd>
       ) : null}
     </div>
   );
@@ -29,13 +29,14 @@ export function SellerStatisticsCard({
   statistics: PublicSellerStatistics;
 }) {
   return (
-    <Card className="space-y-4">
+    <Card tone="inner" className="p-5 sm:p-6 space-y-4 bg-inner-card border border-black/5 rounded-2xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="text-lg font-semibold text-ink-900">
+          <span className="font-bubbledot text-xs text-black/50 block">01 · PERFORMANCE</span>
+          <h2 className="text-lg font-mono font-bold text-black uppercase">
             Track record
           </h2>
-          <p className="text-sm text-ink-700">
+          <p className="text-xs font-mono text-black/70">
             Sample: {statistics.sampleSize} completed{" "}
             {statistics.sampleSize === 1 ? "order" : "orders"} ·{" "}
             {formatDate(statistics.period.startDate)} to{" "}
@@ -48,12 +49,12 @@ export function SellerStatisticsCard({
       </div>
 
       {statistics.smallSampleMessage ? (
-        <p className="rounded-lg border border-warning-600/20 bg-warning-50 p-3 text-sm font-medium text-warning-700">
+        <p className="rounded-xl border border-warning-600/30 bg-warning-50 p-3 text-xs font-mono font-medium text-warning-700">
           {statistics.smallSampleMessage}
         </p>
       ) : null}
 
-      <dl className="space-y-4">
+      <dl className="space-y-1">
         <StatRow
           label="On-time delivery"
           value={statistics.summaries.onTime}

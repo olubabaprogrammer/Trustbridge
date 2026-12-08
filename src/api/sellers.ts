@@ -1,9 +1,10 @@
 import { fetchJson } from "@/api/client";
 import type { PublicSellerProfile, SellerTrackRecord } from "@/types/sellers";
 
-export async function getSellers(): Promise<PublicSellerProfile[]> {
+export async function getSellers(realm?: "demo" | "real" | "all"): Promise<PublicSellerProfile[]> {
+  const query = realm && realm !== "all" ? `?realm=${realm}` : "";
   const data = await fetchJson<{ sellers: PublicSellerProfile[] }>(
-    "/api/sellers",
+    `/api/sellers${query}`,
   );
 
   return data.sellers;

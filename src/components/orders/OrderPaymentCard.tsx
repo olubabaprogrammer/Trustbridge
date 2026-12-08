@@ -30,9 +30,9 @@ export function OrderPaymentCard({
   const paymentStatus = paymentStatuses[order.status];
 
   return (
-    <Card className="space-y-3">
+    <Card tone="dark" className="space-y-3 p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-ink-900">Payment</h2>
+        <h2 className="text-lg font-semibold text-white">Payment</h2>
         <Badge
           variant={
             orderPayment
@@ -47,17 +47,17 @@ export function OrderPaymentCard({
             : paymentStatus.label}
         </Badge>
       </div>
-      <p className="text-sm leading-6 text-ink-700">
+      <p className="text-sm leading-6 text-white/70">
         {orderPayment
           ? `Payment status: ${paymentStatusLabels[orderPayment.status] ?? orderPayment.status}.`
           : paymentStatus.detail}
       </p>
       {paymentsError ? (
         <div
-          className="space-y-2 rounded-lg border border-danger-600/20 bg-danger-50 px-3 py-2"
+          className="space-y-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2"
           role="alert"
         >
-          <p className="text-xs font-medium text-danger-700">
+          <p className="text-xs font-medium text-red-300">
             {paymentsError}
           </p>
           <Button
@@ -74,13 +74,15 @@ export function OrderPaymentCard({
         <Button
           variant="primary"
           size="sm"
+          showArrow
+          arrowBg="white"
           onClick={onFund}
           disabled={fundSubmitting}
         >
           {fundSubmitting ? "Creating checkout…" : "Fund order"}
         </Button>
       ) : null}
-      <p className="rounded-lg border border-warning-600/20 bg-warning-50 px-3 py-2 text-xs font-medium text-warning-700">
+      <p className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-300">
         Simulated payment, no real money.
       </p>
     </Card>

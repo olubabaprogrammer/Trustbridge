@@ -64,6 +64,22 @@ export function createPrismaClient(filePath: string): PrismaClient {
   });
 }
 
+const globalForPrisma = globalThis as typeof globalThis & {
+  __trustbridgePrismaClient?: PrismaClient;
+};
+
+function getOrCreatePrisma(): PrismaClient {
+  if (!globalForPrisma.__trustbridgePrismaClient) {
+    const rawUrl = process.env.DATABASE_URL ?? "file:./.data/trustbridge.db";
+    const filePath = rawUrl.startsWith("file:") ? rawUrl.slice("file:".length) : rawUrl;
+    const resolvedPath = path.resolve(process.cwd(), filePath);
+    globalForPrisma.__trustbridgePrismaClient = createPrismaClient(resolvedPath);
+  }
+  return globalForPrisma.__trustbridgePrismaClient;
+}
+
+export const prisma = getOrCreatePrisma();
+
 export async function configurePrismaClient(
   client: PrismaClient,
 ): Promise<void> {

@@ -56,7 +56,7 @@ export default function SignupPage() {
     try {
       await signup({ ...form, role });
       await refresh();
-      router.push("/orders");
+      router.push("/dashboard");
     } catch (requestError: unknown) {
       if (requestError instanceof ApiError) {
         setError(requestError.message);
@@ -82,19 +82,21 @@ export default function SignupPage() {
   }
 
   return (
-    <PageContainer width="narrow" className="space-y-6">
+    <PageContainer width="narrow" className="space-y-6 pt-6">
       <div className="space-y-2">
-        <p className="text-sm font-medium text-brand-600">Real account</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
+        <p className="text-xs font-mono font-medium text-accent-orange uppercase tracking-wider">
+          Real account
+        </p>
+        <h1 className="text-3xl font-mono font-bold tracking-tight text-white uppercase">
           Create an account
         </h1>
-        <p className="text-sm leading-6 text-ink-700">
+        <p className="text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
           Real accounts are separate from the demo. All payments are simulated;
           no real money moves.
         </p>
       </div>
 
-      <Card className="space-y-4">
+      <Card tone="dark" className="p-6 sm:p-8 space-y-5 bg-surface-card border border-white/10 rounded-2xl">
         <Alert variant="warning">
           Do not reuse a password from another site. Business name, category and
           location are public on your seller profile.
@@ -142,8 +144,10 @@ export default function SignupPage() {
           </Select>
 
           {role === "seller" ? (
-            <div className="space-y-4 border-t border-line pt-4">
-              <p className="text-sm font-medium text-ink-900">Public business details</p>
+            <div className="space-y-4 border-t border-white/10 pt-4">
+              <p className="text-xs font-mono font-semibold text-white uppercase tracking-wider">
+                Public business details
+              </p>
               <Input
                 id="businessName"
                 label="Business name"
@@ -178,16 +182,22 @@ export default function SignupPage() {
             </div>
           ) : null}
 
-          <Button type="submit" disabled={submitting}>
+          <Button
+            type="submit"
+            disabled={submitting}
+            variant="white"
+            size="md"
+            className="w-full mt-2"
+          >
             {submitting ? "Creating account…" : "Create account"}
           </Button>
         </form>
 
-        <div className="flex flex-wrap gap-3 border-t border-line pt-4 text-sm">
-          <Link href="/login" className="font-medium text-brand-600 hover:text-brand-700">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs font-mono">
+          <Link href="/login" className="font-medium text-accent-orange hover:underline">
             Log in instead
           </Link>
-          <Link href="/demo-login" className="font-medium text-brand-600 hover:text-brand-700">
+          <Link href="/demo-login" className="font-medium text-accent-orange hover:underline">
             Try the demo
           </Link>
         </div>

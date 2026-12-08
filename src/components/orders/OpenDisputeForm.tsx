@@ -75,10 +75,10 @@ export function OpenDisputeForm({
   }
 
   return (
-    <Card className="space-y-3">
+    <Card tone="dark" className="space-y-4 p-6">
       <div>
-        <h2 className="text-lg font-semibold text-ink-900">Open a dispute</h2>
-        <p className="mt-1 text-sm leading-6 text-ink-700">
+        <h2 className="text-lg font-semibold text-white">Open a dispute</h2>
+        <p className="mt-1 text-sm leading-6 text-white/60">
           Opening a dispute freezes the simulated held funds until an
           independent reviewer decides. A reason category and a description
           are required.

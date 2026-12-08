@@ -26,7 +26,7 @@ export default function LoginPage() {
     try {
       await login(email, password);
       await refresh();
-      router.push("/orders");
+      router.push("/dashboard");
     } catch (requestError: unknown) {
       setError(
         requestError instanceof Error
@@ -38,21 +38,23 @@ export default function LoginPage() {
   }
 
   return (
-    <PageContainer width="narrow" className="space-y-6">
+    <PageContainer width="narrow" className="space-y-6 pt-6">
       <div className="space-y-2">
-        <p className="text-sm font-medium text-brand-600">Real account</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
+        <p className="text-xs font-mono font-medium text-accent-orange uppercase tracking-wider">
+          Real account
+        </p>
+        <h1 className="text-3xl font-mono font-bold tracking-tight text-white uppercase">
           Log in
         </h1>
-        <p className="text-sm leading-6 text-ink-700">
+        <p className="text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
           Log in with your real TrustBridge account. Payments stay simulated.
         </p>
       </div>
 
-      <Card className="space-y-4">
+      <Card tone="dark" className="p-6 sm:p-8 space-y-5 bg-surface-card border border-white/10 rounded-2xl">
         {error ? (
           <p
-            className="rounded-lg border border-danger-600/30 bg-danger-50 px-3 py-2 text-sm text-danger-700"
+            className="rounded-xl border border-danger-600/30 bg-danger-50 px-3.5 py-2.5 text-xs font-mono text-danger-600"
             role="alert"
           >
             {error}
@@ -78,15 +80,21 @@ export default function LoginPage() {
             onChange={(event) => setPassword(event.target.value)}
             required
           />
-          <Button type="submit" disabled={submitting}>
+          <Button
+            type="submit"
+            disabled={submitting}
+            variant="white"
+            size="md"
+            className="w-full mt-2"
+          >
             {submitting ? "Logging in…" : "Log in"}
           </Button>
         </form>
 
-        <div className="flex flex-wrap gap-3 border-t border-line pt-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs font-mono">
           <Link
             href="/demo-login"
-            className="font-medium text-brand-600 hover:text-brand-700"
+            className="font-medium text-accent-orange hover:underline"
           >
             Try the demo instead
           </Link>

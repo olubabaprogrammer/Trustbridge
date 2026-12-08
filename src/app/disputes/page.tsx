@@ -61,29 +61,29 @@ export default function DisputesPage() {
 
   return (
     <RoleGuard allowedRoles={["reviewer"]}>
-      <PageContainer className="space-y-6">
+      <PageContainer className="space-y-6 py-10 sm:py-16">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
+            <h1 className="font-bubbledot text-3xl tracking-tight text-white sm:text-4xl">
               Disputes
             </h1>
             <Badge variant="neutral">Reviewer only</Badge>
           </div>
-          <p className="max-w-2xl text-sm leading-6 text-ink-700">
+          <p className="max-w-2xl text-sm leading-6 text-white/60">
             Open cases come first. Take a case to review both sides, then make
             a final decision. All money is simulated.
           </p>
         </div>
 
         {loadState === "loading" ? (
-          <Card className="text-sm text-ink-700" role="status">
+          <Card tone="dark" className="p-6 text-sm text-white/60" role="status">
             Loading disputes…
           </Card>
         ) : null}
 
         {loadState === "error" ? (
-          <Card className="space-y-3 border-danger-600/30">
-            <p className="text-sm text-danger-700">
+          <Card tone="dark" className="space-y-3 border-red-500/30 p-6">
+            <p className="text-sm text-red-300">
               Could not load disputes: {errorMessage} Try again.
             </p>
             <Button
@@ -100,8 +100,8 @@ export default function DisputesPage() {
         ) : null}
 
         {loadState === "ready" && sorted.length === 0 ? (
-          <Card>
-            <p className="text-sm text-ink-700">
+          <Card tone="dark" className="p-6">
+            <p className="text-sm text-white/60">
               There are no disputes to review right now.
             </p>
           </Card>
@@ -116,7 +116,7 @@ export default function DisputesPage() {
                 <li key={dispute.id}>
                   <Link
                     href={`/disputes/${dispute.id}`}
-                    className="block rounded-xl border border-line bg-surface p-4 transition hover:border-brand-300 hover:bg-brand-50/30"
+                    className="block rounded-2xl border border-white/10 bg-[#0a0a0a]/90 p-5 transition hover:border-[#F64302]/40 hover:bg-white/[0.04]"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
@@ -124,21 +124,21 @@ export default function DisputesPage() {
                           <Badge variant={disputeStatusVariants[dispute.status]}>
                             {disputeStatusLabels[dispute.status]}
                           </Badge>
-                          <p className="text-sm font-semibold text-ink-900">
+                          <p className="text-sm font-semibold text-white">
                             {order?.reference ?? dispute.orderId}
                           </p>
                         </div>
-                        <p className="text-sm text-ink-700">
+                        <p className="text-sm text-white/70">
                           {order?.title ?? "Order"}
                         </p>
-                        <p className="text-xs text-ink-500">
+                        <p className="text-xs text-white/50">
                           {disputeReasonLabels[dispute.reasonCategory]} ·{" "}
                           {formatDateTime(dispute.createdAt)}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs text-ink-500">Held at opening</p>
-                        <p className="text-sm font-semibold text-ink-900">
+                        <p className="text-[11px] uppercase tracking-wider text-white/50">Held at opening</p>
+                        <p className="font-bubbledot text-xl text-white">
                           {formatCurrency(
                             dispute.heldAtOpeningKobo,
                             order?.currency ?? "NGN",
