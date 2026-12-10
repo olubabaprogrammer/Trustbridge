@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { Hero } from "@/components/landing/Hero";
 import { Scene } from "@/components/landing/Scene";
 
 const snapshot = [
@@ -15,26 +16,17 @@ export default function HomePage() {
     <>
       <Scene style={{ "--sun": 1 } as CSSProperties} />
 
-      <div style={{ position: "relative", zIndex: 1, color: "white" }}>
-        <section id="hero">
-          <p>VERIFIED COMMERCE FOR SMALL FASHION BUSINESSES</p>
+      <Hero />
 
-          <span aria-hidden="true">TRUSTBRIDGE</span>
-
-          <div>
-            <h1>PROTECTED PAYMENTS &amp; MILESTONE COMMERCE</h1>
-            <p>
-              A portfolio project exploring seller verification, milestone-based
-              payments, evidence, delivery confirmation, independent dispute
-              review, and public seller track records. No real money moves
-              through this demo.
-            </p>
-            <Link href="/demo-login">Try the demo</Link>
-          </div>
-
-          <p>Simulated payment, no real money.</p>
-        </section>
-
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          background: "white",
+          color: "#3B3B3B",
+          padding: "2rem 1rem",
+        }}
+      >
         <section id="proof">
           <div>
             <span>01 · VERIFICATION &amp; PROOF</span>

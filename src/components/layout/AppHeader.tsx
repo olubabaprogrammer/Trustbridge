@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronRight, Menu, X } from "lucide-react";
-import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
+import { Menu, X } from "lucide-react";
+import {
+  ANNOUNCEMENT,
+  AnnouncementBar,
+} from "@/components/layout/AnnouncementBar";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
-import { Button, buttonStyles } from "@/components/ui/Button";
-import { cn } from "@/lib/cn";
+import { UpRightArrow, RightArrow } from "@/components/landing/Icons";
 import type { UserRole } from "@/types";
+import styles from "./AppHeader.module.css";
 
 type NavItem = { href: string; label: string };
 
@@ -60,6 +63,9 @@ export function AppHeader() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
 
+  const isHome = pathname === "/";
+  const theme = isHome ? "dark" : "light";
+
   const navItems: NavItem[] = user
     ? [homeItem, sellersItem, ...roleNavItems[user.role]]
     : [homeItem, sellersItem];
@@ -96,29 +102,114 @@ export function AppHeader() {
     }
   }
 
+  const headerClassName = `${styles.header} ${
+    isHome ? styles.fixed : styles.sticky
+  }`;
+
   return (
     <>
-      <AnnouncementBar />
+      {isHome ? null : <AnnouncementBar />}
 
-      <header className="sticky top-0 z-50 h-[88px] border-b border-line bg-lichen/90 backdrop-blur-[10px]">
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-          {/* Logo */}
+      <header className={headerClassName} data-theme={theme}>
+        {isHome ? <p className={styles.bannerTag}>{ANNOUNCEMENT}</p> : null}
+
+        <div className={styles.row} data-reveal="nav">
           <Link
             href="/"
-            className="flex items-center gap-2.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 focus-visible:ring-offset-2 focus-visible:ring-offset-lichen"
+            className={styles.brand}
+            aria-label="TrustBridge home"
             onClick={() => setMenuOpen(false)}
           >
-            <span className="flex h-9 w-9 items-center justify-center bg-ink text-xs font-semibold tracking-tight text-lichen">
-              TB
-            </span>
-            <span className="text-base font-semibold tracking-tight text-ink">
-              TrustBridge
-            </span>
+            TrustBridge
           </Link>
 
-          {/* Desktop nav */}
-          <div className="hidden min-[900px]:flex items-center">
-            <nav aria-label="Main navigation" className="flex items-center gap-1">
+          <nav aria-label="Main navigation" className={styles.pill}>
+            {navItems.map((item) => {
+              const active = isActivePath(pathname, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`${styles.navLink} ${
+                    active ? styles.navLinkActive : ""
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className={styles.controls}>
+            {status === "loading" ? (
+              <span className={styles.metaLabel}>Checking…</span>
+            ) : user ? (
+              <div className={styles.userControls}>
+                <div className={styles.userText}>
+                  <p className={styles.userName}>{user.fullName}</p>
+                  <p className={styles.userMeta}>
+                    {roleLabel(user.role)} · {user.realm}
+                  </p>
+                </div>
+
+                {user.realm === "demo" ? (
+                  <Link href="/demo-login" className={styles.smallPill}>
+                    Switch demo
+                  </Link>
+                ) : null}
+
+                <button
+                  type="button"
+                  className={styles.smallPill}
+                  disabled={loggingOut}
+                  onClick={() => void handleLogout()}
+                >
+                  {loggingOut ? "…" : "Log out"}
+                </button>
+              </div>
+            ) : (
+              <div className={styles.guestControls}>
+                <Link href="/login" className={styles.loginLink}>
+                  Log in
+                </Link>
+                <Link href="/demo-login" className={styles.cta}>
+                  <span className={styles.ctaLabel}>Try the demo</span>
+                  <span className={styles.ctaArrow}>
+                    <UpRightArrow className={styles.ctaIcon} />
+                  </span>
+                </Link>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className={styles.hamburger}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
+            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? (
+              <X className={styles.hamburgerIcon} />
+            ) : (
+              <Menu className={styles.hamburgerIcon} />
+            )}
+          </button>
+        </div>
+      </header>
+
+      {menuOpen ? (
+        <div
+          id="mobile-navigation"
+          role="dialog"
+          aria-modal="true"
+          className={styles.overlay}
+        >
+          <div>
+            <p className={styles.overlayLabel}>Navigation</p>
+            <nav aria-label="Mobile navigation" className={styles.overlayNav}>
               {navItems.map((item) => {
                 const active = isActivePath(pathname, item.href);
                 return (
@@ -126,190 +217,88 @@ export function AppHeader() {
                     key={item.href}
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors",
-                      active
-                        ? "bg-ink text-lichen"
-                        : "text-ink/70 hover:bg-ink/5 hover:text-ink",
-                    )}
+                    onClick={() => setMenuOpen(false)}
+                    className={`${styles.overlayLink} ${
+                      active ? styles.overlayLinkActive : ""
+                    }`}
                   >
-                    {item.label}
+                    <span>{item.label}</span>
+                    {active ? (
+                      <RightArrow className={styles.overlayArrow} />
+                    ) : null}
                   </Link>
                 );
               })}
             </nav>
           </div>
 
-          {/* Desktop account controls */}
-          <div className="hidden min-[900px]:flex items-center gap-3">
-            {status === "loading" ? (
-              <span className="t-label text-mid">Checking…</span>
-            ) : user ? (
-              <div className="flex items-center gap-3">
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-ink">
-                    {user.fullName}
-                  </p>
-                  <p className="t-label text-mid">
+          <div className={styles.overlayActions}>
+            {user ? (
+              <>
+                <div className={styles.overlayUser}>
+                  <p className={styles.overlayUserName}>{user.fullName}</p>
+                  <p className={styles.overlayUserMeta}>
                     {roleLabel(user.role)} · {user.realm}
                   </p>
                 </div>
-
-                {user.realm === "demo" && (
+                {user.realm === "demo" ? (
                   <Link
                     href="/demo-login"
-                    className={buttonStyles({ variant: "outline", size: "sm" })}
+                    onClick={() => setMenuOpen(false)}
+                    className={styles.overlayPill}
                   >
                     Switch demo
                   </Link>
-                )}
-
-                <Button
-                  variant="ghost"
-                  size="sm"
+                ) : null}
+                <button
+                  type="button"
+                  className={styles.overlayPill}
                   disabled={loggingOut}
                   onClick={() => void handleLogout()}
                 >
                   {loggingOut ? "…" : "Log out"}
-                </Button>
-              </div>
+                </button>
+              </>
             ) : (
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/login"
-                  className={buttonStyles({ variant: "ghost", size: "sm" })}
-                >
-                  Log in
-                </Link>
-                <Link
-                  href="/demo-login"
-                  className="group inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-[13px] font-semibold text-lichen transition-colors hover:bg-ink/90"
-                >
-                  <span>Try the demo</span>
-                  <ChevronRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1.5" />
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* Mobile hamburger */}
-          <button
-            type="button"
-            className="hidden h-10 w-10 items-center justify-center rounded-full border border-line text-ink transition-colors hover:bg-ink/5 max-[899px]:inline-flex"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-navigation"
-            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
-
-      </header>
-
-      {/* Full-screen mobile menu overlay */}
-      {menuOpen && (
-        <div
-          id="mobile-navigation"
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-40 flex flex-col justify-between bg-lichen p-6 pt-28 text-ink transition-opacity duration-200 min-[900px]:hidden"
-        >
-          <div>
-            <p className="t-label mb-4 text-mid">Navigation</p>
-            <div className="flex flex-col">
-              {navItems.map((item) => {
-                const active = isActivePath(pathname, item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setMenuOpen(false)}
-                    className={cn(
-                      "flex items-center justify-between border-b border-line py-4 text-3xl font-bold tracking-tight transition-colors",
-                      active
-                        ? "underline decoration-2 underline-offset-8"
-                        : "text-ink/70 hover:text-ink",
-                    )}
-                  >
-                    <span>{item.label}</span>
-                    {active && <ChevronRight className="h-6 w-6 text-ink" />}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-4 pt-6">
-            {user ? (
-              <div className="space-y-3">
-                <div>
-                  <p className="text-sm font-semibold text-ink">
-                    {user.fullName}
-                  </p>
-                  <p className="t-label text-mid">
-                    {roleLabel(user.role)} · {user.realm}
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="w-full text-center"
-                  onClick={() => void handleLogout()}
-                >
-                  Log out
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-3">
+              <>
                 <Link
                   href="/demo-login"
                   onClick={() => setMenuOpen(false)}
-                  className="group flex items-center justify-between rounded-full bg-ink px-5 py-3.5 text-base font-semibold text-lichen"
+                  className={styles.overlayCta}
                 >
                   <span>Try the demo</span>
-                  <ChevronRight className="h-5 w-5 transition-transform duration-150 group-hover:translate-x-1.5" />
+                  <UpRightArrow className={styles.overlayCtaIcon} />
                 </Link>
-                <div className="grid grid-cols-2 gap-2">
+                <div className={styles.overlayRow}>
                   <Link
                     href="/login"
                     onClick={() => setMenuOpen(false)}
-                    className={buttonStyles({
-                      variant: "outline",
-                      size: "md",
-                      className: "w-full",
-                    })}
+                    className={styles.overlayPill}
                   >
                     Log in
                   </Link>
                   <Link
                     href="/signup"
                     onClick={() => setMenuOpen(false)}
-                    className={buttonStyles({
-                      variant: "secondary",
-                      size: "md",
-                      className: "w-full",
-                    })}
+                    className={styles.overlayPill}
                   >
                     Sign up
                   </Link>
                 </div>
-              </div>
+              </>
             )}
-            <p className="t-label pt-2 text-center text-mid">
+            <p className={styles.overlayFooter}>
               Verified commerce and protected payments for bespoke fashion.
             </p>
           </div>
         </div>
-      )}
+      ) : null}
 
-      {/* Session error message */}
-      {sessionError && (
-        <div className="fixed bottom-4 right-4 z-50 rounded-xl border border-danger-600/30 bg-danger-50 px-4 py-2 text-xs font-semibold text-danger-700 shadow-xl">
+      {sessionError ? (
+        <div className={styles.sessionError} role="alert">
           {sessionError}
         </div>
-      )}
+      ) : null}
     </>
   );
 }
