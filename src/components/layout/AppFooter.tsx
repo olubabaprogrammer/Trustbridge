@@ -1,12 +1,14 @@
-import { PageContainer } from "@/components/ui/PageContainer";
+import styles from "./AppFooter.module.css";
 
 export function AppFooter() {
   return (
-    <footer>
-      <PageContainer>
-        <p>TrustBridge portfolio demo. All data is mock data.</p>
-        <p>Simulated payment, no real money.</p>
-      </PageContainer>
+    <footer className={styles.footer}>
+      <div className={styles.inner}>
+        <p className={styles.text}>
+          TrustBridge portfolio demo. All data is mock data.
+        </p>
+        <p className={styles.text}>Simulated payment, no real money.</p>
+      </div>
     </footer>
   );
 }

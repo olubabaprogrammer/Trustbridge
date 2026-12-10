@@ -2,7 +2,13 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useScenePictures } from "@/lib/useScenePictures";
 import styles from "./Scene.module.css";
 
@@ -47,9 +53,27 @@ function buildTiles(width: number, height: number): TileRect[] {
   return tiles;
 }
 
+function order(n: number): number[] {
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const ranks = Array.from({ length: n }, (_, index) => index);
+
+  for (let i = n - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [ranks[i], ranks[j]] = [ranks[j], ranks[i]];
+  }
+
+  return ranks;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
 export function Scene({ className, style }: SceneProps) {
   const { dayUrl, nightUrl, status } = useScenePictures();
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const tilesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let frame = 0;
@@ -81,6 +105,54 @@ export function Scene({ className, style }: SceneProps) {
     [viewport.width, viewport.height],
   );
 
+  const ranks = useMemo(() => order(tiles.length), [tiles.length]);
+
+  useEffect(() => {
+    const section = document.getElementById("clarity");
+    const container = tilesRef.current;
+    if (!section || !container) {
+      return;
+    }
+
+    let frame = 0;
+
+    const update = () => {
+      frame = 0;
+      const q = clamp(
+        1 - section.getBoundingClientRect().top / window.innerHeight,
+        0,
+        1,
+      );
+      const nodes = container.children;
+      const count = nodes.length;
+      const divisor = Math.max(1, count - 1);
+
+      for (let i = 0; i < count; i += 1) {
+        const node = nodes[i] as HTMLElement;
+        const start = 0.2 + (0.55 * ranks[i]) / divisor;
+        node.style.opacity = String(clamp((q - start) / 0.15, 0, 1));
+      }
+    };
+
+    const schedule = () => {
+      if (frame === 0) {
+        frame = requestAnimationFrame(update);
+      }
+    };
+
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+
+    return () => {
+      if (frame !== 0) {
+        cancelAnimationFrame(frame);
+      }
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [ranks, tiles.length]);
+
   const visible = status === "ready" || status === "error";
   const rootClassName = [styles.scene, visible ? styles.visible : null, className]
     .filter(Boolean)
@@ -103,7 +175,7 @@ export function Scene({ className, style }: SceneProps) {
       <div className={styles.glow} />
       <div className={styles.shade} />
 
-      <div className={styles.tiles}>
+      <div ref={tilesRef} className={styles.tiles}>
         {tiles.map((tile, index) => (
           <span
             key={index}

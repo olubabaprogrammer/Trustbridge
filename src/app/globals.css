@@ -181,3 +181,9 @@ body {
     );
   }
 }
+
+/* Landing motion: only hide when JS has enabled motion. */
+html[data-motion="on"] [data-reveal^="clarity"],
+html[data-motion="on"] [data-reveal^="records"] {
+  opacity: 0;
+}

@@ -1,0 +1,124 @@
+.wrapper {
+  position: relative;
+  width: 100%;
+  height: calc(403 * var(--cu));
+}
+
+.background {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.light {
+  color: var(--graphite);
+}
+
+.blue {
+  color: var(--white);
+}
+
+.value {
+  position: absolute;
+  top: calc(34 * var(--cu));
+  left: calc(28 * var(--cu));
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: calc(75 * var(--cu));
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-box: trim-both cap alphabetic;
+}
+
+.title {
+  position: absolute;
+  top: calc(120 * var(--cu));
+  left: calc(28 * var(--cu));
+  width: calc(340 * var(--cu));
+  margin: 0;
+  font-weight: 500;
+  font-size: calc(19.2 * var(--cu));
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  text-box: trim-both cap alphabetic;
+}
+
+.text {
+  position: absolute;
+  top: calc(183 * var(--cu));
+  left: calc(28 * var(--cu));
+  width: calc(392 * var(--cu));
+  margin: 0;
+  font-size: calc(19.2 * var(--cu));
+  line-height: calc(23 * var(--cu));
+  letter-spacing: -0.03em;
+  text-box: trim-both cap alphabetic;
+}
+
+.labels {
+  position: absolute;
+  left: calc(28 * var(--cu));
+  bottom: calc(64 * var(--cu));
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--cu));
+}
+
+.label {
+  margin: 0;
+  font-size: calc(11 * var(--cu));
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.link {
+  position: absolute;
+  bottom: calc(28 * var(--cu));
+  left: calc(28 * var(--cu));
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8 * var(--cu));
+  color: inherit;
+  font-size: calc(15.3 * var(--cu));
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+.link:hover {
+  opacity: 0.7;
+}
+
+.linkIcon {
+  width: calc(11.85 * var(--cu));
+  height: auto;
+}
+
+.index {
+  position: absolute;
+  right: calc(28 * var(--cu));
+  bottom: calc(28 * var(--cu));
+  font-size: calc(19.2 * var(--cu));
+  line-height: 1;
+  letter-spacing: -0.03em;
+  opacity: 0.55;
+}
+
+@supports not (text-box: trim-both cap alphabetic) {
+  .value {
+    margin: -0.12em 0 -0.16em;
+  }
+
+  .title,
+  .text {
+    margin-block: calc(
+      calc(19.2 * var(--cu)) * 0.355 - calc(23 * var(--cu)) / 2
+    );
+  }
+}

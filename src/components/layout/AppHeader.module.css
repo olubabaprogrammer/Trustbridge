@@ -431,6 +431,20 @@
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
 }
 
+:global(html[data-nav-theme="light"]) .header[data-route="home"] {
+  color: var(--graphite);
+}
+
+:global(html[data-nav-theme="light"]) .header[data-route="home"] .ctaLabel,
+:global(html[data-nav-theme="light"]) .header[data-route="home"] .ctaArrow {
+  background: var(--sky);
+  color: var(--white);
+}
+
+:global(html[data-nav-theme="light"]) .header[data-route="home"] .bannerTag {
+  color: var(--graphite);
+}
+
 @media (min-width: 1180px) {
   .pill {
     display: flex;

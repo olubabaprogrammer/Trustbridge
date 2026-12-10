@@ -19,7 +19,11 @@ export function AppHeaderFallback() {
     <>
       {isHome ? null : <AnnouncementBar />}
 
-      <header className={headerClassName} data-theme={isHome ? "dark" : "light"}>
+      <header
+        className={headerClassName}
+        data-theme={isHome ? "dark" : "light"}
+        data-route={isHome ? "home" : "page"}
+      >
         {isHome ? <p className={styles.bannerTag}>{ANNOUNCEMENT}</p> : null}
 
         <div className={styles.row} data-reveal="nav">
