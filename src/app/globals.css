@@ -170,6 +170,22 @@
   animation: ticker var(--ticker-duration, 30s) linear infinite;
 }
 
+@keyframes heroFade {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-fade {
+  opacity: 0;
+  animation: heroFade 0.9s var(--ease) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -180,7 +196,8 @@
     scroll-behavior: auto !important;
   }
 
-  .rv {
+  .rv,
+  .hero-fade {
     opacity: 1 !important;
     transform: none !important;
   }
