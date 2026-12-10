@@ -1,1 +1,183 @@
 @import "tailwindcss";
+
+:root {
+  /* Scale: 1 design px */
+  --u: min(100vw / 1440, 100svh / 800);
+
+  /* Families */
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-serif: var(--font-instrument-serif), "Times New Roman", serif;
+
+  /* Colors */
+  --night: #020a16;
+  --white: #ffffff;
+  --ink: #161616;
+  --graphite: #3b3b3b;
+  --sky: #63c6ae;
+  --blue: #3fd6a6;
+  --blue-deep: #0c9a8c;
+  --blue-pale: #b3ecd9;
+  --card-top: #f6f6f6;
+  --card-bottom: #eaeaea;
+  --muted: #898989;
+  --rule: #888888;
+  --glass: rgba(102, 102, 102, 0.3);
+  --glass-button: rgba(255, 255, 255, 0.15);
+  --shade: rgba(0, 0, 0, 0.15);
+  --fog-tint: rgba(217, 217, 217, 0.15);
+  --glow-core: rgba(255, 220, 196, 0.95);
+  --glow-edge: rgba(240, 160, 150, 0.45);
+
+  /* Spacing and shape */
+  --edge: calc(28 * var(--u));
+  --column: calc(331 * var(--u));
+  --radius-pill: 100px;
+  --radius-lens: calc(28 * var(--u));
+
+  /* Type scale (design px) */
+  --display-size: calc(115 * var(--u));
+  --display-serif-size: calc(140 * var(--u));
+  --body-size: calc(15.3 * var(--u));
+  --body-leading: calc(18.4 * var(--u));
+  --discover-size: calc(17.2 * var(--u));
+  --counter-size: calc(26 * var(--u));
+  --stat-value-size: calc(75 * var(--u));
+  --stat-text-size: calc(19.2 * var(--u));
+  --stat-text-leading: calc(23 * var(--u));
+  --lens-index-size: calc(13.4 * var(--u));
+  --lens-item-size: calc(16.8 * var(--u));
+  --lens-score-size: calc(36.7 * var(--u));
+  --lens-score-label-size: calc(10.7 * var(--u));
+  --lens-metric-size: calc(13.8 * var(--u));
+  --brand-size: calc(29 * var(--u));
+  --brand-leading: calc(26 * var(--u));
+
+  /* Tracking */
+  --display-tracking: -0.04em;
+  --display-serif-tracking: -0.02em;
+  --body-tracking: -0.03em;
+  --discover-tracking: -0.04em;
+  --counter-tracking: -0.03em;
+  --stat-value-tracking: -0.02em;
+  --stat-text-tracking: -0.03em;
+  --lens-index-tracking: -0.03em;
+  --lens-item-tracking: -0.03em;
+  --lens-score-tracking: -0.04em;
+  --lens-score-label-tracking: -0.03em;
+  --lens-metric-tracking: -0.03em;
+  --brand-tracking: -0.05em;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --u: min(100vw / 415, 100svh / 760);
+    --edge: calc(20 * var(--u));
+    --display-size: calc(48 * var(--u));
+    --display-serif-size: calc(58.5 * var(--u));
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  background-color: var(--white);
+  color: var(--graphite);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Type roles */
+.type-display,
+.type-serif,
+.type-body,
+.type-counter,
+.type-card-title,
+.type-stat-text {
+  text-box: trim-both cap alphabetic;
+}
+
+.type-display {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: var(--display-size);
+  letter-spacing: var(--display-tracking);
+  line-height: 1;
+}
+
+.type-serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: var(--display-serif-size);
+  letter-spacing: var(--display-serif-tracking);
+  line-height: 0;
+}
+
+.type-body {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: var(--body-size);
+  letter-spacing: var(--body-tracking);
+  line-height: var(--body-leading);
+}
+
+.type-counter {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: var(--counter-size);
+  letter-spacing: var(--counter-tracking);
+  line-height: 1;
+}
+
+.type-card-title {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: var(--body-size);
+  letter-spacing: var(--body-tracking);
+  line-height: 1.15;
+}
+
+.type-stat-text {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: var(--stat-text-size);
+  letter-spacing: var(--stat-text-tracking);
+  line-height: var(--stat-text-leading);
+}
+
+@supports not (text-box: trim-both cap alphabetic) {
+  .type-display,
+  .type-counter {
+    margin: -0.15em 0 -0.14em;
+  }
+
+  .type-serif {
+    margin: -0.12em 0 -0.16em;
+  }
+
+  .type-body,
+  .type-card-title {
+    margin-block: calc(
+      var(--body-size) * 0.355 - var(--body-leading) / 2
+    );
+  }
+
+  .type-stat-text {
+    margin-block: calc(
+      var(--stat-text-size) * 0.355 - var(--stat-text-leading) / 2
+    );
+  }
+}
