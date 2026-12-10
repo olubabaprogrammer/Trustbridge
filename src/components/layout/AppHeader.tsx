@@ -115,7 +115,11 @@ export function AppHeader() {
         data-theme={theme}
         data-route={isHome ? "home" : "page"}
       >
-        {isHome ? <p className={styles.bannerTag}>{ANNOUNCEMENT}</p> : null}
+        {isHome ? (
+          <p className={styles.bannerTag} data-reveal="banner">
+            {ANNOUNCEMENT}
+          </p>
+        ) : null}
 
         <div className={styles.row} data-reveal="nav">
           <Link

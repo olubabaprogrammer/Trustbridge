@@ -1,16 +1,12 @@
 .scene {
   --scene-object-position: center 40%;
+  --sun: 1;
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
   background-color: var(--night);
-  opacity: 0;
-  transition: opacity 0.6s ease-out;
-}
-
-.visible {
   opacity: 1;
 }
 
@@ -26,13 +22,13 @@
 .day {
   mask-image: linear-gradient(
     to bottom,
-    #000 calc(var(--sun, 0) * 160% - 60%),
-    transparent calc(var(--sun, 0) * 160%)
+    #000 calc(var(--sun, 1) * 160% - 60%),
+    transparent calc(var(--sun, 1) * 160%)
   );
   -webkit-mask-image: linear-gradient(
     to bottom,
-    #000 calc(var(--sun, 0) * 160% - 60%),
-    transparent calc(var(--sun, 0) * 160%)
+    #000 calc(var(--sun, 1) * 160% - 60%),
+    transparent calc(var(--sun, 1) * 160%)
   );
 }
 
@@ -75,10 +71,4 @@
   height: 1px;
   visibility: hidden;
   pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scene {
-    transition: none;
-  }
 }

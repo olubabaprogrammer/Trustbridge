@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { LeftArrow, RightArrow } from "@/components/landing/Icons";
 import styles from "./LensCard.module.css";
 
@@ -25,7 +25,6 @@ export function LensCard() {
   const gradientId = `lens-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   const step = STEPS[index];
-  const dash = `${(CIRCUMFERENCE * step.fill) / 100} ${CIRCUMFERENCE}`;
 
   const previous = () => {
     setIndex((current) => (current + STEPS.length - 1) % STEPS.length);
@@ -92,6 +91,8 @@ export function LensCard() {
             <circle cx="87.847" cy="87.847" r="87.847" fill="var(--glass-button)" />
             <circle
               className={styles.ring}
+              data-lens-ring
+              data-ring-length={CIRCUMFERENCE}
               cx="87.847"
               cy="87.847"
               r={RADIUS}
@@ -100,7 +101,12 @@ export function LensCard() {
               strokeWidth="5.12"
               strokeLinecap="butt"
               transform="rotate(-90 87.847 87.847)"
-              strokeDasharray={dash}
+              style={
+                {
+                  "--ring-length": CIRCUMFERENCE,
+                  "--ring-progress": step.fill,
+                } as CSSProperties
+              }
             />
           </svg>
 

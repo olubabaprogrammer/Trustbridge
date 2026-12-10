@@ -112,7 +112,14 @@
 }
 
 .ring {
+  --ring-length: 535.9;
+  stroke-dasharray: calc(var(--ring-length) * var(--ring-progress) / 100)
+    var(--ring-length);
   transition: stroke-dasharray 320ms ease;
+}
+
+.ring[data-ring-animating="true"] {
+  transition: none;
 }
 
 .ringCenter {

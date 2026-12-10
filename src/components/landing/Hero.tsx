@@ -28,7 +28,7 @@ export function Hero() {
       </h1>
 
       <div className={styles.right}>
-        <p className={styles.eyebrow}>
+        <p className={styles.eyebrow} data-reveal="eyebrow">
           VERIFIED COMMERCE FOR SMALL FASHION BUSINESSES
         </p>
 

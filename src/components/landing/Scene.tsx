@@ -8,11 +8,14 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type Ref,
 } from "react";
-import { useScenePictures } from "@/lib/useScenePictures";
+import type { ScenePictures } from "@/lib/useScenePictures";
 import styles from "./Scene.module.css";
 
 type SceneProps = {
+  pictures: ScenePictures;
+  sceneRef?: Ref<HTMLDivElement>;
   className?: string;
   style?: CSSProperties;
 };
@@ -70,8 +73,8 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-export function Scene({ className, style }: SceneProps) {
-  const { dayUrl, nightUrl, status } = useScenePictures();
+export function Scene({ pictures, sceneRef, className, style }: SceneProps) {
+  const { dayUrl, nightUrl } = pictures;
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const tilesRef = useRef<HTMLDivElement>(null);
 
@@ -153,13 +156,16 @@ export function Scene({ className, style }: SceneProps) {
     };
   }, [ranks, tiles.length]);
 
-  const visible = status === "ready" || status === "error";
-  const rootClassName = [styles.scene, visible ? styles.visible : null, className]
-    .filter(Boolean)
-    .join(" ");
+  const rootClassName = [styles.scene, className].filter(Boolean).join(" ");
 
   return (
-    <div className={rootClassName} style={style} aria-hidden="true">
+    <div
+      ref={sceneRef}
+      className={rootClassName}
+      style={style}
+      aria-hidden="true"
+      data-scene
+    >
       {nightUrl ? (
         <img className={styles.picture} src={nightUrl} alt="" />
       ) : null}
@@ -169,10 +175,11 @@ export function Scene({ className, style }: SceneProps) {
           className={`${styles.picture} ${styles.day}`}
           src={dayUrl}
           alt=""
+          data-day
         />
       ) : null}
 
-      <div className={styles.glow} />
+      <div className={styles.glow} data-glow />
       <div className={styles.shade} />
 
       <div ref={tilesRef} className={styles.tiles}>

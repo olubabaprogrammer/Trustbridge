@@ -24,7 +24,11 @@ export function AppHeaderFallback() {
         data-theme={isHome ? "dark" : "light"}
         data-route={isHome ? "home" : "page"}
       >
-        {isHome ? <p className={styles.bannerTag}>{ANNOUNCEMENT}</p> : null}
+        {isHome ? (
+          <p className={styles.bannerTag} data-reveal="banner">
+            {ANNOUNCEMENT}
+          </p>
+        ) : null}
 
         <div className={styles.row} data-reveal="nav">
           <Link href="/" className={styles.brand} aria-label="TrustBridge home">

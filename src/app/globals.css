@@ -187,3 +187,14 @@ html[data-motion="on"] [data-reveal^="clarity"],
 html[data-motion="on"] [data-reveal^="records"] {
   opacity: 0;
 }
+
+/* Landing intro: applies only while the intro is pending. */
+html[data-intro="pending"]
+  [data-reveal]:not([data-reveal^="clarity"]):not([data-reveal^="records"]) {
+  opacity: 0;
+}
+
+html[data-intro="pending"]:not([data-header-active="true"]) header,
+html[data-intro="pending"]:not([data-header-active="true"]) header * {
+  pointer-events: none;
+}
