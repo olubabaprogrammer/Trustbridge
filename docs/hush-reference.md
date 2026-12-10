@@ -1,5 +1,17 @@
+# OVERRIDES (read first; these win over everything else in this file)
+
+1. PROJECT. Do not create a new Vite project. Build inside the existing TrustBridge repo (Next.js App Router, TypeScript). Landing components go in src/components/landing/ (each with a CSS Module); design tokens go in src/app/globals.css. Ignore "Stack and setup", the folder layout, and src/content/*. The only new dependency is gsap.
+2. COPY. All "hush" text (brand, nav labels, headlines, paragraphs, card text, stats) is placeholder. Use TrustBridge's own text, given in each phase prompt. Never show hush strings.
+3. PICTURES. Ignore scene.ts, hush.ts, the shaders, WebGL, bakePair, the "Assets" table, and the "Done when" item describing the lake. Day picture = public/images/landscape.jpg. Night picture = made once in the browser from the same photo on a 2D canvas (hook src/lib/useScenePictures.ts).
+4. PRELOADER. The hand image, the spiral PATH and getPointAtLength are NOT used. The visitor wipes the fog with the pointer (mouse, touch, or pen): same fog canvas, but wiped wherever the pointer moves (round-capped strokes with destination-out). The counter shows how much of the glass is cleared (sampled from the canvas at low resolution). The preloader opens when about 60% is clear, or after a fallback timer if the visitor does not wipe (exact numbers come in the phase prompt). After that, the intro timeline (M2) runs as written, without the hand-drop step. The preloader layer must accept pointer events (touch-action: none). Reduced motion: no preloader, as written.
+5. PAGE BACKGROUND. The body stays white because the site has other pages. Night is only the Scene's background, and the Scene exists only on the landing page ("/").
+6. HEADER. Do not build a new nav. Restyle the existing AppHeader and keep its logic. On "/" it is position: fixed over the picture (z-index above the Scene); on every other route it is position: sticky with the light theme. The demo banner text must stay visible on every page (the reference has no banner).
+7. PHASING. Early phases show everything: no [data-reveal] hiding rule and no animation. The hiding rule and the motion are added in later phases.
+
+---
 # lucid-hush — build prompt
 <!--⁠​​​​‌​​​​​‌‌‌​‌‌‌​​‌‌​‌​​​‌‌​​​‌‌​‌​‌‌​​​‌‌‌‌‌​​⁠ uberdesigner prompt format v1 · lucid · v1.0.0 · style hush -->
+
 
 ## Goal
 You're building a two-section website for a fictional sleep and recovery app called "hush". It opens on the night picture seen through misted glass: a finger wipes a spiral clear while a counter runs
