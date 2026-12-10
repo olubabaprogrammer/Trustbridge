@@ -134,7 +134,9 @@ afterEach(async () => {
 
 describe("public seller API", () => {
   it("lists all three sellers anonymously", async () => {
-    const response = await getDirectory();
+    const response = await getDirectory(
+      new Request("http://localhost/api/sellers"),
+    );
     const body = (await response.json()) as {
       sellers: PublicSellerProfile[];
     };
@@ -155,7 +157,9 @@ describe("public seller API", () => {
   });
 
   it("contains no private seeded data in the directory or profile", async () => {
-    const directory = await getDirectory();
+    const directory = await getDirectory(
+      new Request("http://localhost/api/sellers"),
+    );
     const profile = await getProfile(
       new Request("http://localhost/api/sellers/biz_amara/profile"),
       profileContext("biz_amara"),

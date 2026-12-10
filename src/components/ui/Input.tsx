@@ -29,19 +29,14 @@ export function Input({
       .join(" ") || undefined;
 
   return (
-    <label className="block">
+    <label>
       {label ? <span className={labelClasses}>{label}</span> : null}
       <input
         {...props}
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={cn(
-          controlClasses,
-          error &&
-            "border-danger-600 focus:border-danger-600 focus:ring-danger-50",
-          className,
-        )}
+        className={cn(controlClasses, className)}
       />
       {hint ? (
         <span id={hintId} className={hintClasses}>
@@ -50,9 +45,7 @@ export function Input({
       ) : null}
       {error ? (
         <span id={errorId} className={errorClasses}>
-          <span aria-hidden="true" className="mr-1 font-bold">
-            !
-          </span>
+          <span aria-hidden="true">!</span>
           <span>{error}</span>
         </span>
       ) : null}

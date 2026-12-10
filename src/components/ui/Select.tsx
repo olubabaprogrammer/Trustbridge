@@ -30,19 +30,14 @@ export function Select({
       .join(" ") || undefined;
 
   return (
-    <label className="block">
+    <label>
       {label ? <span className={labelClasses}>{label}</span> : null}
       <select
         {...props}
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={cn(
-          controlClasses,
-          error &&
-            "border-danger-600 focus:border-danger-600 focus:ring-danger-50",
-          className,
-        )}
+        className={cn(controlClasses, className)}
       >
         {children}
       </select>
@@ -53,9 +48,7 @@ export function Select({
       ) : null}
       {error ? (
         <span id={errorId} className={errorClasses}>
-          <span aria-hidden="true" className="mr-1 font-bold">
-            !
-          </span>
+          <span aria-hidden="true">!</span>
           <span>{error}</span>
         </span>
       ) : null}

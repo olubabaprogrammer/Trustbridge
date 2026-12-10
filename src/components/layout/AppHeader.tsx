@@ -5,7 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronRight, Menu, X } from "lucide-react";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
-import { ScrollProgress } from "@/components/landing/ScrollProgress";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
@@ -206,7 +205,6 @@ export function AppHeader() {
           </button>
         </div>
 
-        <ScrollProgress />
       </header>
 
       {/* Full-screen mobile menu overlay */}

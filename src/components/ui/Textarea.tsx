@@ -30,7 +30,7 @@ export function Textarea({
       .join(" ") || undefined;
 
   return (
-    <label className="block">
+    <label>
       {label ? <span className={labelClasses}>{label}</span> : null}
       <textarea
         {...props}
@@ -38,12 +38,7 @@ export function Textarea({
         rows={rows}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={cn(
-          controlClasses,
-          error &&
-            "border-danger-600 focus:border-danger-600 focus:ring-danger-50",
-          className,
-        )}
+        className={cn(controlClasses, className)}
       />
       {hint ? (
         <span id={hintId} className={hintClasses}>
@@ -52,9 +47,7 @@ export function Textarea({
       ) : null}
       {error ? (
         <span id={errorId} className={errorClasses}>
-          <span aria-hidden="true" className="mr-1 font-bold">
-            !
-          </span>
+          <span aria-hidden="true">!</span>
           <span>{error}</span>
         </span>
       ) : null}
