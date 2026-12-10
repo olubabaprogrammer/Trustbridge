@@ -22,16 +22,19 @@ export function SellerDirectoryView() {
   const [activeTab, setActiveTab] = useState<"real" | "demo">(
     user?.realm === "demo" ? "demo" : "real",
   );
+  const [lastRealm, setLastRealm] = useState(user?.realm);
 
-  useEffect(() => {
-    if (user?.realm) {
-      setActiveTab(user.realm);
+  if (user?.realm && user.realm !== lastRealm) {
+    setLastRealm(user.realm);
+    const nextTab = user.realm === "demo" ? "demo" : "real";
+    if (nextTab !== activeTab) {
+      setActiveTab(nextTab);
+      setLoadState("loading");
     }
-  }, [user?.realm]);
+  }
 
   useEffect(() => {
     let cancelled = false;
-    setLoadState("loading");
 
     getSellers(activeTab)
       .then((data) => {
@@ -73,7 +76,12 @@ export function SellerDirectoryView() {
         <div className="inline-flex rounded-xl border border-white/10 bg-white/5 p-1 self-start sm:self-auto">
           <button
             type="button"
-            onClick={() => setActiveTab("real")}
+            onClick={() => {
+              if (activeTab !== "real") {
+                setLoadState("loading");
+                setActiveTab("real");
+              }
+            }}
             className={`px-4 py-1.5 text-xs font-mono font-medium rounded-lg transition-all ${
               activeTab === "real"
                 ? "bg-white text-black shadow-xs font-semibold"
@@ -84,7 +92,12 @@ export function SellerDirectoryView() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("demo")}
+            onClick={() => {
+              if (activeTab !== "demo") {
+                setLoadState("loading");
+                setActiveTab("demo");
+              }
+            }}
             className={`px-4 py-1.5 text-xs font-mono font-medium rounded-lg transition-all ${
               activeTab === "demo"
                 ? "bg-white text-black shadow-xs font-semibold"

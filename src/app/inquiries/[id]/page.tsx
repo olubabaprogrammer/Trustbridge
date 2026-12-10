@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState, useRef } from "react";
+import { Suspense, useEffect, useState, useRef } from "react";
 import { fetchInquiry, sendInquiryMessage } from "@/api/inquiries";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Badge } from "@/components/ui/Badge";
@@ -13,7 +13,23 @@ import { Textarea } from "@/components/ui/Textarea";
 import { formatCurrency } from "@/lib/format";
 import type { Inquiry } from "@/types";
 
+function InquiryLoading() {
+  return (
+    <PageContainer className="pt-6">
+      <Card tone="dark" className="p-6 text-xs font-mono text-ink-600">Loading conversation…</Card>
+    </PageContainer>
+  );
+}
+
 export default function InquiryDetailPage() {
+  return (
+    <Suspense fallback={<InquiryLoading />}>
+      <InquiryDetailContent />
+    </Suspense>
+  );
+}
+
+function InquiryDetailContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { user } = useCurrentUser();
@@ -66,11 +82,7 @@ export default function InquiryDetailPage() {
   }
 
   if (loading) {
-    return (
-      <PageContainer className="pt-6">
-        <Card tone="dark" className="p-6 text-xs font-mono text-ink-600">Loading conversation…</Card>
-      </PageContainer>
-    );
+    return <InquiryLoading />;
   }
 
   if (error || !inquiry) {

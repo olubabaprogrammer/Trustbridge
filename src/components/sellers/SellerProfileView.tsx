@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { getSellerProfile } from "@/api/sellers";
 import { Badge } from "@/components/ui/Badge";

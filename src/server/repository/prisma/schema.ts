@@ -72,7 +72,10 @@ function getOrCreatePrisma(): PrismaClient {
   if (!globalForPrisma.__trustbridgePrismaClient) {
     const rawUrl = process.env.DATABASE_URL ?? "file:./.data/trustbridge.db";
     const filePath = rawUrl.startsWith("file:") ? rawUrl.slice("file:".length) : rawUrl;
-    const resolvedPath = path.resolve(process.cwd(), filePath);
+    const resolvedPath = path.resolve(
+      /*turbopackIgnore: true*/ process.cwd(),
+      filePath,
+    );
     globalForPrisma.__trustbridgePrismaClient = createPrismaClient(resolvedPath);
   }
   return globalForPrisma.__trustbridgePrismaClient;

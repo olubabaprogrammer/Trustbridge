@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { fetchInquiries } from "@/api/inquiries";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Badge } from "@/components/ui/Badge";
-import { Button, buttonStyles } from "@/components/ui/Button";
+import { buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { formatCurrency } from "@/lib/format";
