@@ -58,3 +58,6 @@ next-env.d.ts
 
 # generated prisma client
 /src/generated/prisma/
+
+# local image originals
+originals/
