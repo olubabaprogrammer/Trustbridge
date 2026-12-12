@@ -214,7 +214,7 @@ describe("OrderAgreementForm messaging", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByRole("status").className).toContain("text-ink-500");
+      expect(screen.getByRole("status").className).toContain("text-ink-600");
     });
   });
 });

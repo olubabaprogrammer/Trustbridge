@@ -113,12 +113,12 @@ export default function DemoLoginPage() {
 
   return (
     <PageContainer className="space-y-6 pt-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
         <div className="space-y-1">
-          <p className="text-xs font-mono font-medium text-accent-orange uppercase tracking-wider">
+          <p className="text-xs font-mono font-medium text-brand-700 uppercase tracking-wider">
             Demo workspace
           </p>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-white uppercase">
+          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
             Choose a demo account
           </h1>
           <p className="text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
@@ -144,12 +144,12 @@ export default function DemoLoginPage() {
       ) : null}
 
       {user ? (
-        <Card tone="inner" className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border border-black/5 rounded-2xl">
+        <Card tone="inner" className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border border-line-pale rounded-2xl">
           <div>
-            <p className="text-sm font-mono font-bold text-black">
+            <p className="text-sm font-mono font-bold text-ink-900">
               Signed in as {user.fullName}
             </p>
-            <p className="mt-0.5 text-xs font-mono text-black/70">
+            <p className="mt-0.5 text-xs font-mono text-ink-700">
               Role: {roleLabels[user.role]}. Pick another account below to switch.
             </p>
           </div>
@@ -164,7 +164,7 @@ export default function DemoLoginPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-white/80 text-black border-black/20"
+                className="bg-surface text-ink-900 border-line"
                 disabled={resetState === "working"}
                 onClick={() => {
                   void handleReset();
@@ -178,7 +178,7 @@ export default function DemoLoginPage() {
       ) : null}
 
       {resetMessage ? (
-        <Card tone="dark" className="p-4 border-accent-orange/30 text-xs font-mono text-accent-orange" role="status">
+        <Card tone="dark" className="p-4 border-accent-orange/30 text-xs font-mono text-brand-700" role="status">
           {resetMessage}
         </Card>
       ) : null}
@@ -198,7 +198,7 @@ export default function DemoLoginPage() {
       {loadState === "error" ? (
         <Card tone="dark" className="p-6 space-y-3 border-danger-600/30">
           <div>
-            <h2 className="text-sm font-mono font-semibold text-white">
+            <h2 className="text-sm font-mono font-semibold text-ink-900">
               Could not load demo accounts
             </h2>
             <p className="mt-1 text-xs font-mono text-ink-600">{errorMessage}</p>
@@ -220,7 +220,7 @@ export default function DemoLoginPage() {
             return (
               <section key={role} className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-mono font-semibold text-white">
+                  <h2 className="text-base font-mono font-semibold text-ink-900">
                     {roleLabels[role]} accounts
                   </h2>
                   <Badge variant={roleVariants[role]}>
@@ -237,14 +237,14 @@ export default function DemoLoginPage() {
                       <Card
                         key={demoUser.id}
                         tone="dark"
-                        className="p-5 flex flex-col justify-between gap-4 bg-surface-card border border-white/10 rounded-2xl"
+                        className="p-5 flex flex-col justify-between gap-4 bg-surface-card border border-line rounded-2xl"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="space-y-1">
-                            <h3 className="text-base font-mono font-bold text-white">
+                            <h3 className="text-base font-mono font-bold text-ink-900">
                               {demoUser.fullName}
                             </h3>
-                            <p className="break-all text-xs font-mono text-ink-500">
+                            <p className="break-all text-xs font-mono text-ink-600">
                               {demoUser.email}
                             </p>
                           </div>
@@ -257,11 +257,11 @@ export default function DemoLoginPage() {
                           {roleDescriptions[demoUser.role]}
                         </p>
 
-                        <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/10 pt-4">
+                        <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
                           {isCurrent ? (
                             <Badge variant="brand">Current demo user</Badge>
                           ) : (
-                            <span className="text-[11px] font-mono text-ink-500">
+                            <span className="text-[11px] font-mono text-ink-600">
                               No password required
                             </span>
                           )}

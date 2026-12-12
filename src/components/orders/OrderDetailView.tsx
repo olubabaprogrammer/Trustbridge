@@ -496,7 +496,7 @@ function OrderDetailContent({ id }: { id: string }) {
         <div className="space-y-2">
           <Link
             href="/orders"
-            className="text-sm font-medium text-brand-600 hover:text-brand-700"
+            className="text-sm font-medium text-brand-700 hover:text-brand-800"
           >
             Back to orders
           </Link>
@@ -506,7 +506,7 @@ function OrderDetailContent({ id }: { id: string }) {
             </h1>
             <OrderStatusBadge status={order.status} />
           </div>
-          <p className="font-mono text-xs font-medium text-ink-500">
+          <p className="font-mono text-xs font-medium text-ink-600">
             {order.reference}
           </p>
           <p className="max-w-2xl text-sm leading-6 text-ink-700">

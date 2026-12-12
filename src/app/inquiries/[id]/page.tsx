@@ -89,7 +89,7 @@ function InquiryDetailContent() {
     return (
       <PageContainer width="narrow" className="pt-6">
         <Card tone="dark" className="p-6 space-y-4 border-danger-600/30">
-          <h1 className="text-xl font-mono font-bold text-white uppercase">Conversation Unavailable</h1>
+          <h1 className="text-xl font-mono font-bold text-ink-900 uppercase">Conversation Unavailable</h1>
           <p className="text-xs font-mono text-danger-600">{error || "Inquiry not found"}</p>
           <Button variant="outline" size="sm" onClick={() => router.push("/inquiries")}>
             Back to inquiries
@@ -112,23 +112,23 @@ function InquiryDetailContent() {
 
   return (
     <PageContainer className="space-y-6 pt-6 max-w-5xl">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
         <div>
           <Link
             href="/inquiries"
-            className="text-xs font-mono font-medium text-accent-orange hover:underline mb-1 inline-block"
+            className="text-xs font-mono font-medium text-brand-700 hover:underline mb-1 inline-block"
           >
             ← Back to all inquiries
           </Link>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-mono font-bold tracking-tight text-white uppercase">
+            <h1 className="text-2xl font-mono font-bold tracking-tight text-ink-900 uppercase">
               {inquiry.itemTitle}
             </h1>
             <Badge variant="brand">{inquiry.status}</Badge>
           </div>
           <p className="text-xs font-mono text-ink-600 mt-1">
-            Discussion between <strong className="text-white">{inquiry.buyer?.fullName || "Buyer"}</strong> and{" "}
-            <strong className="text-white">{inquiry.business?.name || "Seller"}</strong>
+            Discussion between <strong className="text-ink-900">{inquiry.buyer?.fullName || "Buyer"}</strong> and{" "}
+            <strong className="text-ink-900">{inquiry.business?.name || "Seller"}</strong>
           </p>
         </div>
 
@@ -155,20 +155,20 @@ function InquiryDetailContent() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-3">
         {/* Inquiry Specs Card */}
-        <Card tone="inner" className="p-5 h-fit space-y-3.5 md:col-span-1 border border-black/5 bg-inner-card rounded-2xl">
-          <span className="text-xs text-black/50 block">DETAILS</span>
-          <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-black">
+        <Card tone="inner" className="p-5 h-fit space-y-3.5 md:col-span-1 border border-line-pale bg-inner-card rounded-2xl">
+          <span className="text-xs text-ink-600 block">DETAILS</span>
+          <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-ink-900">
             Request Specifications
           </h2>
           <div>
-            <p className="text-[10px] font-mono uppercase text-black/50 font-bold">Item Requirements</p>
-            <p className="text-xs font-mono text-black font-medium whitespace-pre-wrap mt-0.5">
+            <p className="text-[10px] font-mono uppercase text-ink-600 font-bold">Item Requirements</p>
+            <p className="text-xs font-mono text-ink-900 font-medium whitespace-pre-wrap mt-0.5">
               {inquiry.description}
             </p>
           </div>
           <div>
-            <p className="text-[10px] font-mono uppercase text-black/50 font-bold">Target Budget</p>
-            <p className="text-sm font-mono text-black font-bold">
+            <p className="text-[10px] font-mono uppercase text-ink-600 font-bold">Target Budget</p>
+            <p className="text-sm font-mono text-ink-900 font-bold">
               {inquiry.targetBudgetKobo
                 ? formatCurrency(inquiry.targetBudgetKobo, "NGN")
                 : "Flexible"}
@@ -176,27 +176,27 @@ function InquiryDetailContent() {
           </div>
           {inquiry.targetDeadline && (
             <div>
-              <p className="text-[10px] font-mono uppercase text-black/50 font-bold">Target Deadline</p>
-              <p className="text-xs font-mono text-black font-medium">
+              <p className="text-[10px] font-mono uppercase text-ink-600 font-bold">Target Deadline</p>
+              <p className="text-xs font-mono text-ink-900 font-medium">
                 {new Date(inquiry.targetDeadline).toLocaleDateString()}
               </p>
             </div>
           )}
-          <div className="pt-2 border-t border-black/10 text-[11px] font-mono text-black/60">
+          <div className="pt-2 border-t border-line text-[11px] font-mono text-ink-600">
             Created on {new Date(inquiry.createdAt).toLocaleDateString()}
           </div>
         </Card>
 
         {/* Chat / Message thread */}
-        <Card tone="dark" className="flex flex-col h-[520px] md:col-span-2 p-0 overflow-hidden bg-surface-card border border-white/10 rounded-2xl">
-          <div className="p-4 border-b border-white/10 bg-white/5 font-mono text-xs text-white font-semibold flex items-center justify-between">
+        <Card tone="dark" className="flex flex-col h-[520px] md:col-span-2 p-0 overflow-hidden bg-surface-card border border-line rounded-2xl">
+          <div className="p-4 border-b border-line bg-surface-50 font-mono text-xs text-ink-900 font-semibold flex items-center justify-between">
             <span>Direct Inquiry Chat</span>
-            <span className="text-[10px] font-mono text-ink-500 uppercase tracking-wider">Encrypted in-platform</span>
+            <span className="text-[10px] font-mono text-ink-600 uppercase tracking-wider">Encrypted in-platform</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-black/40">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-surface-50">
             {(!inquiry.messages || inquiry.messages.length === 0) ? (
-              <p className="text-center text-xs font-mono text-ink-500 my-10">
+              <p className="text-center text-xs font-mono text-ink-600 my-10">
                 No messages yet. Send a message to start negotiating details!
               </p>
             ) : (
@@ -210,13 +210,13 @@ function InquiryDetailContent() {
                     <div
                       className={`max-w-[80%] rounded-xl px-3.5 py-2.5 text-xs font-mono leading-relaxed ${
                         isMe
-                          ? "bg-accent-orange text-white rounded-br-none"
-                          : "bg-surface-card border border-white/10 text-white rounded-bl-none"
+                          ? "bg-brand-700 text-white rounded-br-none"
+                          : "bg-surface-card border border-line text-ink-900 rounded-bl-none"
                       }`}
                     >
                       <p className="whitespace-pre-wrap">{msg.message}</p>
                     </div>
-                    <span className="text-[10px] font-mono text-ink-500 mt-1 px-1">
+                    <span className="text-[10px] font-mono text-ink-600 mt-1 px-1">
                       {new Date(msg.createdAt).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -229,13 +229,13 @@ function InquiryDetailContent() {
             <div ref={chatBottomRef} />
           </div>
 
-          <form onSubmit={handleSendMessage} className="p-3 border-t border-white/10 bg-surface-card flex gap-2">
+          <form onSubmit={handleSendMessage} className="p-3 border-t border-line bg-surface-card flex gap-2">
             <Textarea
               rows={1}
               placeholder={`Write a message to ${otherParty}…`}
               value={reply}
               onChange={(e) => setReply(e.target.value)}
-              className="resize-none text-xs font-mono min-h-[40px] py-2 bg-black border-white/10 text-white"
+              className="resize-none text-xs font-mono min-h-[40px] py-2 bg-surface border-line text-ink-900"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();

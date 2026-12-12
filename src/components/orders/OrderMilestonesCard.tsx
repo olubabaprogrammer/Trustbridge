@@ -57,14 +57,14 @@ export function OrderMilestonesCard({
   return (
     <Card tone="dark" className="space-y-4 p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-white">
+        <h2 className="text-lg font-semibold text-ink-900">
           Milestones
         </h2>
         <Badge variant="neutral">{milestones.length}</Badge>
       </div>
 
       {milestones.length === 0 ? (
-        <p className="text-sm text-white/60">No milestones yet.</p>
+        <p className="text-sm text-ink-600">No milestones yet.</p>
       ) : (
         <ol className="space-y-4">
           {milestones.map((milestone) => {
@@ -91,48 +91,48 @@ export function OrderMilestonesCard({
             return (
               <li
                 key={milestone.id}
-                className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5"
+                className="rounded-2xl border border-line bg-surface-50 p-4 sm:p-5"
               >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-white/50">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-ink-600">
                     Milestone {milestone.position}
                   </p>
-                  <h3 className="mt-0.5 text-sm font-semibold text-white">
+                  <h3 className="mt-0.5 text-sm font-semibold text-ink-900">
                     {milestone.title}
                   </h3>
                 </div>
                 <MilestoneStatusBadge status={milestone.status} />
               </div>
               {milestone.description ? (
-                <p className="mt-2 text-sm leading-6 text-white/70">
+                <p className="mt-2 text-sm leading-6 text-ink-600">
                   {milestone.description}
                 </p>
               ) : null}
-              <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-white/10 pt-3 text-sm sm:grid-cols-4">
+              <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm sm:grid-cols-4">
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wider text-white/50">Amount</dt>
-                  <dd className="mt-0.5 font-medium text-white">
+                  <dt className="text-[11px] uppercase tracking-wider text-ink-600">Amount</dt>
+                  <dd className="mt-0.5 font-medium text-ink-900">
                     {formatCurrency(milestone.amountKobo, order.currency)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wider text-white/50">Due</dt>
-                  <dd className="mt-0.5 text-white/80">
+                  <dt className="text-[11px] uppercase tracking-wider text-ink-600">Due</dt>
+                  <dd className="mt-0.5 text-ink-900/80">
                     {formatDate(milestone.dueDate)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wider text-white/50">Submitted</dt>
-                  <dd className="mt-0.5 text-white/80">
+                  <dt className="text-[11px] uppercase tracking-wider text-ink-600">Submitted</dt>
+                  <dd className="mt-0.5 text-ink-900/80">
                     {milestone.submittedAt
                       ? formatDate(milestone.submittedAt)
                       : "Not yet"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wider text-white/50">Approved</dt>
-                  <dd className="mt-0.5 text-white/80">
+                  <dt className="text-[11px] uppercase tracking-wider text-ink-600">Approved</dt>
+                  <dd className="mt-0.5 text-ink-900/80">
                     {milestone.approvedAt
                       ? formatDate(milestone.approvedAt)
                       : "Not yet"}
@@ -140,7 +140,7 @@ export function OrderMilestonesCard({
                 </div>
               </dl>
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-xs text-white/50">Release</span>
+                <span className="text-xs text-ink-600">Release</span>
                 {ledger ? (
                   milestoneRelease ? (
                     <>
@@ -151,7 +151,7 @@ export function OrderMilestonesCard({
                           order.currency,
                         )}
                       </Badge>
-                      <span className="text-xs text-white/50">
+                      <span className="text-xs text-ink-600">
                         {formatDateTime(milestoneRelease.createdAt)}
                       </span>
                     </>
@@ -159,20 +159,20 @@ export function OrderMilestonesCard({
                     <Badge variant="neutral">Not released</Badge>
                   )
                 ) : (
-                  <span className="text-xs text-white/50">
+                  <span className="text-xs text-ink-600">
                     Release status unavailable.
                   </span>
                 )}
               </div>
               {latestChangeRequest ? (
                 <Alert variant="warning" className="mt-3 space-y-1">
-                  <p className="font-semibold text-white">
+                  <p className="font-semibold text-ink-900">
                     Changes requested for &quot;{milestone.title}&quot;
                   </p>
-                  <p className="font-normal text-white/80">
+                  <p className="font-normal text-ink-900/80">
                     &quot;{latestChangeRequest.reason}&quot;
                   </p>
-                  <p className="text-xs font-normal text-white/60">
+                  <p className="text-xs font-normal text-ink-600">
                     {userNames.get(latestChangeRequest.actorId) ??
                       "Buyer"}{" "}
                     · {formatDateTime(latestChangeRequest.createdAt)} ·
@@ -181,25 +181,25 @@ export function OrderMilestonesCard({
                 </Alert>
               ) : null}
               {milestoneEvidence.length > 0 ? (
-                <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/40 p-3">
-                  <p className="text-xs font-medium uppercase tracking-wider text-white/50">
+                <div className="mt-3 space-y-2 rounded-xl border border-line bg-surface-50 p-3">
+                  <p className="text-xs font-medium uppercase tracking-wider text-ink-600">
                     Evidence
                   </p>
                   <ol className="space-y-3">
                     {milestoneEvidence.map((item, index) => (
                       <li
                         key={item.id}
-                        className="rounded-xl border border-white/10 bg-white/[0.03] p-3"
+                        className="rounded-xl border border-line bg-surface-50 p-3"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-xs font-semibold text-white/80">
+                          <p className="text-xs font-semibold text-ink-900/80">
                             Submission {index + 1}
                           </p>
-                          <p className="text-xs text-white/50">
+                          <p className="text-xs text-ink-600">
                             {formatDateTime(item.createdAt)}
                           </p>
                         </div>
-                        <p className="mt-1 text-sm leading-6 text-white/70">
+                        <p className="mt-1 text-sm leading-6 text-ink-600">
                           {item.description}
                         </p>
                         {item.url ? (
@@ -207,7 +207,7 @@ export function OrderMilestonesCard({
                             href={item.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="mt-1 inline-block text-sm font-medium text-[#F64302] hover:underline"
+                            className="mt-1 inline-block text-sm font-medium text-brand-700 hover:underline"
                           >
                             {item.url}
                           </a>
@@ -215,26 +215,26 @@ export function OrderMilestonesCard({
                       </li>
                     ))}
                   </ol>
-                  <p className="text-xs leading-5 text-white/50">
+                  <p className="text-xs leading-5 text-ink-600">
                     Evidence is a claim by the seller, not proof.
                   </p>
                 </div>
               ) : milestone.status === "submitted" ? (
-                <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/40 p-3">
-                  <p className="text-xs font-medium uppercase tracking-wider text-white/50">
+                <div className="mt-3 space-y-2 rounded-xl border border-line bg-surface-50 p-3">
+                  <p className="text-xs font-medium uppercase tracking-wider text-ink-600">
                     Evidence
                   </p>
-                  <p className="text-sm text-white/70">
+                  <p className="text-sm text-ink-600">
                     Evidence submitted for this milestone.
                   </p>
-                  <p className="text-xs leading-5 text-white/50">
+                  <p className="text-xs leading-5 text-ink-600">
                     Evidence is a claim by the seller, not proof.
                   </p>
                 </div>
               ) : null}
               {canReviewMilestone ? (
-                <div className="mt-3 space-y-3 rounded-xl border border-white/10 bg-black/40 p-4">
-                  <p className="text-xs font-medium uppercase tracking-wider text-white/50">
+                <div className="mt-3 space-y-3 rounded-xl border border-line bg-surface-50 p-4">
+                  <p className="text-xs font-medium uppercase tracking-wider text-ink-600">
                     Buyer review
                   </p>
                   <Textarea
@@ -282,8 +282,8 @@ export function OrderMilestonesCard({
               {canSubmitEvidence &&
               (milestone.status === "pending" ||
                 milestone.status === "in_progress") ? (
-                <div className="mt-3 space-y-3 rounded-xl border border-white/10 bg-black/40 p-4">
-                  <p className="text-xs font-medium uppercase tracking-wider text-white/50">
+                <div className="mt-3 space-y-3 rounded-xl border border-line bg-surface-50 p-4">
+                  <p className="text-xs font-medium uppercase tracking-wider text-ink-600">
                     Submit evidence
                   </p>
                   <Textarea

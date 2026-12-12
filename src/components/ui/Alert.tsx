@@ -1,6 +1,20 @@
 import type { HTMLAttributes } from "react";
+import { cn } from "@/lib/cn";
 
-export type AlertVariant = "error" | "success" | "warning" | "info";
+export type AlertVariant =
+  | "error"
+  | "success"
+  | "warning"
+  | "info"
+  | "dispute";
+
+const variantClasses: Record<AlertVariant, string> = {
+  error: "border-danger-600/30 bg-danger-50 text-danger-700",
+  success: "border-success-600/30 bg-success-50 text-success-700",
+  warning: "border-warning-600/30 bg-warning-50 text-warning-700",
+  info: "border-line bg-surface-50 text-ink-700",
+  dispute: "border-dispute-600/30 bg-dispute-50 text-dispute-600",
+};
 
 type AlertProps = HTMLAttributes<HTMLDivElement> & {
   variant?: AlertVariant;
@@ -14,7 +28,11 @@ export function Alert({
   return (
     <div
       role={variant === "error" ? "alert" : "status"}
-      className={className}
+      className={cn(
+        "rounded-2xl border px-3.5 py-2.5 text-xs font-medium tracking-tight",
+        variantClasses[variant],
+        className,
+      )}
       {...props}
     />
   );

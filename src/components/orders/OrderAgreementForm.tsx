@@ -592,7 +592,7 @@ export function OrderAgreementForm({
               aria-live="polite"
               className={
                 milestoneTotalMatches
-                  ? "text-xs text-ink-500"
+                  ? "text-xs text-ink-600"
                   : "text-xs font-medium text-warning-700"
               }
             >
@@ -602,7 +602,7 @@ export function OrderAgreementForm({
           ) : null}
         </div>
 
-        <p className="border-t border-line pt-3 text-xs leading-5 text-ink-500">
+        <p className="border-t border-line pt-3 text-xs leading-5 text-ink-600">
           Milestone amounts must add up to the total price. The draft stays
           editable until you send it to the buyer.
         </p>

@@ -92,25 +92,25 @@ export function CheckoutView() {
   return (
     <PageContainer width="narrow" className="space-y-6 py-10 sm:py-16">
       <div className="space-y-2">
-        <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-white/50">
+        <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-ink-600">
           Escrow Funding
         </p>
-        <h1 className="text-3xl tracking-tight text-white sm:text-4xl">
+        <h1 className="text-3xl tracking-tight text-ink-900 sm:text-4xl">
           Simulated checkout
         </h1>
-        <p className="text-sm leading-6 text-white/60">
+        <p className="text-sm leading-6 text-ink-600">
           This page only simulates a payment provider. No real money moves.
         </p>
       </div>
 
       {loadState === "loading" ? (
-        <Card tone="dark" className="p-6 text-sm text-white/60" role="status">
+        <Card tone="dark" className="p-6 text-sm text-ink-600" role="status">
           Loading checkout…
         </Card>
       ) : null}
 
       {loadState === "error" ? (
-        <Card tone="dark" className="space-y-3 border-red-500/30 p-6">
+        <Card tone="dark" className="space-y-3 border-danger-600/30 p-6">
           <Alert variant="error">{errorMessage ?? "Could not load this payment."}</Alert>
         </Card>
       ) : null}
@@ -120,15 +120,15 @@ export function CheckoutView() {
           <Alert variant="warning">SIMULATED payment, no real money</Alert>
           <Card tone="inner" className="space-y-4 p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-black">Payment</h2>
+              <h2 className="text-lg font-semibold text-ink-900">Payment</h2>
               <Badge variant={payment.status === "failed" ? "danger" : "warning"}>
                 {paymentStatusLabels[payment.status] ?? payment.status}
               </Badge>
             </div>
             <dl className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-black/10 bg-white/60 p-3">
-                <dt className="text-[11px] uppercase tracking-wider text-black/50">Amount</dt>
-                <dd className="mt-1 text-2xl text-black">
+              <div className="rounded-xl border border-line bg-surface p-3">
+                <dt className="text-[11px] uppercase tracking-wider text-ink-600">Amount</dt>
+                <dd className="mt-1 text-2xl text-ink-900">
                   {new Intl.NumberFormat("en-NG", {
                     style: "currency",
                     currency: payment.currency,
@@ -136,14 +136,14 @@ export function CheckoutView() {
                   }).format(payment.amountKobo / 100)}
                 </dd>
               </div>
-              <div className="rounded-xl border border-black/10 bg-white/60 p-3">
-                <dt className="text-[11px] uppercase tracking-wider text-black/50">Status</dt>
-                <dd className="mt-1 text-sm font-semibold text-black">
+              <div className="rounded-xl border border-line bg-surface p-3">
+                <dt className="text-[11px] uppercase tracking-wider text-ink-600">Status</dt>
+                <dd className="mt-1 text-sm font-semibold text-ink-900">
                   {paymentStatusLabels[payment.status] ?? payment.status}
                 </dd>
               </div>
             </dl>
-            <p className="text-xs leading-5 text-black/60">
+            <p className="text-xs leading-5 text-ink-600">
               The buyer can simulate a successful or failed payment. Only the server
               decides when the order becomes funded.
             </p>

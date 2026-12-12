@@ -37,7 +37,12 @@ export function Select({
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={cn(controlClasses, className)}
+        className={cn(
+          controlClasses,
+          error &&
+            "border-danger-600 focus:border-danger-600 focus:ring-danger-500/30",
+          className,
+        )}
       >
         {children}
       </select>

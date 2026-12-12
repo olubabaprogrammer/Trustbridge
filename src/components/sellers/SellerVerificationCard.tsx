@@ -17,10 +17,10 @@ export function SellerVerificationCard({
   checks,
 }: SellerVerificationCardProps) {
   return (
-    <Card tone="dark" className="p-5 sm:p-6 space-y-4 bg-surface-card border border-white/10 rounded-2xl">
+    <Card tone="dark" className="p-5 sm:p-6 space-y-4 bg-surface-card border border-line rounded-2xl">
       <div className="space-y-1">
-        <span className="text-xs text-white/50 block">02 · TRUST</span>
-        <h2 className="text-lg font-mono font-bold text-white uppercase">
+        <span className="text-xs text-ink-600 block">02 · TRUST</span>
+        <h2 className="text-lg font-mono font-bold text-ink-900 uppercase">
           Verification checks
         </h2>
         <p className="text-xs font-mono text-ink-600">
@@ -35,17 +35,17 @@ export function SellerVerificationCard({
           return (
             <li
               key={check.name}
-              className="rounded-xl border border-white/10 bg-white/5 p-3.5 space-y-1"
+              className="rounded-xl border border-line bg-surface-50 p-3.5 space-y-1"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-mono font-bold text-white uppercase">
+                <p className="text-xs font-mono font-bold text-ink-900 uppercase">
                   {checkLabels[check.name]}
                 </p>
                 <Badge variant={passed ? "success" : "neutral"}>
                   {passed ? "Demo verified" : "Unverified"}
                 </Badge>
               </div>
-              <p className="text-[11px] font-mono text-ink-500">
+              <p className="text-[11px] font-mono text-ink-600">
                 {check.checkedAt
                   ? `Checked ${formatDate(check.checkedAt)}`
                   : "Not checked in this demo"}

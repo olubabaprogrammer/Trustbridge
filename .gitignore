@@ -61,3 +61,6 @@ next-env.d.ts
 
 # local image originals
 originals/
+
+# phase 5 visual audit output
+screenshots/

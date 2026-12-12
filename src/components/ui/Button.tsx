@@ -12,6 +12,30 @@ export type ButtonVariant =
 
 export type ButtonSize = "sm" | "md" | "lg";
 
+const variantClasses: Record<ButtonVariant, string> = {
+  primary: "border border-ink-900 bg-ink-900 text-white hover:bg-ink-700",
+  white: "border border-line bg-surface text-ink-900 hover:bg-surface-50",
+  secondary:
+    "border border-line bg-surface-card text-ink-900 hover:bg-surface-50",
+  outline:
+    "border border-line bg-transparent text-ink-900 hover:border-ink-500 hover:bg-surface-50",
+  ghost: "text-ink-900 hover:bg-black/5",
+  danger:
+    "border border-danger-600 bg-danger-600 text-white hover:bg-danger-700",
+};
+
+const sizeClasses: Record<ButtonSize, string> = {
+  sm: "px-3 py-1.5 text-xs",
+  md: "px-4 py-2 text-sm",
+  lg: "px-5 py-3 text-base",
+};
+
+const arrowSizeClasses: Record<ButtonSize, string> = {
+  sm: "h-5 w-5",
+  md: "h-6 w-6",
+  lg: "h-7 w-7",
+};
+
 type ButtonStylesOptions = {
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -23,9 +47,12 @@ export function buttonStyles({
   size = "md",
   className,
 }: ButtonStylesOptions = {}): string {
-  void variant;
-  void size;
-  return cn(className);
+  return cn(
+    "group inline-flex select-none items-center justify-center gap-2.5 rounded-full font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50",
+    variantClasses[variant],
+    sizeClasses[size],
+    className,
+  );
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -46,7 +73,14 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
-  void arrowBg;
+  const resolvedArrowBg =
+    arrowBg ?? (variant === "primary" ? "white" : "black");
+
+  const arrowBgClasses = {
+    orange: "bg-brand-600 text-white",
+    black: "bg-ink-900 text-white",
+    white: "bg-surface text-ink-900",
+  }[resolvedArrowBg];
 
   return (
     <button
@@ -56,8 +90,14 @@ export function Button({
     >
       <span>{children}</span>
       {showArrow && (
-        <span>
-          <ChevronRight />
+        <span
+          className={cn(
+            "flex items-center justify-center rounded-full transition-transform duration-150 group-hover:translate-x-0.5",
+            arrowSizeClasses[size],
+            arrowBgClasses,
+          )}
+        >
+          <ChevronRight className={size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5"} />
         </span>
       )}
     </button>

@@ -185,7 +185,7 @@ function OrderEditContent({ id }: { id: string }) {
       <div className="space-y-2">
         <Link
           href={`/orders/${order.id}`}
-          className="text-sm font-medium text-brand-600 hover:text-brand-700"
+          className="text-sm font-medium text-brand-700 hover:text-brand-800"
         >
           Back to the order
         </Link>

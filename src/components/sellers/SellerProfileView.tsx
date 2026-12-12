@@ -71,7 +71,7 @@ export function SellerProfileView({
     return (
       <PageContainer width="narrow" className="pt-6">
         <Card tone="dark" className="p-6 space-y-4 border-danger-600/30">
-          <h1 className="text-xl font-mono font-bold text-white">
+          <h1 className="text-xl font-mono font-bold text-ink-900">
             Could not show this seller
           </h1>
           <p className="text-xs font-mono text-danger-600">{errorMessage}</p>
@@ -106,15 +106,15 @@ export function SellerProfileView({
   return (
     <PageContainer className="space-y-6 pt-6">
       {/* Profile Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-white/10">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-line">
         <div className="space-y-2">
           <Link
             href="/sellers"
-            className="text-xs font-mono font-medium text-accent-orange hover:underline inline-flex items-center gap-1"
+            className="text-xs font-mono font-medium text-brand-700 hover:underline inline-flex items-center gap-1"
           >
             ← Back to sellers
           </Link>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-white uppercase">
+          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
             {profile.businessName}
           </h1>
           <p className="text-xs sm:text-sm font-mono text-ink-600">
@@ -137,11 +137,11 @@ export function SellerProfileView({
             Contact & Request Quote
           </Button>
 
-          <Card tone="inner" className="p-3 space-y-0.5 rounded-xl border border-black/5 bg-inner-card">
-            <p className="text-xs font-mono font-bold text-black">
+          <Card tone="inner" className="p-3 space-y-0.5 rounded-xl border border-line-pale bg-inner-card">
+            <p className="text-xs font-mono font-bold text-ink-900">
               {profile.memberSinceLabel}
             </p>
-            <p className="text-[10px] font-mono text-black/60">
+            <p className="text-[10px] font-mono text-ink-600">
               Account age, not a performance measure.
             </p>
           </Card>
@@ -155,13 +155,13 @@ export function SellerProfileView({
       </div>
 
       {/* Editorial Explanations Card */}
-      <Card tone="dark" className="p-6 space-y-4 bg-surface-card border border-white/10 rounded-2xl">
-        <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-white">
+      <Card tone="dark" className="p-6 space-y-4 bg-surface-card border border-line rounded-2xl">
+        <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-ink-900">
           How to read these numbers
         </h2>
         <div className="grid gap-4 md:grid-cols-3">
           <div className="space-y-1">
-            <h3 className="text-xs font-mono font-semibold text-accent-orange">
+            <h3 className="text-xs font-mono font-semibold text-brand-700">
               How they are calculated
             </h3>
             <p className="text-xs font-mono leading-relaxed text-ink-600">
@@ -169,7 +169,7 @@ export function SellerProfileView({
             </p>
           </div>
           <div className="space-y-1">
-            <h3 className="text-xs font-mono font-semibold text-accent-orange">
+            <h3 className="text-xs font-mono font-semibold text-brand-700">
               Verification
             </h3>
             <p className="text-xs font-mono leading-relaxed text-ink-600">
@@ -177,7 +177,7 @@ export function SellerProfileView({
             </p>
           </div>
           <div className="space-y-1">
-            <h3 className="text-xs font-mono font-semibold text-accent-orange">
+            <h3 className="text-xs font-mono font-semibold text-brand-700">
               What they do not prove
             </h3>
             <p className="text-xs font-mono leading-relaxed text-ink-600">

@@ -119,7 +119,7 @@ export function TrackRecordView({
   if (loadState === "loading") {
     return (
       <PageContainer className="py-10">
-        <Card tone="dark" className="p-6 text-sm text-white/60" role="status">
+        <Card tone="dark" className="p-6 text-sm text-ink-600" role="status">
           Loading track record…
         </Card>
       </PageContainer>
@@ -129,11 +129,11 @@ export function TrackRecordView({
   if (loadState === "error" || !record) {
     return (
       <PageContainer width="narrow" className="py-10">
-        <Card tone="dark" className="space-y-4 border-red-500/30 p-6">
-          <h1 className="text-xl font-semibold text-white">
+        <Card tone="dark" className="space-y-4 border-danger-600/30 p-6">
+          <h1 className="text-xl font-semibold text-ink-900">
             Could not load the track record
           </h1>
-          <p className="text-sm text-white/60">{errorMessage}</p>
+          <p className="text-sm text-ink-600">{errorMessage}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -163,18 +163,18 @@ export function TrackRecordView({
         <div className="space-y-2">
           <Link
             href="/orders"
-            className="text-xs font-medium uppercase tracking-wider text-white/60 hover:text-white"
+            className="text-xs font-medium uppercase tracking-wider text-ink-600 hover:text-ink-900"
           >
             Back to orders
           </Link>
-          <h1 className="text-3xl tracking-tight text-white sm:text-4xl">
+          <h1 className="text-3xl tracking-tight text-ink-900 sm:text-4xl">
             {reviewer ? "Seller track record" : "My track record"}
           </h1>
-          <p className="text-sm text-white/70">
+          <p className="text-sm text-ink-600">
             {record.seller.sellerName} · {formatDate(record.window.startDate)}{" "}
             to {formatDate(record.window.endDate)}
           </p>
-          <p className="max-w-3xl text-sm leading-6 text-white/60">
+          <p className="max-w-3xl text-sm leading-6 text-ink-600">
             Every event says whether it counted in public statistics and why.
             This private view is visible only to the seller and reviewers.
           </p>
@@ -194,7 +194,7 @@ export function TrackRecordView({
 
       {record.events.length === 0 ? (
         <Card tone="dark" className="p-6">
-          <p className="text-sm text-white/60">
+          <p className="text-sm text-ink-600">
             No track-record events yet. Completed, cancelled and resolved
             dispute outcomes will appear here.
           </p>
@@ -218,46 +218,46 @@ export function TrackRecordView({
                           : "Not counted publicly"}
                       </Badge>
                     </div>
-                    <p className="font-mono text-xs text-white/50">
+                    <p className="font-mono text-xs text-ink-600">
                       {event.orderReference ?? "Unknown order"}
                     </p>
-                    <h2 className="text-base font-semibold text-white">
+                    <h2 className="text-base font-semibold text-ink-900">
                       {event.orderTitle ?? "Order details unavailable"}
                     </h2>
                   </div>
-                  <p className="text-xl text-white">
+                  <p className="text-xl text-ink-900">
                     {event.orderValueKobo === null
                       ? "Amount unavailable"
                       : formatCurrency(event.orderValueKobo)}
                   </p>
                 </div>
 
-                <p className="text-sm leading-6 text-white/70">
+                <p className="text-sm leading-6 text-ink-600">
                   {event.reason}
                 </p>
 
-                <dl className="grid gap-3 border-t border-white/10 pt-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                <dl className="grid gap-3 border-t border-line pt-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                   <div>
-                    <dt className="text-[11px] uppercase tracking-wider text-white/50">Event occurred</dt>
-                    <dd className="mt-0.5 text-white/90">
+                    <dt className="text-[11px] uppercase tracking-wider text-ink-600">Event occurred</dt>
+                    <dd className="mt-0.5 text-ink-900/90">
                       {formatDateTime(event.occurredAt)}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] uppercase tracking-wider text-white/50">Recorded</dt>
-                    <dd className="mt-0.5 text-white/90">
+                    <dt className="text-[11px] uppercase tracking-wider text-ink-600">Recorded</dt>
+                    <dd className="mt-0.5 text-ink-900/90">
                       {formatDateTime(event.recordedAt)}
                     </dd>
                   </div>
                   {eventDetailRows(event).map((row) => (
                     <div key={row.label}>
-                      <dt className="text-[11px] uppercase tracking-wider text-white/50">{row.label}</dt>
-                      <dd className="mt-0.5 text-white/90">{row.value}</dd>
+                      <dt className="text-[11px] uppercase tracking-wider text-ink-600">{row.label}</dt>
+                      <dd className="mt-0.5 text-ink-900/90">{row.value}</dd>
                     </div>
                   ))}
                 </dl>
 
-                <p className="text-xs text-white/50">
+                <p className="text-xs text-ink-600">
                   Counts toward:{" "}
                   {event.countsToward.length > 0
                     ? event.countsToward

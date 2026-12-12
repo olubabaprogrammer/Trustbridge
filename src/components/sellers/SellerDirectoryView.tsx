@@ -57,12 +57,12 @@ export function SellerDirectoryView() {
 
   return (
     <PageContainer className="space-y-6 pt-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
         <div className="space-y-1">
-          <p className="text-xs font-mono font-medium text-accent-orange uppercase tracking-wider">
+          <p className="text-xs font-mono font-medium text-brand-700 uppercase tracking-wider">
             Public seller directory
           </p>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-white uppercase">
+          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
             Sellers on TrustBridge
           </h1>
           <p className="max-w-3xl text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
@@ -73,7 +73,7 @@ export function SellerDirectoryView() {
         </div>
 
         {/* Tab Toggle: Real vs Demo */}
-        <div className="inline-flex rounded-xl border border-white/10 bg-white/5 p-1 self-start sm:self-auto">
+        <div className="inline-flex rounded-xl border border-line bg-surface-50 p-1 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => {
@@ -84,8 +84,8 @@ export function SellerDirectoryView() {
             }}
             className={`px-4 py-1.5 text-xs font-mono font-medium rounded-lg transition-all ${
               activeTab === "real"
-                ? "bg-white text-black shadow-xs font-semibold"
-                : "text-white/60 hover:text-white"
+                ? "bg-white text-ink-900 shadow-xs font-semibold"
+                : "text-ink-600 hover:text-ink-900"
             }`}
           >
             Real Sellers
@@ -100,8 +100,8 @@ export function SellerDirectoryView() {
             }}
             className={`px-4 py-1.5 text-xs font-mono font-medium rounded-lg transition-all ${
               activeTab === "demo"
-                ? "bg-white text-black shadow-xs font-semibold"
-                : "text-white/60 hover:text-white"
+                ? "bg-white text-ink-900 shadow-xs font-semibold"
+                : "text-ink-600 hover:text-ink-900"
             }`}
           >
             Demo Sellers
@@ -139,9 +139,9 @@ export function SellerDirectoryView() {
 
       {loadState === "ready" ? (
         sellers.length === 0 ? (
-          <Card tone="dark" className="text-center py-12 space-y-2 border-dashed border-white/10">
-            <span className="text-3xl text-white/30 block">00</span>
-            <p className="text-sm font-mono font-semibold text-white">
+          <Card tone="dark" className="text-center py-12 space-y-2 border-dashed border-line">
+            <span className="text-3xl text-ink-500 block">00</span>
+            <p className="text-sm font-mono font-semibold text-ink-900">
               No {activeTab === "real" ? "real" : "demo"} sellers found
             </p>
             <p className="text-xs font-mono text-ink-600 max-w-md mx-auto">
@@ -161,11 +161,11 @@ export function SellerDirectoryView() {
                 <li key={seller.businessId}>
                   <Card
                     tone="inner"
-                    className="flex h-full flex-col justify-between gap-4 p-5 sm:p-6 bg-inner-card border border-black/5 hover:bg-white transition-all rounded-2xl"
+                    className="flex h-full flex-col justify-between gap-4 p-5 sm:p-6 bg-inner-card border border-line-pale hover:bg-white transition-all rounded-2xl"
                   >
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-lg font-mono font-bold text-black">
+                        <h2 className="text-lg font-mono font-bold text-ink-900">
                           {seller.businessName}
                         </h2>
                         {seller.realm === "real" ? (
@@ -174,17 +174,17 @@ export function SellerDirectoryView() {
                           <Badge variant="warning">Simulated checks</Badge>
                         )}
                       </div>
-                      <p className="text-xs font-mono text-black/70">
+                      <p className="text-xs font-mono text-ink-700">
                         {seller.location} · {seller.category}
                       </p>
                       {seller.realm === "demo" && (
-                        <p className="text-[11px] font-mono text-black/60">
+                        <p className="text-[11px] font-mono text-ink-600">
                           {verified} of {seller.verification.checks.length} simulated checks verified.
                         </p>
                       )}
                     </div>
 
-                    <div className="space-y-1.5 border-t border-black/10 pt-3 text-xs font-mono text-black/80">
+                    <div className="space-y-1.5 border-t border-line pt-3 text-xs font-mono text-ink-700">
                       <p>{seller.statistics.summaries.completedOrders}</p>
                       <p>{seller.statistics.summaries.onTime}</p>
                       {seller.statistics.smallSampleMessage ? (
@@ -197,7 +197,7 @@ export function SellerDirectoryView() {
                     <div className="mt-auto pt-2">
                       <Link
                         href={`/sellers/${seller.businessId}`}
-                        className="group inline-flex items-center gap-2 rounded-xl bg-black text-white px-4 py-2 text-xs font-mono font-medium hover:bg-neutral-800 transition-all"
+                        className="group inline-flex items-center gap-2 rounded-xl bg-ink-900 text-white px-4 py-2 text-xs font-mono font-medium hover:bg-ink-700 transition-all"
                       >
                         <span>View profile</span>
                         <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />

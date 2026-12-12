@@ -1,5 +1,53 @@
 @import "tailwindcss";
 
+@theme {
+  /* Light-theme remap of the legacy token names */
+  --color-surface: #ffffff;
+  --color-surface-card: #f6f6f6;
+  --color-surface-50: #efefef;
+  --color-line: rgba(22, 22, 22, 0.12);
+  --color-line-pale: rgba(22, 22, 22, 0.08);
+
+  --color-ink-900: #161616;
+  --color-ink-700: #3b3b3b;
+  --color-ink-600: #5e5e5e;
+  --color-ink-500: #898989;
+
+  --color-brand-50: #e9f8f3;
+  --color-brand-100: #b3ecd9;
+  --color-brand-500: #3fd6a6;
+  --color-brand-600: #0c9a8c;
+  --color-brand-700: #0a7f74;
+  --color-brand-800: #08665e;
+  --color-accent-orange: #0c9a8c;
+
+  --color-success-50: #e8f6ee;
+  --color-success-600: #15803d;
+  --color-success-700: #166534;
+
+  --color-warning-50: #fef3e2;
+  --color-warning-600: #b45309;
+  --color-warning-700: #92400e;
+
+  --color-danger-50: #fdecec;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+
+  --color-dispute-50: #f2ecfd;
+  --color-dispute-600: #7c3aed;
+
+  --color-pale: #f6f6f6;
+  --color-secondary-light: #f6f6f6;
+  --color-inner-card: #f6f6f6;
+  --color-canvas: #ffffff;
+
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-serif: var(--font-instrument-serif), "Times New Roman", serif;
+}
+
 :root {
   /* Scale: 1 design px */
   --u: min(100vw / 1440, 100svh / 800);

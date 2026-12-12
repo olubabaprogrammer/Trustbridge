@@ -33,12 +33,12 @@ export default function InquiriesPage() {
 
   return (
     <PageContainer className="space-y-6 pt-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
         <div className="space-y-1">
-          <p className="text-xs font-mono font-medium text-accent-orange uppercase tracking-wider">
+          <p className="text-xs font-mono font-medium text-brand-700 uppercase tracking-wider">
             Direct communication
           </p>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-white uppercase">
+          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
             {isSeller ? "Client Inquiries & Orders" : "My Inquiries & Quotes"}
           </h1>
           <p className="text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
@@ -54,9 +54,9 @@ export default function InquiriesPage() {
       ) : error ? (
         <Card tone="dark" className="p-6 text-xs font-mono text-danger-600 border-danger-600/30">{error}</Card>
       ) : inquiries.length === 0 ? (
-        <Card tone="dark" className="text-center py-12 p-6 space-y-3 border-dashed border-white/10">
-          <span className="text-3xl text-white/30 block">00</span>
-          <p className="text-sm font-mono font-semibold text-white">No inquiries yet</p>
+        <Card tone="dark" className="text-center py-12 p-6 space-y-3 border-dashed border-line">
+          <span className="text-3xl text-ink-500 block">00</span>
+          <p className="text-sm font-mono font-semibold text-ink-900">No inquiries yet</p>
           <p className="text-xs font-mono text-ink-600 max-w-md mx-auto">
             {isSeller
               ? "When buyers send order requests or quote inquiries from your seller profile, they will appear here."
@@ -91,12 +91,12 @@ export default function InquiriesPage() {
               >
                 <Card
                   tone="inner"
-                  className="p-5 hover:bg-white transition-all border border-black/5 rounded-2xl space-y-2"
+                  className="p-5 hover:bg-white transition-all border border-line-pale rounded-2xl space-y-2"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-black text-sm">
+                        <span className="font-mono font-bold text-ink-900 text-sm">
                           {inq.itemTitle}
                         </span>
                         <Badge
@@ -111,26 +111,26 @@ export default function InquiriesPage() {
                           {inq.status === "converted" ? "Order Created" : inq.status}
                         </Badge>
                       </div>
-                      <p className="text-xs font-mono text-black/60">
-                        With <strong className="text-black font-semibold">{counterpartName}</strong> ·{" "}
+                      <p className="text-xs font-mono text-ink-600">
+                        With <strong className="text-ink-900 font-semibold">{counterpartName}</strong> ·{" "}
                         {new Date(inq.createdAt).toLocaleDateString()}
                       </p>
                     </div>
 
                     <div className="text-left sm:text-right">
                       {inq.targetBudgetKobo ? (
-                        <span className="text-sm font-mono font-bold text-black">
+                        <span className="text-sm font-mono font-bold text-ink-900">
                           Target: {formatCurrency(inq.targetBudgetKobo, "NGN")}
                         </span>
                       ) : (
-                        <span className="text-xs font-mono text-black/50">Budget flexible</span>
+                        <span className="text-xs font-mono text-ink-600">Budget flexible</span>
                       )}
                     </div>
                   </div>
 
                   {lastMsg && (
-                    <div className="mt-2 pt-2 border-t border-black/10 text-xs font-mono text-black/70 line-clamp-1">
-                      <span className="font-bold text-black">
+                    <div className="mt-2 pt-2 border-t border-line text-xs font-mono text-ink-700 line-clamp-1">
+                      <span className="font-bold text-ink-900">
                         {lastMsg.senderId === user?.id ? "You: " : `${counterpartName}: `}
                       </span>
                       {lastMsg.message}

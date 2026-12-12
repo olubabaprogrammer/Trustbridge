@@ -10,11 +10,11 @@ export default function NewOrderPage() {
   return (
     <RoleGuard allowedRoles={["seller"]}>
       <PageContainer width="narrow" className="space-y-6 pt-6">
-        <div className="space-y-1 pb-4 border-b border-white/10">
-          <span className="text-xs text-white/50 tracking-wider">
+        <div className="space-y-1 pb-4 border-b border-line">
+          <span className="text-xs text-ink-600 tracking-wider">
             AGREEMENT · DRAFT
           </span>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-white uppercase">
+          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
             New order agreement
           </h1>
           <p className="max-w-2xl text-xs sm:text-sm font-mono leading-relaxed text-ink-600">

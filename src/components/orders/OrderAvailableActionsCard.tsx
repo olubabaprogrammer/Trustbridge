@@ -30,17 +30,17 @@ export function OrderAvailableActionsCard({
   return (
     <Card tone="dark" className="space-y-3 p-6">
       <div>
-        <h2 className="text-lg font-semibold text-white">
+        <h2 className="text-lg font-semibold text-ink-900">
           Available actions
         </h2>
-        <p className="mt-1 text-xs text-white/50">
+        <p className="mt-1 text-xs text-ink-600">
           For the {roleLabels[user.role].toLowerCase()} demo role ·
           checked on the server
         </p>
       </div>
 
       {availableEvents.length === 0 ? (
-        <p className="text-sm text-white/60">
+        <p className="text-sm text-ink-600">
           No actions available for you right now.
         </p>
       ) : (
@@ -86,7 +86,7 @@ export function OrderAvailableActionsCard({
                     {isPending ? "Working…" : label}
                   </span>
                   {!isAvailable ? (
-                    <span className="shrink-0 text-[11px] font-normal text-white/50">
+                    <span className="shrink-0 text-[11px] font-normal text-ink-600">
                       {eventAvailabilityLabel(event.type)}
                     </span>
                   ) : null}
@@ -97,7 +97,7 @@ export function OrderAvailableActionsCard({
         </ul>
       )}
 
-      <p className="border-t border-white/10 pt-3 text-xs leading-5 text-white/50">
+      <p className="border-t border-line pt-3 text-xs leading-5 text-ink-600">
         Milestone approval, change requests, delivery and completion are
         enabled. Every action is re-checked by the server against the state
         machine. Dispute actions live in the dispute section.

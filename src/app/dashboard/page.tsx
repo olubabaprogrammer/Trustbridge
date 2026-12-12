@@ -55,13 +55,13 @@ export default function DashboardPage() {
     <RoleGuard allowedRoles={["buyer", "seller", "reviewer"]}>
       <PageContainer className="space-y-6 pt-4">
         {/* Welcome Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-xs text-white/50 tracking-wider">
+              <span className="text-xs text-ink-600 tracking-wider">
                 00 · CONTROL
               </span>
-              <h1 className="text-2xl font-mono font-bold tracking-tight text-white sm:text-3xl">
+              <h1 className="text-2xl font-mono font-bold tracking-tight text-ink-900 sm:text-3xl">
                 Welcome, {user.fullName}
               </h1>
               <Badge variant={isSeller ? "success" : isBuyer ? "brand" : "warning"}>
@@ -116,45 +116,45 @@ export default function DashboardPage() {
 
         {/* Quick Stats Grid: Bento cards with display numerals */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-          <Card className="p-4 space-y-1 bg-surface-card border border-white/10 rounded-2xl">
-            <p className="text-[11px] font-mono font-medium text-ink-500 uppercase tracking-wider">
+          <Card className="p-4 space-y-1 bg-surface-card border border-line rounded-2xl">
+            <p className="text-[11px] font-mono font-medium text-ink-600 uppercase tracking-wider">
               Active Orders
             </p>
-            <p className="text-3xl sm:text-4xl text-white">
+            <p className="text-3xl sm:text-4xl text-ink-900">
               {loading ? "…" : String(activeOrders.length).padStart(2, "0")}
             </p>
             <p className="text-xs font-mono text-ink-600">In production or awaiting payment</p>
           </Card>
 
-          <Card className="p-4 space-y-1 bg-surface-card border border-white/10 rounded-2xl">
-            <p className="text-[11px] font-mono font-medium text-ink-500 uppercase tracking-wider">
+          <Card className="p-4 space-y-1 bg-surface-card border border-line rounded-2xl">
+            <p className="text-[11px] font-mono font-medium text-ink-600 uppercase tracking-wider">
               Completed Orders
             </p>
-            <p className="text-3xl sm:text-4xl text-white">
+            <p className="text-3xl sm:text-4xl text-ink-900">
               {loading ? "…" : String(completedOrders.length).padStart(2, "0")}
             </p>
             <p className="text-xs font-mono text-ink-600">Delivered and released</p>
           </Card>
 
           <Link href="/inquiries" className="block transition-transform hover:-translate-y-0.5">
-            <Card className="p-4 space-y-1 bg-surface-card border border-white/10 hover:border-accent-orange/50 transition-colors rounded-2xl">
-              <p className="text-[11px] font-mono font-medium text-ink-500 uppercase tracking-wider">
+            <Card className="p-4 space-y-1 bg-surface-card border border-line hover:border-accent-orange/50 transition-colors rounded-2xl">
+              <p className="text-[11px] font-mono font-medium text-ink-600 uppercase tracking-wider">
                 {isSeller ? "Client Inquiries" : "My Inquiries"}
               </p>
-              <p className="text-3xl sm:text-4xl text-accent-orange">
+              <p className="text-3xl sm:text-4xl text-brand-700">
                 {loading ? "…" : String(pendingInquiries.length).padStart(2, "0")}
               </p>
-              <p className="text-xs font-mono text-accent-orange font-medium flex items-center gap-1">
+              <p className="text-xs font-mono text-brand-700 font-medium flex items-center gap-1">
                 Open Inquiries & Chats <ChevronRight className="w-3 h-3" />
               </p>
             </Card>
           </Link>
 
-          <Card className="p-4 space-y-1 bg-surface-card border border-white/10 rounded-2xl">
-            <p className="text-[11px] font-mono font-medium text-ink-500 uppercase tracking-wider">
+          <Card className="p-4 space-y-1 bg-surface-card border border-line rounded-2xl">
+            <p className="text-[11px] font-mono font-medium text-ink-600 uppercase tracking-wider">
               {isSeller ? "Completed Volume" : "Escrow Volume"}
             </p>
-            <p className="text-xl sm:text-2xl font-mono font-bold text-white">
+            <p className="text-xl sm:text-2xl font-mono font-bold text-ink-900">
               {loading ? "…" : formatCurrency(totalVolumeKobo, "NGN")}
             </p>
             <p className="text-xs font-mono text-ink-600">Simulated settlement</p>
@@ -166,12 +166,12 @@ export default function DashboardPage() {
           {/* Active Orders List */}
           <div className="lg:col-span-2 space-y-3">
             <div className="flex items-center justify-between px-1">
-              <h2 className="text-base font-mono font-semibold text-white">
+              <h2 className="text-base font-mono font-semibold text-ink-900">
                 Recent Orders
               </h2>
               <Link
                 href="/orders"
-                className="text-xs font-mono font-medium text-accent-orange hover:underline flex items-center gap-1"
+                className="text-xs font-mono font-medium text-brand-700 hover:underline flex items-center gap-1"
               >
                 View all orders <ChevronRight className="w-3 h-3" />
               </Link>
@@ -180,9 +180,9 @@ export default function DashboardPage() {
             {loading ? (
               <Card className="text-xs font-mono text-ink-600 p-6">Loading orders…</Card>
             ) : orders.length === 0 ? (
-              <Card className="text-center py-12 p-6 space-y-3 border-dashed border-white/10">
-                <span className="text-3xl text-white/30 block">00</span>
-                <p className="text-sm font-mono font-medium text-white">No orders yet</p>
+              <Card className="text-center py-12 p-6 space-y-3 border-dashed border-line">
+                <span className="text-3xl text-ink-500 block">00</span>
+                <p className="text-sm font-mono font-medium text-ink-900">No orders yet</p>
                 <p className="text-xs font-mono text-ink-600 max-w-sm mx-auto">
                   {isSeller
                     ? "Create an order agreement or wait for clients to send inquiries."
@@ -209,24 +209,24 @@ export default function DashboardPage() {
                   >
                     <Card
                       tone="inner"
-                      className="p-4 hover:bg-white transition-colors border border-black/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl"
+                      className="p-4 hover:bg-white transition-colors border border-line-pale flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-black text-sm group-hover:text-black">
+                          <span className="font-mono font-bold text-ink-900 text-sm group-hover:text-ink-900">
                             {order.title}
                           </span>
                           <OrderStatusBadge status={order.status} />
                         </div>
-                        <p className="text-[11px] font-mono text-black/60">
+                        <p className="text-[11px] font-mono text-ink-600">
                           Ref: {order.reference} · Created {formatDate(order.createdAt)}
                         </p>
                       </div>
                       <div className="text-left sm:text-right">
-                        <p className="text-sm font-mono font-bold text-black">
+                        <p className="text-sm font-mono font-bold text-ink-900">
                           {formatCurrency(order.totalAmountKobo, order.currency)}
                         </p>
-                        <p className="text-[10px] font-mono text-black/50">
+                        <p className="text-[10px] font-mono text-ink-600">
                           {order.agreement?.milestones.length || 0} milestone(s)
                         </p>
                       </div>
@@ -240,12 +240,12 @@ export default function DashboardPage() {
           {/* Sidebar */}
           <div className="space-y-3">
             <div className="flex items-center justify-between px-1">
-              <h2 className="text-base font-mono font-semibold text-white">
+              <h2 className="text-base font-mono font-semibold text-ink-900">
                 Recent Inquiries
               </h2>
               <Link
                 href="/inquiries"
-                className="text-xs font-mono font-medium text-accent-orange hover:underline flex items-center gap-1"
+                className="text-xs font-mono font-medium text-brand-700 hover:underline flex items-center gap-1"
               >
                 Inquiries & Chats <ChevronRight className="w-3 h-3" />
               </Link>
@@ -254,9 +254,9 @@ export default function DashboardPage() {
             {loading ? (
               <Card className="text-xs font-mono text-ink-600 p-6">Loading…</Card>
             ) : inquiries.length === 0 ? (
-              <Card className="text-center py-10 p-6 space-y-2 border-dashed border-white/10">
-                <span className="text-2xl text-white/30 block">00</span>
-                <p className="text-xs font-mono font-medium text-white">No inquiries yet</p>
+              <Card className="text-center py-10 p-6 space-y-2 border-dashed border-line">
+                <span className="text-2xl text-ink-500 block">00</span>
+                <p className="text-xs font-mono font-medium text-ink-900">No inquiries yet</p>
                 <p className="text-[11px] font-mono text-ink-600">
                   {isSeller
                     ? "Inquiries from prospective clients will appear here."
@@ -273,10 +273,10 @@ export default function DashboardPage() {
                   >
                     <Card
                       tone="inner"
-                      className="p-3.5 hover:bg-white transition-colors border border-black/5 space-y-1 rounded-xl"
+                      className="p-3.5 hover:bg-white transition-colors border border-line-pale space-y-1 rounded-xl"
                     >
                       <div className="flex items-center justify-between">
-                        <p className="text-xs font-mono font-semibold text-black truncate max-w-[180px]">
+                        <p className="text-xs font-mono font-semibold text-ink-900 truncate max-w-[180px]">
                           {inq.itemTitle}
                         </p>
                         <Badge
@@ -291,7 +291,7 @@ export default function DashboardPage() {
                           {inq.status}
                         </Badge>
                       </div>
-                      <p className="text-[11px] font-mono text-black/60">
+                      <p className="text-[11px] font-mono text-ink-600">
                         {isSeller ? inq.buyer?.fullName || "Buyer" : inq.business?.name || "Seller"}
                       </p>
                     </Card>
@@ -303,11 +303,11 @@ export default function DashboardPage() {
             {/* Quick Action Editorial Box */}
             <Card
               tone="dark"
-              className="p-4 bg-surface-card border border-white/10 space-y-1.5 rounded-2xl"
+              className="p-4 bg-surface-card border border-line space-y-1.5 rounded-2xl"
             >
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-accent-orange" />
-                <p className="text-xs font-mono font-semibold text-white uppercase tracking-wider">
+                <span className="w-2 h-2 rounded-full bg-brand-600" />
+                <p className="text-xs font-mono font-semibold text-ink-900 uppercase tracking-wider">
                   {isSeller ? "Selling tip" : "Buyer protection"}
                 </p>
               </div>

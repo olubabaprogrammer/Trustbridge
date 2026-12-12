@@ -38,7 +38,12 @@ export function Textarea({
         rows={rows}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={cn(controlClasses, className)}
+        className={cn(
+          controlClasses,
+          error &&
+            "border-danger-600 focus:border-danger-600 focus:ring-danger-500/30",
+          className,
+        )}
       />
       {hint ? (
         <span id={hintId} className={hintClasses}>

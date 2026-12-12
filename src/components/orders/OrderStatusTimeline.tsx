@@ -44,9 +44,9 @@ export function OrderStatusTimeline({ status }: { status: string }) {
 
   if (state === "disputed") {
     return (
-      <Card tone="dark" className="p-5 space-y-3 bg-surface-card border border-white/10 rounded-2xl">
+      <Card tone="dark" className="p-5 space-y-3 bg-surface-card border border-line rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-mono font-bold text-white uppercase tracking-wider">Status timeline</h2>
+          <h2 className="text-sm font-mono font-bold text-ink-900 uppercase tracking-wider">Status timeline</h2>
           <Alert variant="error">Disputed</Alert>
         </div>
         <p className="text-xs font-mono leading-relaxed text-ink-600">
@@ -59,9 +59,9 @@ export function OrderStatusTimeline({ status }: { status: string }) {
 
   if (state === "cancelled") {
     return (
-      <Card tone="dark" className="p-5 space-y-3 bg-surface-card border border-white/10 rounded-2xl">
+      <Card tone="dark" className="p-5 space-y-3 bg-surface-card border border-line rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-mono font-bold text-white uppercase tracking-wider">Status timeline</h2>
+          <h2 className="text-sm font-mono font-bold text-ink-900 uppercase tracking-wider">Status timeline</h2>
           <Alert variant="info">Cancelled</Alert>
         </div>
         <p className="text-xs font-mono leading-relaxed text-ink-600">
@@ -72,8 +72,8 @@ export function OrderStatusTimeline({ status }: { status: string }) {
   }
 
   return (
-    <Card tone="dark" className="p-5 sm:p-6 space-y-4 bg-surface-card border border-white/10 rounded-2xl">
-      <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-white">Status timeline</h2>
+    <Card tone="dark" className="p-5 sm:p-6 space-y-4 bg-surface-card border border-line rounded-2xl">
+      <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-ink-900">Status timeline</h2>
       <ol className="space-y-2">
         {stepLabels.map((label, index) => {
           const stepState =
@@ -82,22 +82,22 @@ export function OrderStatusTimeline({ status }: { status: string }) {
           return (
             <li
               key={label}
-              className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3"
+              className="flex items-center gap-3 rounded-xl border border-line bg-surface-50 p-3"
             >
               <span
                 className={
                   stepState === "done"
                     ? "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-success-50 border border-success-600/30 text-xs font-mono font-bold text-success-600"
                     : stepState === "current"
-                    ? "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent-orange text-xs font-mono font-bold text-white shadow-sm"
-                    : "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-xs font-mono text-ink-500"
+                    ? "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-xs font-mono font-bold text-white shadow-sm"
+                    : "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-50 text-xs font-mono text-ink-600"
                 }
               >
                 {stepState === "done" ? "✓" : index + 1}
               </span>
               <div className="flex-1 flex items-center justify-between">
-                <p className="text-xs font-mono font-bold text-white">{label}</p>
-                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-500">
+                <p className="text-xs font-mono font-bold text-ink-900">{label}</p>
+                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-600">
                   {stepState === "done"
                     ? "Done"
                     : stepState === "current"

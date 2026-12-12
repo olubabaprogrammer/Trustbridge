@@ -18,25 +18,25 @@ export function DisputeAgreementCard({ order }: { order: Order }) {
 
       <dl className="grid gap-3 text-sm">
         <div>
-          <dt className="text-xs text-ink-500">Acceptance criteria</dt>
+          <dt className="text-xs text-ink-600">Acceptance criteria</dt>
           <dd className="mt-0.5 text-ink-700">
             {order.agreement?.acceptanceCriteria ?? "No agreement yet."}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-500">Cancellation terms</dt>
+          <dt className="text-xs text-ink-600">Cancellation terms</dt>
           <dd className="mt-0.5 text-ink-700">
             {order.agreement?.cancellationTerms ?? "No cancellation terms yet."}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-500">Refund terms</dt>
+          <dt className="text-xs text-ink-600">Refund terms</dt>
           <dd className="mt-0.5 text-ink-700">
             {order.agreement?.refundTerms ?? "No refund terms yet."}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-500">Delivery deadline</dt>
+          <dt className="text-xs text-ink-600">Delivery deadline</dt>
           <dd className="mt-0.5 text-ink-700">
             {order.agreement?.deliveryDeadline
               ? formatDate(order.agreement.deliveryDeadline)
@@ -62,7 +62,7 @@ export function DisputeAgreementCard({ order }: { order: Order }) {
                   </p>
                   <MilestoneStatusBadge status={milestone.status} />
                 </div>
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-500">
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-600">
                   <span>
                     {formatCurrency(milestone.amountKobo, order.currency)}
                   </span>

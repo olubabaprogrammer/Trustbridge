@@ -13,11 +13,11 @@ function StatRow({
   detail?: string;
 }) {
   return (
-    <div className="border-t border-black/10 pt-3.5">
-      <dt className="text-xs font-mono font-bold uppercase tracking-wider text-black">{label}</dt>
-      <dd className="mt-1 text-sm font-mono text-black/90 font-medium">{value}</dd>
+    <div className="border-t border-line pt-3.5">
+      <dt className="text-xs font-mono font-bold uppercase tracking-wider text-ink-900">{label}</dt>
+      <dd className="mt-1 text-sm font-mono text-ink-900 font-medium">{value}</dd>
       {detail ? (
-        <dd className="mt-0.5 text-[11px] font-mono text-black/60">{detail}</dd>
+        <dd className="mt-0.5 text-[11px] font-mono text-ink-600">{detail}</dd>
       ) : null}
     </div>
   );
@@ -29,14 +29,14 @@ export function SellerStatisticsCard({
   statistics: PublicSellerStatistics;
 }) {
   return (
-    <Card tone="inner" className="p-5 sm:p-6 space-y-4 bg-inner-card border border-black/5 rounded-2xl">
+    <Card tone="inner" className="p-5 sm:p-6 space-y-4 bg-inner-card border border-line-pale rounded-2xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <span className="text-xs text-black/50 block">01 · PERFORMANCE</span>
-          <h2 className="text-lg font-mono font-bold text-black uppercase">
+          <span className="text-xs text-ink-600 block">01 · PERFORMANCE</span>
+          <h2 className="text-lg font-mono font-bold text-ink-900 uppercase">
             Track record
           </h2>
-          <p className="text-xs font-mono text-black/70">
+          <p className="text-xs font-mono text-ink-700">
             Sample: {statistics.sampleSize} completed{" "}
             {statistics.sampleSize === 1 ? "order" : "orders"} ·{" "}
             {formatDate(statistics.period.startDate)} to{" "}
