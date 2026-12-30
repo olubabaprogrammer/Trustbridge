@@ -31,7 +31,7 @@ import type {
   Dispute,
   Order,
   OrderPaymentLedger,
-  User,
+  PublicUser,
 } from "@/types";
 
 type LoadState = "loading" | "ready" | "not_found" | "forbidden" | "error";
@@ -51,7 +51,7 @@ function DisputeCaseContent({ id }: { id: string }) {
   const { user } = useCurrentUser();
   const [dispute, setDispute] = useState<Dispute | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<PublicUser[]>([]);
   const [ledger, setLedger] = useState<OrderPaymentLedger | null>(null);
   const [ledgerError, setLedgerError] = useState<string | null>(null);
   const [loadState, setLoadState] = useState<LoadState>("loading");

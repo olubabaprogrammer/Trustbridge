@@ -42,6 +42,9 @@ export type User = {
   createdAt: string;
 };
 
+/** What other people may see about a user. */
+export type PublicUser = Pick<User, "id" | "fullName" | "role">;
+
 export type BusinessCategory = "fashion";
 
 export type Business = {

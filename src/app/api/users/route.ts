@@ -1,12 +1,15 @@
-import { connection } from "next/server";
 import { getSessionUser } from "@/lib/session";
-import { demoStore } from "@/server/store";
+import { getVisibleUsers } from "@/server/userAccess";
 
 export async function GET() {
-  await connection();
-  const sessionUser = await getSessionUser();
-  const users = await demoStore.getUsers();
+  const user = await getSessionUser();
 
-  const realm = sessionUser?.realm ?? "demo";
-  return Response.json(users.filter((user) => user.realm === realm));
+  if (!user) {
+    return Response.json(
+      { error: "Log in to continue.", code: "UNAUTHENTICATED" },
+      { status: 401 },
+    );
+  }
+
+  return Response.json(await getVisibleUsers(user));
 }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { UpRightArrow } from "@/components/landing/Icons";
 import { demoLogin, resetDemo } from "@/api/auth";
-import { getUsers } from "@/api/users";
+import { getDemoUsers } from "@/api/users";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -43,7 +43,7 @@ export default function DemoLoginPage() {
   useEffect(() => {
     let cancelled = false;
 
-    getUsers()
+    getDemoUsers()
       .then((data) => {
         if (cancelled) return;
         setUsers(data);

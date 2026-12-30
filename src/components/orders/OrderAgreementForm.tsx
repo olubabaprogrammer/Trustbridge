@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "@/api/client";
 import { createOrder, updateOrder } from "@/api/orders";
-import { getUsers } from "@/api/users";
+import { getDemoUsers } from "@/api/users";
 import { useOptionalCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -140,7 +140,7 @@ export function OrderAgreementForm({
       };
     }
 
-    getUsers()
+    getDemoUsers()
       .then((users) => {
         if (cancelled) {
           return;

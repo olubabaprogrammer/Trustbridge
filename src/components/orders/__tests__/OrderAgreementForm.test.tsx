@@ -23,7 +23,7 @@ const orderApi = vi.hoisted(() => ({
 
 vi.mock("@/api/orders", () => orderApi);
 
-const userApi = vi.hoisted(() => ({ getUsers: vi.fn() }));
+const userApi = vi.hoisted(() => ({ getDemoUsers: vi.fn() }));
 
 vi.mock("@/api/users", () => userApi);
 
@@ -92,7 +92,7 @@ const editOrder = makeOrder({
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  userApi.getUsers.mockResolvedValue([buyer]);
+  userApi.getDemoUsers.mockResolvedValue([buyer]);
   orderApi.createOrder.mockResolvedValue(editOrder);
   orderApi.updateOrder.mockResolvedValue(editOrder);
 });

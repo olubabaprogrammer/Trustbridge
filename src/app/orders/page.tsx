@@ -15,7 +15,7 @@ import { PageContainer } from "@/components/ui/PageContainer";
 import { Select } from "@/components/ui/Select";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { orderStatusLabels, orderStatusOrder } from "@/lib/orderLabels";
-import type { Order, OrderStatus, User, UserRole } from "@/types";
+import type { Order, OrderStatus, PublicUser, UserRole } from "@/types";
 
 type LoadState = "loading" | "ready" | "error";
 type StatusFilter = OrderStatus | "all";
@@ -51,7 +51,7 @@ function OrdersContent() {
   const router = useRouter();
   const { user } = useCurrentUser();
   const [orders, setOrders] = useState<Order[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<PublicUser[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);

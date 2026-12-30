@@ -47,7 +47,7 @@ import type {
   OrderEventType,
   OrderPaymentLedger,
   PaymentRecord,
-  User,
+  PublicUser,
 } from "@/types";
 
 const disputeEventTypes = new Set<OrderEventType>([
@@ -73,7 +73,7 @@ function OrderDetailContent({ id }: { id: string }) {
   const router = useRouter();
   const { user } = useCurrentUser();
   const [order, setOrder] = useState<Order | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<PublicUser[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
