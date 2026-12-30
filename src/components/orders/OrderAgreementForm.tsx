@@ -331,7 +331,7 @@ export function OrderAgreementForm({
         >
           <p
             id="form-error-summary"
-            className="text-sm font-semibold text-danger-700"
+            className="text-sm font-medium text-danger-700"
           >
             Fix {errorCount} {errorCount === 1 ? "field" : "fields"} before
             saving.
@@ -360,7 +360,7 @@ export function OrderAgreementForm({
 
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold text-ink-900">
+          <h2 className="text-lg font-medium text-ink-900">
             Buyer and item
           </h2>
           <Badge variant="warning">Simulated payment, no real money</Badge>
@@ -443,7 +443,7 @@ export function OrderAgreementForm({
       </Card>
 
       <Card className="space-y-4">
-        <h2 className="text-lg font-semibold text-ink-900">
+        <h2 className="text-lg font-medium text-ink-900">
           Price and deadline
         </h2>
 
@@ -476,7 +476,7 @@ export function OrderAgreementForm({
       </Card>
 
       <Card className="space-y-4">
-        <h2 className="text-lg font-semibold text-ink-900">Terms</h2>
+        <h2 className="text-lg font-medium text-ink-900">Terms</h2>
 
         <Textarea
           id="acceptanceCriteria"
@@ -514,7 +514,7 @@ export function OrderAgreementForm({
 
       <Card id="milestones" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-ink-900">Milestones</h2>
+          <h2 className="text-lg font-medium text-ink-900">Milestones</h2>
           <Badge variant="neutral">{draft.milestones.length}</Badge>
         </div>
 
@@ -525,10 +525,10 @@ export function OrderAgreementForm({
         {draft.milestones.map((milestone, index) => (
           <div
             key={index}
-            className="space-y-3 rounded-lg border border-line p-4"
+            className="space-y-4 border-t border-line pt-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-ink-900">
+              <h3 className="text-sm font-medium text-ink-900">
                 Milestone {index + 1}
               </h3>
               <Button

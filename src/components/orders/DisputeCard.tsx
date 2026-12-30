@@ -131,7 +131,7 @@ export function DisputeCard({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-ink-900">Dispute</h3>
+            <h3 className="text-base font-medium text-ink-900">Dispute</h3>
             <Badge variant={disputeStatusVariants[dispute.status]}>
               {disputeStatusLabels[dispute.status]}
             </Badge>
@@ -173,7 +173,7 @@ export function DisputeCard({
       </dl>
 
       <div className="space-y-2">
-        <p className="text-sm font-semibold text-ink-900">
+        <p className="text-sm font-medium text-ink-900">
           Evidence ({sortedEvidence.length})
         </p>
         {sortedEvidence.length === 0 ? (
@@ -222,7 +222,7 @@ export function DisputeCard({
 
       {dispute.decision ? (
         <div className="space-y-2 rounded-xl border border-line bg-surface-50 p-4">
-          <p className="text-sm font-semibold text-ink-900">
+          <p className="text-sm font-medium text-ink-900">
             Reviewer decision: {disputeOutcomeLabels[dispute.decision.outcome]}
           </p>
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
@@ -262,7 +262,7 @@ export function DisputeCard({
 
       {canAddEvidence ? (
         <div className="space-y-2 rounded-lg border border-line p-3">
-          <p className="text-sm font-semibold text-ink-900">
+          <p className="text-sm font-medium text-ink-900">
             Add your evidence
           </p>
           {evidenceError ? (

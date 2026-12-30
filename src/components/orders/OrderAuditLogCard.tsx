@@ -19,7 +19,7 @@ export function OrderAuditLogCard({
   return (
     <Card tone="dark" className="space-y-4 p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-ink-900">
+        <h2 className="text-lg font-medium text-ink-900">
           Audit log
         </h2>
         <Badge variant="neutral">{auditLog.length} entries</Badge>

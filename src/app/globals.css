@@ -11,7 +11,7 @@
   --color-ink-900: #161616;
   --color-ink-700: #3b3b3b;
   --color-ink-600: #5e5e5e;
-  --color-ink-500: #898989;
+  --color-ink-500: #6b6b6b;
 
   --color-brand-50: #e9f8f3;
   --color-brand-100: #b3ecd9;
@@ -138,7 +138,7 @@ html {
 
 body {
   margin: 0;
-  min-height: 100%;
+  min-height: 100vh;
   background-color: var(--white);
   color: var(--graphite);
   font-family: var(--font-sans);

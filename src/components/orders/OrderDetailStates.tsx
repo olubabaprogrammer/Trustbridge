@@ -6,9 +6,9 @@ import { PageContainer } from "@/components/ui/PageContainer";
 
 export function OrderDetailLoading() {
   return (
-    <PageContainer width="narrow">
+    <PageContainer width="narrow" className="py-10 sm:py-14">
       <Card className="text-sm text-ink-700" role="status">
-        Loading order from the API…
+        Loading order…
       </Card>
     </PageContainer>
   );
@@ -16,11 +16,11 @@ export function OrderDetailLoading() {
 
 export function OrderDetailNotFound() {
   return (
-    <PageContainer width="narrow">
+    <PageContainer width="narrow" className="py-10 sm:py-14">
       <Card className="space-y-4">
         <Badge variant="danger">404</Badge>
         <div className="space-y-2">
-          <h1 className="text-xl font-semibold text-ink-900">
+          <h1 className="text-xl font-medium text-ink-900">
             Order not found
           </h1>
           <p className="text-sm leading-6 text-ink-700">
@@ -41,11 +41,11 @@ export function OrderDetailNotFound() {
 
 export function OrderDetailForbidden() {
   return (
-    <PageContainer width="narrow">
+    <PageContainer width="narrow" className="py-10 sm:py-14">
       <Card className="space-y-4">
         <Badge variant="danger">403</Badge>
         <div className="space-y-2">
-          <h1 className="text-xl font-semibold text-ink-900">
+          <h1 className="text-xl font-medium text-ink-900">
             Not allowed
           </h1>
           <p className="text-sm leading-6 text-ink-700">
@@ -78,10 +78,10 @@ export function OrderDetailError({
   onRetry: () => void;
 }) {
   return (
-    <PageContainer width="narrow">
+    <PageContainer width="narrow" className="py-10 sm:py-14">
       <Card className="space-y-3 border-danger-600/30">
         <div>
-          <h1 className="text-xl font-semibold text-ink-900">
+          <h1 className="text-xl font-medium text-ink-900">
             Could not load this order
           </h1>
           <p className="mt-1 text-sm text-ink-700">{errorMessage}</p>

@@ -92,10 +92,10 @@ export function CheckoutView() {
   return (
     <PageContainer width="narrow" className="space-y-6 py-10 sm:py-16">
       <div className="space-y-2">
-        <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-ink-600">
-          Escrow Funding
+        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500">
+          Order funding
         </p>
-        <h1 className="text-3xl tracking-tight text-ink-900 sm:text-4xl">
+        <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
           Simulated checkout
         </h1>
         <p className="text-sm leading-6 text-ink-600">
@@ -118,15 +118,15 @@ export function CheckoutView() {
       {payment ? (
         <>
           <Alert variant="warning">SIMULATED payment, no real money</Alert>
-          <Card tone="inner" className="space-y-4 p-6">
+          <Card tone="dark" className="space-y-4 p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-ink-900">Payment</h2>
+              <h2 className="text-lg font-medium text-ink-900">Payment</h2>
               <Badge variant={payment.status === "failed" ? "danger" : "warning"}>
                 {paymentStatusLabels[payment.status] ?? payment.status}
               </Badge>
             </div>
             <dl className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-line bg-surface p-3">
+              <div>
                 <dt className="text-[11px] uppercase tracking-wider text-ink-600">Amount</dt>
                 <dd className="mt-1 text-2xl text-ink-900">
                   {new Intl.NumberFormat("en-NG", {
@@ -136,9 +136,9 @@ export function CheckoutView() {
                   }).format(payment.amountKobo / 100)}
                 </dd>
               </div>
-              <div className="rounded-xl border border-line bg-surface p-3">
+              <div>
                 <dt className="text-[11px] uppercase tracking-wider text-ink-600">Status</dt>
-                <dd className="mt-1 text-sm font-semibold text-ink-900">
+                <dd className="mt-1 text-sm font-medium text-ink-900">
                   {paymentStatusLabels[payment.status] ?? payment.status}
                 </dd>
               </div>
@@ -160,7 +160,7 @@ export function CheckoutView() {
               Simulate successful payment
             </Button>
             <Button
-              variant="danger"
+              variant="danger-outline"
               disabled={processing}
               onClick={() => handleSimulate("failed")}
             >

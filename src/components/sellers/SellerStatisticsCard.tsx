@@ -1,5 +1,3 @@
-import { Badge } from "@/components/ui/Badge";
-import { Card } from "@/components/ui/Card";
 import { formatDate } from "@/lib/format";
 import type { PublicSellerStatistics } from "@/types/sellers";
 
@@ -13,11 +11,17 @@ function StatRow({
   detail?: string;
 }) {
   return (
-    <div className="border-t border-line pt-3.5">
-      <dt className="text-xs font-mono font-bold uppercase tracking-wider text-ink-900">{label}</dt>
-      <dd className="mt-1 text-sm font-mono text-ink-900 font-medium">{value}</dd>
+    <div className="space-y-1.5 py-4">
+      <dt className="text-xs font-medium uppercase tracking-[0.06em] text-ink-500">
+        {label}
+      </dt>
+      <dd className="text-sm font-medium leading-relaxed text-ink-900 break-words">
+        {value}
+      </dd>
       {detail ? (
-        <dd className="mt-0.5 text-[11px] font-mono text-ink-600">{detail}</dd>
+        <dd className="text-xs leading-relaxed text-ink-500 break-words">
+          {detail}
+        </dd>
       ) : null}
     </div>
   );
@@ -29,32 +33,34 @@ export function SellerStatisticsCard({
   statistics: PublicSellerStatistics;
 }) {
   return (
-    <Card tone="inner" className="p-5 sm:p-6 space-y-4 bg-inner-card border border-line-pale rounded-2xl">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <span className="text-xs text-ink-600 block">01 · PERFORMANCE</span>
-          <h2 className="text-lg font-mono font-bold text-ink-900 uppercase">
+    <section className="min-w-0 space-y-5 rounded-[28px] border border-line bg-surface p-6 sm:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
+        <div className="min-w-0 space-y-1.5">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-500">
+            Performance
+          </p>
+          <h2 className="text-lg font-medium tracking-[-0.02em] text-ink-900">
             Track record
           </h2>
-          <p className="text-xs font-mono text-ink-700">
+          <p className="text-xs leading-relaxed text-ink-500">
             Sample: {statistics.sampleSize} completed{" "}
             {statistics.sampleSize === 1 ? "order" : "orders"} ·{" "}
             {formatDate(statistics.period.startDate)} to{" "}
             {formatDate(statistics.period.endDate)}
           </p>
         </div>
-        <Badge variant={statistics.smallSample ? "warning" : "success"}>
+        <span className="shrink-0 rounded-full border border-line bg-surface-card px-3 py-1 text-[11px] font-medium text-ink-700">
           {statistics.smallSample ? "Small sample" : "Enough for a rate"}
-        </Badge>
+        </span>
       </div>
 
       {statistics.smallSampleMessage ? (
-        <p className="rounded-xl border border-warning-600/30 bg-warning-50 p-3 text-xs font-mono font-medium text-warning-700">
+        <p className="rounded-xl border border-line bg-surface-card px-4 py-3 text-xs leading-relaxed text-ink-700">
           {statistics.smallSampleMessage}
         </p>
       ) : null}
 
-      <dl className="space-y-1">
+      <dl className="divide-y divide-line">
         <StatRow
           label="On-time delivery"
           value={statistics.summaries.onTime}
@@ -81,6 +87,6 @@ export function SellerStatisticsCard({
           detail="All time is separate from the 12-month window."
         />
       </dl>
-    </Card>
+    </section>
   );
 }

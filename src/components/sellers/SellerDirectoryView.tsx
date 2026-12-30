@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { UpRightArrow } from "@/components/landing/Icons";
 import { getSellers } from "@/api/sellers";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonStyles } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { PublicSellerProfile } from "@/types/sellers";
 
@@ -56,16 +55,19 @@ export function SellerDirectoryView() {
   }, [activeTab, reloadToken]);
 
   return (
-    <PageContainer className="space-y-6 pt-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
-        <div className="space-y-1">
-          <p className="text-xs font-mono font-medium text-brand-700 uppercase tracking-wider">
-            Public seller directory
+    <PageContainer className="py-10 sm:py-14 space-y-8">
+      <header className="flex flex-col gap-6 border-b border-line pb-8 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-3">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-700">
+            01 · Public seller directory
           </p>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
-            Sellers on TrustBridge
+          <h1 className="text-4xl font-normal leading-[1.02] tracking-[-0.04em] text-ink-900 sm:text-5xl">
+            Sellers on{" "}
+            <span className="font-serif italic tracking-[-0.02em] text-brand-700">
+              TrustBridge
+            </span>
           </h1>
-          <p className="max-w-3xl text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
+          <p className="max-w-2xl text-sm leading-relaxed tracking-[-0.015em] text-ink-600">
             {activeTab === "real"
               ? "Browse registered sellers and makers on TrustBridge."
               : "Browse simulated demo sellers with mock verification and track records."}
@@ -73,7 +75,7 @@ export function SellerDirectoryView() {
         </div>
 
         {/* Tab Toggle: Real vs Demo */}
-        <div className="inline-flex rounded-xl border border-line bg-surface-50 p-1 self-start sm:self-auto">
+        <div className="inline-flex self-start rounded-full border border-line bg-surface-50 p-1 sm:self-auto shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -82,9 +84,9 @@ export function SellerDirectoryView() {
                 setActiveTab("real");
               }
             }}
-            className={`px-4 py-1.5 text-xs font-mono font-medium rounded-lg transition-all ${
+            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
               activeTab === "real"
-                ? "bg-white text-ink-900 shadow-xs font-semibold"
+                ? "bg-ink-900 text-white shadow-xs"
                 : "text-ink-600 hover:text-ink-900"
             }`}
           >
@@ -98,26 +100,29 @@ export function SellerDirectoryView() {
                 setActiveTab("demo");
               }
             }}
-            className={`px-4 py-1.5 text-xs font-mono font-medium rounded-lg transition-all ${
+            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
               activeTab === "demo"
-                ? "bg-white text-ink-900 shadow-xs font-semibold"
+                ? "bg-ink-900 text-white shadow-xs"
                 : "text-ink-600 hover:text-ink-900"
             }`}
           >
             Demo Sellers
           </button>
         </div>
-      </div>
+      </header>
 
       {loadState === "loading" ? (
-        <Card tone="dark" className="p-6 text-xs font-mono text-ink-600" role="status">
+        <div
+          className="rounded-[28px] border border-line bg-surface-card p-6 text-sm text-ink-600"
+          role="status"
+        >
           Loading sellers…
-        </Card>
+        </div>
       ) : null}
 
       {loadState === "error" ? (
-        <Card tone="dark" className="p-6 space-y-4 border-danger-600/30">
-          <p className="text-xs font-mono text-danger-600">{errorMessage}</p>
+        <div className="space-y-4 rounded-[28px] border border-danger-600/30 bg-danger-50/40 p-6">
+          <p className="text-sm text-danger-700">{errorMessage}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -130,61 +135,70 @@ export function SellerDirectoryView() {
             >
               Try again
             </Button>
-            <Link href="/" className={buttonStyles({ variant: "ghost", size: "sm" })}>
+            <Link
+              href="/"
+              className={buttonStyles({ variant: "ghost", size: "sm" })}
+            >
               Back home
             </Link>
           </div>
-        </Card>
+        </div>
       ) : null}
 
       {loadState === "ready" ? (
         sellers.length === 0 ? (
-          <Card tone="dark" className="text-center py-12 space-y-2 border-dashed border-line">
-            <span className="text-3xl text-ink-500 block">00</span>
-            <p className="text-sm font-mono font-semibold text-ink-900">
+          <div className="space-y-2 rounded-[28px] border border-dashed border-line bg-surface-card py-14 text-center">
+            <span className="block font-serif text-4xl italic text-ink-500">
+              00
+            </span>
+            <p className="text-sm font-medium text-ink-900">
               No {activeTab === "real" ? "real" : "demo"} sellers found
             </p>
-            <p className="text-xs font-mono text-ink-600 max-w-md mx-auto">
+            <p className="mx-auto max-w-md text-xs text-ink-600">
               {activeTab === "real"
                 ? "No real sellers have registered yet, or try switching to Demo Sellers above."
                 : "No demo sellers found."}
             </p>
-          </Card>
+          </div>
         ) : (
-          <ul className="grid gap-2 sm:gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {sellers.map((seller) => {
+          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {sellers.map((seller, index) => {
               const verified = seller.verification.checks.filter(
                 (check) => check.status === "demo_verified",
               ).length;
 
               return (
-                <li key={seller.businessId}>
-                  <Card
-                    tone="inner"
-                    className="flex h-full flex-col justify-between gap-4 p-5 sm:p-6 bg-inner-card border border-line-pale hover:bg-white transition-all rounded-2xl"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-lg font-mono font-bold text-ink-900">
-                          {seller.businessName}
-                        </h2>
+                <li key={seller.businessId} className="flex">
+                  <article className="flex w-full flex-col justify-between gap-6 rounded-[28px] border border-line bg-surface p-6 transition-colors hover:border-ink-500/40 hover:bg-surface-card">
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="font-serif text-2xl italic leading-none text-ink-500">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
                         {seller.realm === "real" ? (
-                          <Badge variant="brand">Verified Seller</Badge>
+                          <Badge variant="neutral">Registered seller</Badge>
                         ) : (
                           <Badge variant="warning">Simulated checks</Badge>
                         )}
                       </div>
-                      <p className="text-xs font-mono text-ink-700">
-                        {seller.location} · {seller.category}
-                      </p>
-                      {seller.realm === "demo" && (
-                        <p className="text-[11px] font-mono text-ink-600">
-                          {verified} of {seller.verification.checks.length} simulated checks verified.
+
+                      <div className="space-y-1">
+                        <h2 className="text-xl font-medium tracking-[-0.03em] text-ink-900">
+                          {seller.businessName}
+                        </h2>
+                        <p className="text-xs text-ink-600">
+                          {seller.location} · {seller.category}
                         </p>
-                      )}
+                        {seller.realm === "demo" ? (
+                          <p className="text-xs text-ink-500">
+                            {verified} of {seller.verification.checks.length}{" "}
+                            simulated checks verified.
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
 
-                    <div className="space-y-1.5 border-t border-line pt-3 text-xs font-mono text-ink-700">
+                    <div className="space-y-1.5 border-t border-line pt-4 text-xs leading-relaxed text-ink-700">
                       <p>{seller.statistics.summaries.completedOrders}</p>
                       <p>{seller.statistics.summaries.onTime}</p>
                       {seller.statistics.smallSampleMessage ? (
@@ -194,16 +208,18 @@ export function SellerDirectoryView() {
                       ) : null}
                     </div>
 
-                    <div className="mt-auto pt-2">
+                    <div>
                       <Link
                         href={`/sellers/${seller.businessId}`}
-                        className="group inline-flex items-center gap-2 rounded-xl bg-ink-900 text-white px-4 py-2 text-xs font-mono font-medium hover:bg-ink-700 transition-all"
+                        className="group inline-flex w-full items-center justify-between gap-2 rounded-full bg-ink-900 px-4 py-2.5 text-xs font-medium text-white transition-all hover:bg-ink-700 active:scale-[0.98]"
                       >
                         <span>View profile</span>
-                        <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/15">
+                          <UpRightArrow className="h-2.5 w-2.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        </span>
                       </Link>
                     </div>
-                  </Card>
+                  </article>
                 </li>
               );
             })}

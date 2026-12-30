@@ -1,0 +1,272 @@
+# Design: TrustBridge app pages
+
+The locked system for every app screen. It is studied from the landing page and
+no page may introduce a second look. Hallmark themes, macrostructures, per-page
+rotation and `tokens.css` do not apply here: this file overrides them.
+
+Sources studied: `src/app/globals.css`, `src/components/landing/*` (Hero,
+Clarity, StatCard, LensCard), `src/components/layout/AppHeader.*`, and
+`screenshots/home-{hero,clarity,records}-{1440x900,375x667}.png`.
+Hallmark's "study" here means reading the built page, not inventing a direction.
+
+## Consistency contract (anti-drift)
+
+- **One theme only.** Do not run Hallmark's `theme.mjs deal` / Step 3 theme
+  picking. No per-page palettes, faces, radii or motion characters.
+- **No macrostructure rotation.** App screens use `shape: app screen`; there is
+  no hero, fold, section deck or shape draw. Hallmark gate 8/32 variety is
+  inverted: pages share the system and differ only in content.
+- **No `.hallmark/log.json` diversification.** A log entry may exist for
+  bookkeeping, but it never selects the next page's look.
+- **No `tokens.css` / `base.css` takeover.** `src/app/globals.css` is the source
+  of truth. Never import a scaffold stylesheet that re-declares `:root`,
+  `--color-*`, `--text-*`, `--space-*` or the nine Tailwind names.
+- **Hallmark gates that yield to this file** because the landing language is
+  intentional: 54 (eyebrow), 67 (uppercase tracked labels), 63 (middle-dot
+  meta), 42 (named chrome), 29 (scene glow), 1 (Geist display), 22/7b (neutral
+  and `#fff` paper). App scope already skips the marketing gates.
+- **What still binds:** contrast, focus visibility, 44px targets, real data
+  only, no invented metrics, no fake success states, reduced motion, keyboard.
+
+## Colour tokens with roles
+
+Landing tokens live in `src/app/globals.css` `:root`. App screens may use the
+`@theme` aliases shown in the right column, but their values must stay in sync.
+
+| Token | Value | Role | App alias |
+| --- | --- | --- | --- |
+| `--night` | `#020a16` | dark ground, overlay scrim | — |
+| `--white` | `#ffffff` | paper/canvas, inverse text, primary pill fill | `--color-surface`, `--color-canvas` |
+| `--ink` | `#161616` | strongest text on white, text on white pill | `--color-ink-900` |
+| `--graphite` | `#3b3b3b` | body text, headings on light, dark pill fill | `--color-ink-700` |
+| `--muted` | `#898989` | landing only: step index on dark glass | — |
+| `--color-ink-500` | `#6b6b6b` | quiet labels and helper text on light app screens (`#898989` is only 3.5:1 on white) | itself |
+| `--sky` | `#63c6ae` | accent signal on light: serif word, arrow discs, metric values | `--color-brand-500` (approx.) |
+| `--blue` | `#3fd6a6` | brand bright: ring/card gradient start | `--color-brand-500` |
+| `--blue-deep` | `#0c9a8c` | brand deep: ring gradient end, dark green text | `--color-brand-600` |
+| `--blue-pale` | `#b3ecd9` | brand pale: emphasis card gradient end | `--color-brand-100` |
+| `--card-top` | `#f6f6f6` | light card gradient start, secondary surface | `--color-surface-card` |
+| `--card-bottom` | `#eaeaea` | light card gradient end | — |
+| `--rule` | `#888888` | hairline on glass/dark | `--color-line` |
+| `--glass` | `rgba(102,102,102,.30)` | glass card / nav pill | — |
+| `--glass-button` | `rgba(255,255,255,.15)` | glass controls, ring track | — |
+| `--shade` | `rgba(0,0,0,.15)` | scene scrim | — |
+| `--glow-core` / `--glow-edge` | warm rgba | hero scene glow only | — |
+
+Semantic state tokens already exist for app screens: `--color-success-50/-600/-700`,
+`--color-warning-50/-600/-700`, `--color-danger-50/-600/-700`,
+`--color-dispute-50/-600`. `--color-accent-orange` is misnamed and resolves to
+`#0c9a8c`; do not add an orange.
+
+Rules: the green family is the only brand accent. Semantic colours appear only
+for state, never decoration. Neutrals stay neutral. No purple-blue gradients, no
+new hues, no pure black (`#000`) and no gradients beyond the established card and
+ring ramps.
+
+## Type roles
+
+Two families only:
+
+- **Geist** (`--font-sans`), weights 400 and 500: display, body, labels,
+  controls.
+- **Instrument Serif italic** (`--font-serif`), weight 400: one accent word in a
+  heading and the large numerals/figures. Never body copy.
+
+Sizes are design pixels multiplied by `--u` (see scale). Values at 1440x900
+where `--u` = 1.
+
+| Role | Size / leading | Weight | Tracking | Notes |
+| --- | --- | --- | --- | --- |
+| Hero / section display | `92u` / `1` | 400 | `-0.04em` | Hero and Clarity headings |
+| Serif accent inside head | `112u` / `0` | 400 italic | `-0.02em` | One word, e.g. "Payments", "& Proof" |
+| Statement | `56u` / `1.05` | 400 | `-0.04em` | Records section |
+| Stat value / ring number | `75u` / `1` | 400 italic | `-0.02em` | Cardinal numerals |
+| Body | `15.3u` / `18.4u` | 400 | `-0.03em` | Paragraph copy |
+| Card title / stat text | `19.2u` / `1.15`–`23u` | 500 / 400 | `-0.03em` | Titles 500, body 400 |
+| List item | `16.8u` / `0.953` | 500 | `-0.03em` | LensCard step |
+| Metric / footer value | `13.8u` | 500 | `-0.03em` | Values use `--sky` |
+| Label / meta | `11u` / `1.25`–`1.3` | 500 | `+0.08em`–`+0.10em` | Uppercase; the landing voice |
+| Small label | `10.7u` | 500 | `+0.10em` | Uppercase, ring label/tag |
+| Index | `13.4u` | 400 | `-0.03em` | Muted |
+| Brand / wordmark | `29u` / `26u` | 500 | `-0.05em` | Header |
+| Discover link | `17.2u` | 400 | `-0.04em` | Hero bottom link |
+
+At <=1023px the display steps to `48u` (`58.5u` serif); at <=480px to `34u`
+(`41u` serif). Never add a third family, never set body in the serif, never mix
+weights inside one heading. Uppercase tracked labels are a deliberate part of
+this language; do not "correct" them to Hallmark's sentence-case rule.
+
+## The `--u` scale and spacing
+
+```
+--u: min(100vw / 1440, 100svh / 800);          /* desktop */
+@media (max-width: 1023px)
+  --u: min(100vw / 415, 100svh / 760);        /* mobile  */
+```
+
+`--u` is one design pixel. Every size is `calc(N * var(--u))`: at 1440x900,
+`--u` = 1 (1 design px = 1 CSS px); at 375x667, `--u` ≈ 0.8776. This keeps the
+page proportional to the viewport. On app screens text never drops below `11px`
+(use fixed sizes or `max(11px, …)`), because `--u` shrinks on short windows. Do not introduce raw `px`, `vw` or `vh` in
+components except `100svh` for full-height sections.
+
+- `--edge`: `28u` desktop, `20u` at <=1023px (page gutter).
+- `--column`: `331u` (the right-hand text/action column).
+- Approved spacing stops (design px): `4, 6, 8, 12, 20, 28, 40, 60, 80, 120`.
+  Dense app UI may use `16` and `24` as half-steps. Keep rhythm multiples of 4.
+- Section padding: `120u` top, `20u`+ gutters; hero fills `100svh`; cards pad
+  `28u`; glass card pads `20u`.
+
+## Radii
+
+- `--radius-pill: 100px` for nav pills, buttons, tags and single-line fields.
+- `--radius-lens: calc(28 * var(--u))` for cards, overlays and textareas.
+- Circles: `border-radius: 50%` for arrow discs, icon buttons and the ring.
+- Concentric only: `inner = outer - padding`, minimum 2px. Do not add a set of
+  8/12/16px rounded-corner cards; the cut-corner is the card's shape, not a
+  radius.
+
+## Controls: buttons and pills
+
+- **Primary on dark:** white label pill (`--white` fill, `--ink` text) plus a
+  separate circular arrow disc, both `47u` tall on the hero and `39u` on the
+  header/CTA. Label padding `0 16u–18u`; arrow disc the height of the control.
+- **Primary on light:** charcoal `--graphite` label pill with white text plus a
+  `--sky` circular arrow disc; or white pill plus ink text over imagery.
+- **Quiet / outline:** transparent pill with `1px solid currentColor`,
+  `30u` (small) to `40u` (overlay). No fill.
+- **Text action:** body size, opacity `.9`, hover `.6`; active nav uses a
+  `1px` underline at `0.4em` offset.
+- **Icon button:** `28u` glass circle or `40u` outline circle; hover scales to
+  `1.03`; icon buttons scale to `1.08`.
+- **Hover is one signal:** whole-control `scale(1.03)` or an opacity step. The
+  fill colour does not change. No lift, no shadow, no image zoom.
+- **One filled primary per view.** Secondaries are outline or text.
+- **Focus (app requirement):** `outline: 2px solid var(--sky); outline-offset: 2px`,
+  appearing instantly. The landing omits it; app pages must not.
+- **Targets:** app controls `32u–40u` tall with a 44px minimum hit area (expand
+  with a pseudo-element); mobile full-width when alone in a row.
+
+## Cards
+
+**Cut-corner stat card.** An SVG background `448 x 403` with a `28u` rounded
+top-left, a diagonal cut at the top-right and bottom-left, and a rounded
+bottom-right. Light variant: gradient `--card-top` to `--card-bottom`, graphite
+text. Emphasis variant: gradient `--blue` to `--blue-pale`, white text. Padding
+`28u`; serif italic `75u` number top-left; title `19.2u/500`; body `19.2u/23u`;
+uppercase `11u` labels; link `15.3u/500` with the up-right arrow; `01` index
+bottom-right at `.55` opacity. No border, no shadow, no card inside.
+
+**Glass card.** `335u` wide, `20u` padding, `--radius-lens`, background
+`--glass` with `backdrop-filter: blur(20px)`, white text. Houses a header
+(title, `1px` rule, step row), the progress ring, a `<dl>` of metrics, and a
+footer meta line plus a glass tag. Use only over the scene/dark imagery, never
+on white.
+
+**Progress ring.** `175.694u` square; track circle filled `--glass-button`;
+progress stroke `5.12u`, gradient `--blue` to `--blue-deep`, rotated `-90deg`;
+circumference `2πr` (`r = 85.29`) ≈ `535.9`; `stroke-dasharray` = length ×
+progress/100; transition `stroke-dasharray 320ms ease`. Center overlay: serif
+`75u` number over uppercase `10.7u` label.
+
+**App cards.** Derive from the system: either a cut-corner light card or a flat
+`--white` surface with a `1px` hairline. No glass on white, no cards in cards, no
+rounded generic cards with drop shadows.
+
+## Borders, surfaces and elevation
+
+- Hairlines are always `1px`: `--rule` on glass/dark, `rgba(22,22,22,.12)` or
+  `rgba(22,22,22,.08)` on white. Never increase border width on state.
+- Surfaces step `--white` → `--card-top`/`#f6f6f6` → `--card-bottom`/`#eaeaea`.
+  Depth comes from surface step plus glass/blur, not shadows.
+- No drop shadows on cards. No coloured side stripes, no thick borders, no
+  outer table borders, no card-in-card.
+- Dark surfaces are `--night`; any text on them swaps to `--white` in the same
+  rule.
+
+## Motion
+
+- One ease: `cubic-bezier(0.22, 1, 0.36, 1)`. Durations: `200ms` hover/scale,
+  `300ms` colour/theme, `320ms` ring/data, `700–900ms` scene/reveal.
+- App screens use `120ms` micro, `200ms` short, `320ms` long. Motion is state,
+  never decoration; no load reveal on working screens.
+- Animate only `transform` and `opacity` (plus stroke length for the ring). Never
+  `transition: all`, never `width`, `height`, `top` or `left`.
+- Hover: one signal per element, on the container, not the image.
+- `prefers-reduced-motion: reduce`: all spatial motion collapses to a 150ms
+  opacity change or ends instantly; content is visible without scripting.
+- No parallax, cursor followers, looping decoration, bounce or overshoot on UI.
+
+## What to avoid
+
+- Do not introduce a new palette, gradient, font, radius, shadow or icon style.
+- Do not run Hallmark theme picking, macrostructure draws, log-driven variation
+  or a scaffold `tokens.css`; `globals.css` stays the source of truth.
+- Do not replace the italic serif accent with a sans, and do not delete the
+  uppercase tracked labels or middle-dot meta — they are the landing voice (but
+  use them only for the label/meta role).
+- No purple-blue gradients, neon, glow blobs, glass on white, card-in-card,
+  emoji icons, invented metrics, fake success, or two filled buttons together.
+- Do not put a marketing hero, centred headline stack or photo-led fold on an
+  app screen.
+
+## How these map to app screens
+
+**Shell.** Keep `AppHeader` (sticky white on app routes) and the white canvas.
+Use `--edge` gutters and one left-aligned container; no hero, no section deck.
+A page title is one display/section line (`56u` statement scale or `40–48u`),
+with at most one primary pill action in the page header. Prose caps at ~65ch;
+tables and data grids may run full width.
+
+**Forms.** Label above the field at `11u/500`, uppercase, tracked `+0.08em`,
+graphite or muted. Inputs `39u–44u` tall, `1px solid rgba(22,22,22,.12)`,
+`--white` fill, body `15.3u`, radius `--radius-pill` for single-line and
+`--radius-lens` for textarea (`min-height: 6rem`, `resize: vertical`). Helper
+`13.4u` muted on a reserved line; error replaces it. Focus is the instant `sky`
+outline; the border width never changes. Error: `--color-danger-600` border,
+`danger-700` text, `aria-invalid`. Success only from a real response. Submit is
+one primary pill; disabled only while a request is in flight (`opacity .55` +
+`not-allowed`). Required fields say so in words.
+
+**Tables.** Full width, horizontal `1px` hairlines only, no outer border and no
+card. Header cells `11u/500`, uppercase, tracked `+0.08em`, muted; body
+`15.3u`; numeric cells `13.8u/500` tabular. Row height `56u–64u`; the name
+column is `500`; hover is one `#f6f6f6` row tint. No zebra stripes, no vertical
+grid. On mobile restack each row as a labelled block or pin the name and action
+columns.
+
+**Lists.** Rows parted by a hairline. Primary line `15.3u–19.2u/500` graphite;
+meta `11u` uppercase tracked muted; right-hand value `13.8u/500` in `--sky` when
+it is the signal. The whole row is the hit target; the action sits at the row
+end.
+
+**Badges.** Pills `24u–30u` tall, text `10.7u–11u/500`, uppercase, tracked
+`+0.10em`. Neutral: `#f6f6f6` with muted text. Semantic: `success-50/700`,
+`warning-50/700`, `danger-50/700`, `dispute-50/600`, `brand-50/700`. Demo tags
+keep the "FICTIONAL DEMO DATA" treatment. No status dots, no emoji.
+
+**Modals.** Use a `<dialog>` with `showModal()`, focus trap, Escape, backdrop
+click and a visible close. Backdrop `rgba(2,10,22,.92)` + `blur(18px)` (as the
+mobile nav). Panel: `--white`, `--radius-lens`, `1px` hairline, `28u` padding,
+max-width `448u`, no shadow. Title `19.2u/500`; body `15.3u`; actions are pills
+aligned right, one primary. Prefer inline editing/disclosure first; destructive
+actions confirm, reversible ones offer Undo.
+
+**Empty states.** One `19.2u/500` line naming what is empty, one `15.3u` muted
+line on why it matters, and one action pill. No illustration, no bare "No
+results". Optionally place it in a cut-corner light card.
+
+**Loading states.** Skeletons in the shape of what is coming (table rows, list
+rows, cards) using the `#f6f6f6 → #eaeaea` surface; no layout shift. A spinner
+belongs only inside the submitting button, beside or replacing its label. No
+full-page spinner; show loading after 150–300ms and keep it at least 300ms.
+
+**Error states.** Inline panel: `--color-danger-50` background, `1px
+--color-danger-600` border, `--color-danger-700` text; one `15.3u/500` line on
+what broke, one line on what to do, and one retry/primary pill. Never a toast
+for an error the user can see in place; never a success state without a request.
+
+**Responsive.** Two breakpoints: `1023px` and `480px`. Swap to the mobile `--u`
+formula, stack all multi-column regions, drop sticky panes, collapse sidebars
+and filters behind a disclosure or menu, and let tables restack. Keep controls
+single-line and tap targets at least 44px.

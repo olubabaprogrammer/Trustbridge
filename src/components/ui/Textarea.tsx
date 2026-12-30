@@ -1,7 +1,7 @@
 import type { TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 import {
-  controlClasses,
+  textareaClasses,
   errorClasses,
   hintClasses,
   labelClasses,
@@ -30,7 +30,7 @@ export function Textarea({
       .join(" ") || undefined;
 
   return (
-    <label>
+    <label className="block">
       {label ? <span className={labelClasses}>{label}</span> : null}
       <textarea
         {...props}
@@ -39,9 +39,8 @@ export function Textarea({
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         className={cn(
-          controlClasses,
-          error &&
-            "border-danger-600 focus:border-danger-600 focus:ring-danger-500/30",
+          textareaClasses,
+          error && "border-danger-600",
           className,
         )}
       />

@@ -112,7 +112,7 @@ export function actionVariant(type: OrderEventType): ButtonVariant {
   }
 
   if (type === "cancel_order") {
-    return "danger";
+    return "danger-outline";
   }
 
   return "outline";

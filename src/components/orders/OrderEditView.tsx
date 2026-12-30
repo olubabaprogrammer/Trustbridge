@@ -92,7 +92,7 @@ function OrderEditContent({ id }: { id: string }) {
 
   if (loadState === "loading") {
     return (
-      <PageContainer width="narrow">
+      <PageContainer width="narrow" className="py-10 sm:py-14">
         <Card className="text-sm text-ink-700" role="status">
           Loading the draft…
         </Card>
@@ -102,10 +102,10 @@ function OrderEditContent({ id }: { id: string }) {
 
   if (loadState === "not_found") {
     return (
-      <PageContainer width="narrow">
+      <PageContainer width="narrow" className="py-10 sm:py-14">
         <Card className="space-y-4">
           <Badge variant="danger">404</Badge>
-          <h1 className="text-xl font-semibold text-ink-900">
+          <h1 className="text-xl font-medium text-ink-900">
             Order not found
           </h1>
           <Link
@@ -121,10 +121,10 @@ function OrderEditContent({ id }: { id: string }) {
 
   if (loadState === "forbidden") {
     return (
-      <PageContainer width="narrow">
+      <PageContainer width="narrow" className="py-10 sm:py-14">
         <Card className="space-y-4">
           <Badge variant="danger">403</Badge>
-          <h1 className="text-xl font-semibold text-ink-900">Not allowed</h1>
+          <h1 className="text-xl font-medium text-ink-900">Not allowed</h1>
           <p className="text-sm leading-6 text-ink-700">
             This order belongs to another seller, so you cannot edit it.
           </p>
@@ -141,9 +141,9 @@ function OrderEditContent({ id }: { id: string }) {
 
   if (loadState === "error" || !order) {
     return (
-      <PageContainer width="narrow">
+      <PageContainer width="narrow" className="py-10 sm:py-14">
         <Card className="space-y-3 border-danger-600/30">
-          <h1 className="text-xl font-semibold text-ink-900">
+          <h1 className="text-xl font-medium text-ink-900">
             Could not load this draft
           </h1>
           <p className="text-sm text-ink-700">{errorMessage}</p>
@@ -157,11 +157,11 @@ function OrderEditContent({ id }: { id: string }) {
 
   if (order.sellerId !== user.id || order.status !== "draft") {
     return (
-      <PageContainer width="narrow">
+      <PageContainer width="narrow" className="py-10 sm:py-14">
         <Card className="space-y-4">
           <Badge variant="warning">Not editable</Badge>
           <div className="space-y-2">
-            <h1 className="text-xl font-semibold text-ink-900">
+            <h1 className="text-xl font-medium text-ink-900">
               Only drafts can be edited
             </h1>
             <p className="text-sm leading-6 text-ink-700">
@@ -181,7 +181,7 @@ function OrderEditContent({ id }: { id: string }) {
   }
 
   return (
-    <PageContainer width="narrow" className="space-y-6">
+    <PageContainer width="narrow" className="space-y-8 py-10 sm:py-14">
       <div className="space-y-2">
         <Link
           href={`/orders/${order.id}`}
@@ -190,7 +190,7 @@ function OrderEditContent({ id }: { id: string }) {
           Back to the order
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
+          <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
             Edit agreement
           </h1>
           <Badge variant="neutral">Draft</Badge>

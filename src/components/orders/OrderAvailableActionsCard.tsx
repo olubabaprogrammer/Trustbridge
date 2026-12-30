@@ -30,12 +30,11 @@ export function OrderAvailableActionsCard({
   return (
     <Card tone="dark" className="space-y-3 p-6">
       <div>
-        <h2 className="text-lg font-semibold text-ink-900">
+        <h2 className="text-lg font-medium text-ink-900">
           Available actions
         </h2>
         <p className="mt-1 text-xs text-ink-600">
-          For the {roleLabels[user.role].toLowerCase()} demo role ·
-          checked on the server
+          What you can do now as the {roleLabels[user.role].toLowerCase()}.
         </p>
       </div>
 
@@ -66,7 +65,7 @@ export function OrderAvailableActionsCard({
                   }
                   size="sm"
                   showArrow={isAvailable}
-                  className="w-full justify-between gap-3"
+                  className="w-full [&>span:first-child]:flex-1"
                   disabled={!isAvailable || isBusy}
                   onClick={() => {
                     if (event.type === "submit_milestone") {
@@ -82,26 +81,20 @@ export function OrderAvailableActionsCard({
                     void handleAction(event);
                   }}
                 >
-                  <span className="text-left">
-                    {isPending ? "Working…" : label}
+                  <span className="flex items-center justify-between gap-3 text-left">
+                    <span>{isPending ? "Working…" : label}</span>
+                    {!isAvailable ? (
+                      <span className="shrink-0 text-[11px] font-normal text-ink-600">
+                        {eventAvailabilityLabel(event.type)}
+                      </span>
+                    ) : null}
                   </span>
-                  {!isAvailable ? (
-                    <span className="shrink-0 text-[11px] font-normal text-ink-600">
-                      {eventAvailabilityLabel(event.type)}
-                    </span>
-                  ) : null}
                 </Button>
               </li>
             );
           })}
         </ul>
       )}
-
-      <p className="border-t border-line pt-3 text-xs leading-5 text-ink-600">
-        Milestone approval, change requests, delivery and completion are
-        enabled. Every action is re-checked by the server against the state
-        machine. Dispute actions live in the dispute section.
-      </p>
     </Card>
   );
 }

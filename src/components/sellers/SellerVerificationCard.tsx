@@ -1,5 +1,3 @@
-import { Badge } from "@/components/ui/Badge";
-import { Card } from "@/components/ui/Card";
 import { formatDate } from "@/lib/format";
 import type { PublicVerificationCheck } from "@/types/sellers";
 
@@ -17,46 +15,48 @@ export function SellerVerificationCard({
   checks,
 }: SellerVerificationCardProps) {
   return (
-    <Card tone="dark" className="p-5 sm:p-6 space-y-4 bg-surface-card border border-line rounded-2xl">
-      <div className="space-y-1">
-        <span className="text-xs text-ink-600 block">02 · TRUST</span>
-        <h2 className="text-lg font-mono font-bold text-ink-900 uppercase">
+    <section className="space-y-5 rounded-[28px] border border-line bg-surface p-6 sm:p-8">
+      <div className="space-y-1.5 border-b border-line pb-5">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-500">
+          Trust
+        </p>
+        <h2 className="text-lg font-medium tracking-[-0.02em] text-ink-900">
           Verification checks
         </h2>
-        <p className="text-xs font-mono text-ink-600">
+        <p className="text-xs leading-relaxed text-ink-600">
           Simulated demo checks, not a real identity or business verification.
         </p>
       </div>
 
-      <ul className="space-y-2">
+      <ul className="space-y-3">
         {checks.map((check) => {
           const passed = check.status === "demo_verified";
 
           return (
             <li
               key={check.name}
-              className="rounded-xl border border-line bg-surface-50 p-3.5 space-y-1"
+              className="space-y-2 rounded-xl border border-line bg-surface-card p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-mono font-bold text-ink-900 uppercase">
+                <p className="text-xs font-medium text-ink-900">
                   {checkLabels[check.name]}
                 </p>
-                <Badge variant={passed ? "success" : "neutral"}>
+                <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink-700">
                   {passed ? "Demo verified" : "Unverified"}
-                </Badge>
+                </span>
               </div>
-              <p className="text-[11px] font-mono text-ink-600">
+              <p className="text-[11px] text-ink-500">
                 {check.checkedAt
                   ? `Checked ${formatDate(check.checkedAt)}`
                   : "Not checked in this demo"}
               </p>
-              <p className="pt-1 text-xs font-mono leading-relaxed text-ink-600">
+              <p className="text-xs leading-relaxed text-ink-600">
                 {check.explanation}
               </p>
             </li>
           );
         })}
       </ul>
-    </Card>
+    </section>
   );
 }

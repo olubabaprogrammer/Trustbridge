@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { UpRightArrow } from "@/components/landing/Icons";
 import { demoLogin, resetDemo } from "@/api/auth";
 import { getUsers } from "@/api/users";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
-import { Button, buttonStyles } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
 import { PageContainer } from "@/components/ui/PageContainer";
 import type { User, UserRole } from "@/types";
 
@@ -24,12 +24,6 @@ const roleVariants: Record<UserRole, BadgeVariant> = {
   buyer: "brand",
   seller: "success",
   reviewer: "warning",
-};
-
-const roleDescriptions: Record<UserRole, string> = {
-  buyer: "Sees the orders where they are the buyer.",
-  seller: "Sees the orders where they are the seller.",
-  reviewer: "Sees all orders and the disputes workspace.",
 };
 
 type LoadState = "loading" | "ready" | "error";
@@ -112,59 +106,47 @@ export default function DemoLoginPage() {
   }
 
   return (
-    <PageContainer className="space-y-6 pt-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
-        <div className="space-y-1">
-          <p className="text-xs font-mono font-medium text-brand-700 uppercase tracking-wider">
-            Demo workspace
-          </p>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
-            Choose a demo account
-          </h1>
-          <p className="text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
-            Pick a buyer, seller or reviewer to explore TrustBridge.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/login"
-            className={buttonStyles({ variant: "outline", size: "sm" })}
-          >
-            Real login
-          </Link>
-          <Badge variant="warning">Demo login only</Badge>
-        </div>
-      </div>
+    <PageContainer width="narrow" className="py-8 sm:py-12 space-y-6">
+      <header className="border-b border-line pb-5">
+        <h1 className="text-3xl font-normal leading-[1.05] tracking-[-0.04em] text-ink-900 sm:text-4xl">
+          Choose a{" "}
+          <span className="font-serif italic tracking-[-0.02em] text-brand-700">
+            demo account
+          </span>
+        </h1>
+      </header>
 
       {status === "loading" ? (
-        <Card tone="dark" className="p-4 text-xs font-mono text-ink-600" role="status">
+        <div
+          className="rounded-xl border border-line bg-surface-card px-4 py-3 text-xs text-ink-600"
+          role="status"
+        >
           Checking the current demo session…
-        </Card>
+        </div>
       ) : null}
 
       {user ? (
-        <Card tone="inner" className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border border-line-pale rounded-2xl">
-          <div>
-            <p className="text-sm font-mono font-bold text-ink-900">
-              Signed in as {user.fullName}
-            </p>
-            <p className="mt-0.5 text-xs font-mono text-ink-700">
-              Role: {roleLabels[user.role]}. Pick another account below to switch.
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-card px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-sm font-medium text-ink-900">
+              {user.fullName}
+            </span>
+            <Badge variant={roleVariants[user.role]}>
+              {roleLabels[user.role]}
+            </Badge>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/orders"
-              className={buttonStyles({ variant: "white", size: "sm" })}
+              className="inline-flex items-center gap-1.5 rounded-full bg-ink-900 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-ink-700"
             >
-              Go to orders
+              <span>Go to orders</span>
+              <UpRightArrow className="h-2.5 w-2.5" />
             </Link>
             {user.realm === "demo" ? (
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-surface text-ink-900 border-line"
                 disabled={resetState === "working"}
                 onClick={() => {
                   void handleReset();
@@ -174,43 +156,53 @@ export default function DemoLoginPage() {
               </Button>
             ) : null}
           </div>
-        </Card>
+        </div>
       ) : null}
 
       {resetMessage ? (
-        <Card tone="dark" className="p-4 border-accent-orange/30 text-xs font-mono text-brand-700" role="status">
+        <div
+          className="rounded-xl border border-brand-600/30 bg-brand-50 px-4 py-3 text-xs font-medium text-brand-800"
+          role="status"
+        >
           {resetMessage}
-        </Card>
+        </div>
       ) : null}
 
       {actionError ? (
-        <Card tone="dark" className="p-4 border-danger-600/30 text-xs font-mono text-danger-600" role="alert">
+        <div
+          className="rounded-xl border border-danger-600/30 bg-danger-50 px-4 py-3 text-xs font-medium text-danger-700"
+          role="alert"
+        >
           {actionError}
-        </Card>
+        </div>
       ) : null}
 
       {loadState === "loading" ? (
-        <Card tone="dark" className="p-6 text-xs font-mono text-ink-600" role="status">
+        <div
+          className="rounded-xl border border-line bg-surface-card px-4 py-4 text-xs text-ink-600"
+          role="status"
+        >
           Loading demo accounts…
-        </Card>
+        </div>
       ) : null}
 
       {loadState === "error" ? (
-        <Card tone="dark" className="p-6 space-y-3 border-danger-600/30">
-          <div>
-            <h2 className="text-sm font-mono font-semibold text-ink-900">
+        <div className="space-y-3 rounded-xl border border-danger-600/30 bg-danger-50/40 p-5">
+          <div className="space-y-1">
+            <h2 className="text-sm font-medium text-ink-900">
               Could not load demo accounts
             </h2>
-            <p className="mt-1 text-xs font-mono text-ink-600">{errorMessage}</p>
+            <p className="text-xs text-ink-600">{errorMessage}</p>
           </div>
           <Button variant="outline" size="sm" onClick={handleRetry}>
             Try again
           </Button>
-        </Card>
+        </div>
       ) : null}
 
-      {loadState === "ready"
-        ? roleOrder.map((role) => {
+      {loadState === "ready" ? (
+        <div className="space-y-6">
+          {roleOrder.map((role) => {
             const roleUsers = users.filter((item) => item.role === role);
 
             if (roleUsers.length === 0) {
@@ -218,77 +210,67 @@ export default function DemoLoginPage() {
             }
 
             return (
-              <section key={role} className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-mono font-semibold text-ink-900">
-                    {roleLabels[role]} accounts
-                  </h2>
-                  <Badge variant={roleVariants[role]}>
-                    {roleUsers.length}
-                  </Badge>
-                </div>
+              <section key={role} className="space-y-2.5">
+                <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-ink-500">
+                  {roleLabels[role]} accounts
+                </h2>
 
-                <div className="grid gap-2 sm:gap-3 md:grid-cols-2">
+                <div className="flex flex-col gap-2">
                   {roleUsers.map((demoUser) => {
                     const isCurrent = user?.id === demoUser.id;
                     const isSubmitting = submittingId === demoUser.id;
 
                     return (
-                      <Card
+                      <div
                         key={demoUser.id}
-                        tone="dark"
-                        className="p-5 flex flex-col justify-between gap-4 bg-surface-card border border-line rounded-2xl"
+                        className={`flex items-center justify-between gap-4 rounded-xl border px-4 py-2.5 transition-colors ${
+                          isCurrent
+                            ? "border-brand-600 bg-brand-50"
+                            : "border-line bg-surface hover:border-ink-500/40 hover:bg-surface-card"
+                        }`}
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="space-y-1">
-                            <h3 className="text-base font-mono font-bold text-ink-900">
-                              {demoUser.fullName}
-                            </h3>
-                            <p className="break-all text-xs font-mono text-ink-600">
-                              {demoUser.email}
-                            </p>
-                          </div>
-                          <Badge variant={roleVariants[demoUser.role]}>
-                            {roleLabels[demoUser.role]}
-                          </Badge>
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+                          <span className="truncate text-sm font-medium tracking-[-0.015em] text-ink-900">
+                            {demoUser.fullName}
+                          </span>
+                          <span className="truncate text-xs text-ink-500">
+                            {demoUser.email}
+                          </span>
                         </div>
 
-                        <p className="text-xs font-mono text-ink-600 leading-relaxed">
-                          {roleDescriptions[demoUser.role]}
-                        </p>
-
-                        <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
-                          {isCurrent ? (
-                            <Badge variant="brand">Current demo user</Badge>
-                          ) : (
-                            <span className="text-[11px] font-mono text-ink-600">
-                              No password required
-                            </span>
-                          )}
-                          <Button
-                            size="sm"
-                            variant={isCurrent ? "outline" : "white"}
-                            aria-label={`Use ${demoUser.fullName} demo account`}
-                            disabled={isCurrent || submittingId !== null}
-                            onClick={() => {
-                              void handleSelect(demoUser.id);
-                            }}
-                          >
+                        <button
+                          type="button"
+                          aria-label={`Use ${demoUser.fullName} demo account`}
+                          disabled={isCurrent || submittingId !== null}
+                          onClick={() => {
+                            void handleSelect(demoUser.id);
+                          }}
+                          className={`group shrink-0 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:pointer-events-none disabled:opacity-50 ${
+                            isCurrent
+                              ? "border border-line bg-surface-50 text-ink-700"
+                              : "bg-ink-900 text-white hover:bg-ink-700 active:scale-[0.98]"
+                          }`}
+                        >
+                          <span>
                             {isSubmitting
                               ? "Switching…"
                               : isCurrent
                               ? "Current user"
                               : "Use this account"}
-                          </Button>
-                        </div>
-                      </Card>
+                          </span>
+                          {!isCurrent ? (
+                            <UpRightArrow className="h-2.5 w-2.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                          ) : null}
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
               </section>
             );
-          })
-        : null}
+          })}
+        </div>
+      ) : null}
     </PageContainer>
   );
 }

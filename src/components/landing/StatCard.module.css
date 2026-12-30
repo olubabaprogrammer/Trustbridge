@@ -17,7 +17,7 @@
 }
 
 .blue {
-  color: var(--white);
+  color: var(--graphite);
 }
 
 .value {
@@ -79,7 +79,7 @@
 .link {
   position: absolute;
   bottom: calc(28 * var(--cu));
-  left: calc(28 * var(--cu));
+  left: calc(104 * var(--cu));
   display: inline-flex;
   align-items: center;
   gap: calc(8 * var(--cu));

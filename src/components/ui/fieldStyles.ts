@@ -1,9 +1,14 @@
 export const labelClasses =
-  "mb-1.5 block text-xs font-medium uppercase tracking-wide text-ink-700";
+  "mb-1.5 block text-[11px] font-medium uppercase tracking-[0.08em] text-ink-700";
 
-export const controlClasses =
-  "block w-full rounded-[14px] border border-line bg-surface px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-600 transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:cursor-not-allowed disabled:bg-surface-50 disabled:opacity-60";
+const baseControlClasses =
+  "block w-full border border-line bg-surface text-sm text-ink-900 placeholder:text-ink-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:bg-surface-50 disabled:opacity-60";
 
-export const hintClasses = "mt-1.5 text-xs text-ink-600";
+export const controlClasses = `${baseControlClasses} min-h-11 rounded-full px-4 py-2`;
 
-export const errorClasses = "mt-1.5 text-xs text-danger-700";
+export const textareaClasses = `${baseControlClasses} min-h-24 resize-y rounded-[28px] px-4 py-3`;
+
+export const hintClasses = "mt-1.5 block text-xs leading-5 text-ink-600";
+
+export const errorClasses =
+  "mt-1.5 flex gap-1.5 text-xs leading-5 text-danger-700";

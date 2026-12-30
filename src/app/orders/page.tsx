@@ -8,7 +8,6 @@ import { getOrders } from "@/api/orders";
 import { getUsers } from "@/api/users";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
-import { Badge } from "@/components/ui/Badge";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { OrderStatusBadge } from "@/components/ui/OrderStatusBadge";
@@ -27,31 +26,17 @@ const roleLabels: Record<UserRole, string> = {
   reviewer: "Reviewer",
 };
 
-function getCounterparty(
+function getCounterpartyName(
   order: Order,
   role: UserRole,
   userNames: Map<string, string>,
-): { label: string; name: string } {
-  if (role === "buyer") {
-    return {
-      label: "Seller",
-      name: userNames.get(order.sellerId) ?? "Unknown seller",
-    };
-  }
+): string {
+  const buyer = userNames.get(order.buyerId) ?? "Unknown buyer";
+  const seller = userNames.get(order.sellerId) ?? "Unknown seller";
 
-  if (role === "seller") {
-    return {
-      label: "Buyer",
-      name: userNames.get(order.buyerId) ?? "Unknown buyer",
-    };
-  }
-
-  return {
-    label: "Buyer / seller",
-    name: `${userNames.get(order.buyerId) ?? "Unknown buyer"} / ${
-      userNames.get(order.sellerId) ?? "Unknown seller"
-    }`,
-  };
+  if (role === "buyer") return seller;
+  if (role === "seller") return buyer;
+  return `${buyer} / ${seller}`;
 }
 
 export default function OrdersPage() {
@@ -121,23 +106,27 @@ function OrdersContent() {
   const hasOrders = orders.length > 0;
   const hasFilteredOrders = filteredOrders.length > 0;
 
+  const partyLabel =
+    user.role === "buyer"
+      ? "Seller"
+      : user.role === "seller"
+        ? "Buyer"
+        : "Buyer / seller";
+
   return (
-    <PageContainer className="space-y-6 pt-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 pb-4 border-b border-line lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-ink-600 tracking-wider">
-              ORDERS · {roleLabels[user.role].toUpperCase()}
-            </span>
-            <Badge variant="brand">{roleLabels[user.role]}</Badge>
-          </div>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
+    <PageContainer className="space-y-8 py-10 sm:py-14">
+      <header className="flex flex-col gap-6 border-b border-line pb-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="space-y-2.5">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500">
+            Orders · {roleLabels[user.role]}
+          </p>
+          <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
             {user.role === "reviewer" ? "All orders" : "My orders"}
           </h1>
-          <p className="max-w-2xl text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
-            The route handler reads your session and returns only the orders your role
-            may see. The browser never filters the full list.
+          <p className="max-w-2xl text-sm leading-relaxed text-ink-600">
+            {user.role === "reviewer"
+              ? "Every order you can review, with its current status."
+              : "Follow each order from agreement to delivery."}
           </p>
           {user.role === "seller" ? (
             <div className="flex flex-wrap gap-2 pt-2">
@@ -150,10 +139,7 @@ function OrdersContent() {
               {user.businessId ? (
                 <Link
                   href={`/sellers/${user.businessId}`}
-                  className={buttonStyles({
-                    variant: "outline",
-                    size: "sm",
-                  })}
+                  className={buttonStyles({ variant: "outline", size: "sm" })}
                 >
                   Public profile
                 </Link>
@@ -162,75 +148,77 @@ function OrdersContent() {
           ) : null}
         </div>
 
-        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-end lg:w-auto">
-          <Badge variant="neutral" className="w-fit self-start">
-            {loadState === "ready"
-              ? statusFilter === "all"
+        <div className="w-full space-y-2 sm:w-60">
+          <Select
+            label="Filter by status"
+            value={statusFilter}
+            onChange={(event) =>
+              setStatusFilter(event.target.value as StatusFilter)
+            }
+          >
+            <option value="all">All statuses</option>
+            {orderStatusOrder.map((status) => (
+              <option key={status} value={status}>
+                {orderStatusLabels[status]}
+              </option>
+            ))}
+          </Select>
+          <p className="min-h-4 text-xs text-ink-600" aria-live="polite">
+            {loadState !== "ready"
+              ? null
+              : statusFilter === "all"
                 ? `${orders.length} ${orders.length === 1 ? "order" : "orders"}`
-                : `${filteredOrders.length} of ${orders.length} orders`
-              : "Loading"}
-          </Badge>
-          <div className="w-full sm:w-60">
-            <Select
-              label="Filter by status"
-              value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(event.target.value as StatusFilter)
-              }
-            >
-              <option value="all">All statuses</option>
-              {orderStatusOrder.map((status) => (
-                <option key={status} value={status}>
-                  {orderStatusLabels[status]}
-                </option>
-              ))}
-            </Select>
-          </div>
+                : `${filteredOrders.length} of ${orders.length} orders`}
+          </p>
         </div>
-      </div>
+      </header>
 
       {loadState === "loading" ? (
-        <Card tone="dark" className="p-6 text-xs font-mono text-ink-600" role="status">
-          Loading orders from the API…
+        <Card className="text-sm text-ink-600" role="status">
+          Loading orders…
         </Card>
       ) : null}
 
       {loadState === "error" ? (
-        <Card tone="dark" className="p-6 space-y-3 border-danger-600/30">
-          <div>
-            <h2 className="text-sm font-mono font-semibold text-ink-900">
-              Could not load orders
-            </h2>
-            <p className="mt-1 text-xs font-mono text-danger-600">{errorMessage}</p>
-          </div>
+        <div
+          role="alert"
+          className="space-y-3 rounded-[28px] border border-danger-600 bg-danger-50 p-6 text-danger-700"
+        >
+          <h2 className="text-sm font-medium">Could not load orders</h2>
+          <p className="text-xs">{errorMessage}</p>
           <Button variant="outline" size="sm" onClick={handleRetry}>
             Try again
           </Button>
-        </Card>
+        </div>
       ) : null}
 
       {loadState === "ready" && !hasOrders ? (
-        <Card tone="dark" className="text-center py-12 p-6 space-y-2 border-dashed border-line">
-          <span className="text-3xl text-ink-500 block">00</span>
-          <h2 className="text-base font-mono font-semibold text-ink-900">
-            No orders yet
-          </h2>
-          <p className="text-xs font-mono text-ink-600">
-            This demo user has no orders. Switch demo users to explore another role.
+        <Card tone="inner" className="space-y-3">
+          <h2 className="text-lg font-medium text-ink-900">No orders yet</h2>
+          <p className="text-sm text-ink-600">
+            {user.role === "seller"
+              ? "Create an agreement to start your first order."
+              : user.role === "buyer"
+                ? "Find a seller and request a quote to start your first order."
+                : "Orders will appear here once buyers and sellers create them."}
           </p>
+          {user.role !== "reviewer" ? (
+            <Link
+              href={user.role === "seller" ? "/orders/new" : "/sellers"}
+              className={buttonStyles({ size: "sm" })}
+            >
+              {user.role === "seller" ? "New order" : "Browse sellers"}
+            </Link>
+          ) : null}
         </Card>
       ) : null}
 
       {loadState === "ready" && hasOrders && !hasFilteredOrders ? (
-        <Card tone="dark" className="text-center py-10 p-6 space-y-3 border-dashed border-line">
-          <div>
-            <h2 className="text-base font-mono font-semibold text-ink-900">
-              No orders with this status
-            </h2>
-            <p className="mt-1 text-xs font-mono text-ink-600">
-              Try a different status filter.
-            </p>
-          </div>
+        <Card tone="inner" className="space-y-3">
+          <h2 className="text-lg font-medium text-ink-900">
+            No orders with this status
+          </h2>
+          <p className="text-sm text-ink-600">Try a different status filter.</p>
           <Button
             variant="outline"
             size="sm"
@@ -243,157 +231,99 @@ function OrdersContent() {
 
       {loadState === "ready" && hasFilteredOrders ? (
         <>
-          {/* Mobile Card Rows */}
-          <div className="space-y-3 md:hidden">
-            {filteredOrders.map((order) => {
-              const counterparty = getCounterparty(order, user.role, userNames);
-
-              return (
-                <Card
-                  key={order.id}
-                  tone="inner"
-                  className="p-5 space-y-3 bg-inner-card border border-line-pale rounded-2xl"
+          {/* Phones: one tappable row per order */}
+          <ul className="divide-y divide-line border-b border-line md:hidden">
+            {filteredOrders.map((order) => (
+              <li key={order.id}>
+                <Link
+                  href={`/orders/${order.id}`}
+                  className="block space-y-3 py-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <p className="font-mono text-[11px] font-bold text-ink-600">
+                    <div className="min-w-0">
+                      <h2 className="text-base font-medium text-ink-900">
+                        {order.title}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-ink-500">
                         {order.reference}
                       </p>
-                      <h2 className="text-base font-mono font-bold text-ink-900">
-                        <Link
-                          href={`/orders/${order.id}`}
-                          className="hover:underline"
-                        >
-                          {order.title}
-                        </Link>
-                      </h2>
                     </div>
-                    <OrderStatusBadge status={order.status} />
+                    <OrderStatusBadge
+                      status={order.status}
+                      className="shrink-0"
+                    />
                   </div>
+                  <div className="flex items-end justify-between gap-3">
+                    <p className="min-w-0 text-xs text-ink-600">
+                      {getCounterpartyName(order, user.role, userNames)} ·
+                      Updated {formatDate(order.updatedAt)}
+                    </p>
+                    <p className="shrink-0 text-sm font-medium text-ink-900 tabular-nums">
+                      {formatCurrency(order.totalAmountKobo, order.currency)}
+                    </p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
 
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-3 text-xs font-mono">
-                    <div>
-                      <dt className="text-[10px] uppercase text-ink-600 font-bold">
-                        {counterparty.label}
-                      </dt>
-                      <dd className="mt-0.5 font-bold text-ink-900">
-                        {counterparty.name}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-[10px] uppercase text-ink-600 font-bold">Total</dt>
-                      <dd className="mt-0.5 font-bold text-ink-900">
-                        {formatCurrency(order.totalAmountKobo, order.currency)}
-                      </dd>
-                    </div>
-                    <div className="col-span-2">
-                      <dt className="text-[10px] uppercase text-ink-600 font-bold">Last updated</dt>
-                      <dd className="mt-0.5 text-ink-700">
-                        {formatDate(order.updatedAt)}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  <p className="border-t border-line pt-2 text-[10px] font-mono text-warning-700">
-                    Simulated payment, no real money.
-                  </p>
-                </Card>
-              );
-            })}
-          </div>
-
-          {/* Desktop Table on Pale Inner Card */}
-          <Card
-            padding="none"
-            tone="inner"
-            className="hidden overflow-hidden md:block bg-inner-card border border-line-pale rounded-2xl shadow-sm"
-          >
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-line text-left text-xs font-mono">
-                <thead className="bg-surface-50">
-                  <tr>
-                    <th
-                      scope="col"
-                      className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-ink-600"
-                    >
-                      Order
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-ink-600"
-                    >
-                      Other party
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-ink-600"
-                    >
-                      Total
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-ink-600"
-                    >
-                      Status
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-ink-600"
-                    >
-                      Last updated
-                    </th>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-line text-[11px] uppercase tracking-[0.08em] text-ink-500">
+                  <th scope="col" className="py-3 pl-3 pr-4 font-medium">
+                    Order
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    {partyLabel}
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Status
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Last updated
+                  </th>
+                  <th scope="col" className="py-3 pl-4 pr-3 text-right font-medium">
+                    Total
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredOrders.map((order) => (
+                  // The title link stretches over the row, so the whole row is
+                  // clickable while the table stays a real table.
+                  <tr
+                    key={order.id}
+                    className="relative border-b border-line transition-colors hover:bg-surface-card"
+                  >
+                    <td className="py-4 pl-3 pr-4">
+                      <Link
+                        href={`/orders/${order.id}`}
+                        className="font-medium text-ink-900 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-600"
+                      >
+                        {order.title}
+                      </Link>
+                      <p className="mt-0.5 text-xs text-ink-500">
+                        {order.reference}
+                      </p>
+                    </td>
+                    <td className="px-4 py-4 text-ink-700">
+                      {getCounterpartyName(order, user.role, userNames)}
+                    </td>
+                    <td className="px-4 py-4">
+                      <OrderStatusBadge status={order.status} />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-ink-700">
+                      {formatDate(order.updatedAt)}
+                    </td>
+                    <td className="whitespace-nowrap py-4 pl-4 pr-3 text-right font-medium text-ink-900 tabular-nums">
+                      {formatCurrency(order.totalAmountKobo, order.currency)}
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-line-pale text-ink-900">
-                  {filteredOrders.map((order) => {
-                    const counterparty = getCounterparty(
-                      order,
-                      user.role,
-                      userNames,
-                    );
-
-                    return (
-                      <tr key={order.id} className="hover:bg-surface transition-colors">
-                        <td className="px-5 py-4 align-top">
-                          <p className="text-[11px] font-mono font-bold text-ink-600">
-                            {order.reference}
-                          </p>
-                          <p className="mt-0.5 font-bold text-ink-900 text-sm">
-                            <Link
-                              href={`/orders/${order.id}`}
-                              className="hover:underline"
-                            >
-                              {order.title}
-                            </Link>
-                          </p>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <p className="text-[10px] text-ink-600 uppercase font-semibold">
-                            {counterparty.label}
-                          </p>
-                          <p className="mt-0.5 font-medium text-ink-900">
-                            {counterparty.name}
-                          </p>
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-4 align-top font-bold text-ink-900 text-sm">
-                          {formatCurrency(
-                            order.totalAmountKobo,
-                            order.currency,
-                          )}
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <OrderStatusBadge status={order.status} />
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-4 align-top text-ink-700">
-                          {formatDate(order.updatedAt)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       ) : null}
     </PageContainer>

@@ -30,7 +30,7 @@ export function Select({
       .join(" ") || undefined;
 
   return (
-    <label>
+    <label className="block">
       {label ? <span className={labelClasses}>{label}</span> : null}
       <select
         {...props}
@@ -39,8 +39,7 @@ export function Select({
         aria-describedby={describedBy}
         className={cn(
           controlClasses,
-          error &&
-            "border-danger-600 focus:border-danger-600 focus:ring-danger-500/30",
+          error && "border-danger-600",
           className,
         )}
       >

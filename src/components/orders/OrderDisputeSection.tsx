@@ -48,7 +48,7 @@ export function OrderDisputeSection({
     <section className="space-y-4">
       {order.status === "disputed" ? (
         <Alert variant="warning" className="space-y-1">
-          <p className="font-semibold text-ink-900">
+          <p className="font-medium text-ink-900">
             This order is disputed and the money is frozen.
           </p>
           <p className="font-normal text-ink-900/80">

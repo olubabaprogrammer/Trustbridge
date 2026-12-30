@@ -8,26 +8,28 @@ export type ButtonVariant =
   | "secondary"
   | "outline"
   | "ghost"
-  | "danger";
+  | "danger"
+  | "danger-outline";
 
 export type ButtonSize = "sm" | "md" | "lg";
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: "border border-ink-900 bg-ink-900 text-white hover:bg-ink-700",
-  white: "border border-line bg-surface text-ink-900 hover:bg-surface-50",
+  primary: "border border-ink-900 bg-ink-900 text-white",
+  white: "border border-line bg-surface text-ink-900",
   secondary:
-    "border border-line bg-surface-card text-ink-900 hover:bg-surface-50",
+    "border border-line bg-surface-card text-ink-900",
   outline:
-    "border border-line bg-transparent text-ink-900 hover:border-ink-500 hover:bg-surface-50",
-  ghost: "text-ink-900 hover:bg-black/5",
+    "border border-ink-500 bg-transparent text-ink-900",
+  ghost: "text-ink-900",
   danger:
-    "border border-danger-600 bg-danger-600 text-white hover:bg-danger-700",
+    "border border-danger-600 bg-danger-600 text-white",
+  "danger-outline": "border border-danger-600 bg-transparent text-danger-700",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: "px-3 py-1.5 text-xs",
-  md: "px-4 py-2 text-sm",
-  lg: "px-5 py-3 text-base",
+  sm: "min-h-8 px-3 py-1.5 text-xs",
+  md: "min-h-10 px-4 py-2 text-sm",
+  lg: "min-h-11 px-5 py-2.5 text-base",
 };
 
 const arrowSizeClasses: Record<ButtonSize, string> = {
@@ -48,7 +50,7 @@ export function buttonStyles({
   className,
 }: ButtonStylesOptions = {}): string {
   return cn(
-    "group inline-flex select-none items-center justify-center gap-2.5 rounded-full font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50",
+    "relative inline-flex select-none items-center justify-center gap-2.5 rounded-full font-medium transition-opacity duration-200 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-[''] hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-55",
     variantClasses[variant],
     sizeClasses[size],
     className,
@@ -92,7 +94,7 @@ export function Button({
       {showArrow && (
         <span
           className={cn(
-            "flex items-center justify-center rounded-full transition-transform duration-150 group-hover:translate-x-0.5",
+            "flex items-center justify-center rounded-full",
             arrowSizeClasses[size],
             arrowBgClasses,
           )}

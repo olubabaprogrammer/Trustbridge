@@ -13,44 +13,31 @@ export function OrderSummaryCard({
   sellerName: string;
 }) {
   const deadline = getDeadline(order);
+  const facts = [
+    { label: "Buyer", value: buyerName },
+    { label: "Seller", value: sellerName },
+    { label: "Total", value: formatCurrency(order.totalAmountKobo, order.currency) },
+    { label: "Quantity", value: order.quantity },
+    {
+      label: "Deadline",
+      value: deadline ? formatDate(deadline) : "No milestones yet",
+    },
+  ];
 
   return (
-    <Card tone="inner" className="p-5 sm:p-6 space-y-4 bg-inner-card border border-line-pale rounded-2xl">
-      <div className="space-y-0.5">
-        <span className="text-xs text-ink-600 block">SPECIFICATIONS</span>
-        <h2 className="text-base font-mono font-bold text-ink-900 uppercase">Summary</h2>
-      </div>
-      <dl className="grid gap-3 sm:grid-cols-2 text-xs font-mono">
-        <div>
-          <dt className="text-[10px] uppercase font-bold text-ink-600">Buyer</dt>
-          <dd className="mt-0.5 text-sm font-bold text-ink-900">
-            {buyerName}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-[10px] uppercase font-bold text-ink-600">Seller</dt>
-          <dd className="mt-0.5 text-sm font-bold text-ink-900">
-            {sellerName}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-[10px] uppercase font-bold text-ink-600">Total</dt>
-          <dd className="mt-0.5 text-sm font-bold text-ink-900">
-            {formatCurrency(order.totalAmountKobo, order.currency)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-[10px] uppercase font-bold text-ink-600">Quantity</dt>
-          <dd className="mt-0.5 text-sm font-bold text-ink-900">
-            {order.quantity}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-[10px] uppercase font-bold text-ink-600">Deadline</dt>
-          <dd className="mt-0.5 text-xs font-bold text-ink-900">
-            {deadline ? formatDate(deadline) : "No milestones yet"}
-          </dd>
-        </div>
+    <Card className="space-y-5">
+      <h2 className="text-lg font-medium text-ink-900">Summary</h2>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
+        {facts.map((fact) => (
+          <div key={fact.label} className="min-w-0">
+            <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">
+              {fact.label}
+            </dt>
+            <dd className="mt-1 break-words text-sm font-medium text-ink-900">
+              {fact.value}
+            </dd>
+          </div>
+        ))}
       </dl>
     </Card>
   );

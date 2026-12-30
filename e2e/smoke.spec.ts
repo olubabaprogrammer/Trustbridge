@@ -16,7 +16,7 @@ test("home page hydrates and leaves the checking-session state", async ({
 
   await expect(
     page.getByRole("heading", {
-      name: "Verified commerce for small fashion businesses",
+      name: "Protected Payments for Milestone Work",
     }),
   ).toBeVisible();
   await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toBeVisible();
@@ -24,12 +24,13 @@ test("home page hydrates and leaves the checking-session state", async ({
   await expect(page.getByText("Checking session…")).toHaveCount(0);
 });
 
-test("/sellers shows three sellers while logged out", async ({ page }) => {
+test("/sellers shows three demo sellers while logged out", async ({ page }) => {
   await page.goto("/sellers");
 
   await expect(
     page.getByRole("heading", { name: "Sellers on TrustBridge" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Demo Sellers" }).click();
   await expect(
     page.getByRole("heading", { name: "Amara Threads" }),
   ).toBeVisible();
@@ -56,20 +57,22 @@ test("a seller profile shows its statistics", async ({ page }) => {
   await expect(
     page.getByText("Completed orders", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Member since November 2025")).toBeVisible();
+  await expect(page.getByText(/Member since [A-Z][a-z]+ \d{4}/)).toBeVisible();
   await expect(
     page.getByText("Account age, not a performance measure."),
   ).toBeVisible();
 });
 
-test("demo login as a seller reaches the orders list", async ({ page }) => {
+test("demo login as a seller reaches the dashboard", async ({ page }) => {
   await page.goto("/demo-login");
   await page
     .getByRole("button", { name: "Use Amara Okafor demo account" })
     .click();
 
-  await page.waitForURL("**/orders");
-  await expect(page.getByRole("heading", { name: "My orders" })).toBeVisible();
+  await page.waitForURL("**/dashboard");
+  await expect(
+    page.getByRole("heading", { name: "Welcome, Amara Okafor" }),
+  ).toBeVisible();
 });
 
 test("an order detail page opens", async ({ page }) => {
@@ -196,14 +199,14 @@ test("a real seller can sign up, log out, log in and cannot open a demo order", 
     .fill("A real seller created by the production-mode browser test.");
   await page.getByRole("button", { name: "Create account" }).click();
 
-  await page.waitForURL("**/orders");
+  await page.waitForURL("**/dashboard");
   await page.getByRole("button", { name: "Log out" }).click();
   await page.waitForURL("**/login");
 
   await page.locator('input[name="email"]:visible').fill(email);
   await page.locator('input[name="password"]:visible').fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL("**/orders");
+  await page.waitForURL("**/dashboard");
 
   await page.goto("/orders/ord_1003");
   await expect(page.getByText("Order not found")).toBeVisible();

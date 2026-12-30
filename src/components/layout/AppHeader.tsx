@@ -4,10 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
-import {
-  ANNOUNCEMENT,
-  AnnouncementBar,
-} from "@/components/layout/AnnouncementBar";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { UpRightArrow, RightArrow } from "@/components/landing/Icons";
 import type { UserRole } from "@/types";
@@ -58,7 +54,7 @@ function roleLabel(role: string): string {
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, status, logout } = useCurrentUser();
+  const { user, status, refresh, logout } = useCurrentUser();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -108,19 +104,11 @@ export function AppHeader() {
 
   return (
     <>
-      {isHome ? null : <AnnouncementBar />}
-
       <header
         className={headerClassName}
         data-theme={theme}
         data-route={isHome ? "home" : "page"}
       >
-        {isHome ? (
-          <p className={styles.bannerTag} data-reveal="banner">
-            {ANNOUNCEMENT}
-          </p>
-        ) : null}
-
         <div className={styles.row} data-reveal="nav">
           <Link
             href="/"
@@ -151,7 +139,20 @@ export function AppHeader() {
 
           <div className={styles.controls}>
             {status === "loading" ? (
-              <span className={styles.metaLabel}>Checking…</span>
+              <span className={styles.metaLabel}>Checking session…</span>
+            ) : status === "error" ? (
+              <div className={styles.guestControls} role="alert">
+                <span className={styles.sessionNotice}>
+                  Could not check your session.
+                </span>
+                <button
+                  type="button"
+                  className={styles.smallPill}
+                  onClick={() => void refresh()}
+                >
+                  Try again
+                </button>
+              </div>
             ) : user ? (
               <div className={styles.userControls}>
                 <div className={styles.userText}>
@@ -241,7 +242,20 @@ export function AppHeader() {
           </div>
 
           <div className={styles.overlayActions}>
-            {user ? (
+            {status === "error" ? (
+              <div className={styles.overlayUser} role="alert">
+                <p className={styles.overlayUserName}>
+                  Could not check your session.
+                </p>
+                <button
+                  type="button"
+                  className={styles.overlayPill}
+                  onClick={() => void refresh()}
+                >
+                  Try again
+                </button>
+              </div>
+            ) : user ? (
               <>
                 <div className={styles.overlayUser}>
                   <p className={styles.overlayUserName}>{user.fullName}</p>

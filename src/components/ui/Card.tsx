@@ -13,10 +13,10 @@ const paddingClasses: Record<CardPadding, string> = {
 };
 
 const toneClasses: Record<CardTone, string> = {
-  dark: "border-line bg-surface-card text-ink-900",
-  pale: "border-line-pale bg-surface-50 text-ink-900",
+  dark: "border-line bg-surface text-ink-900",
+  pale: "border-line bg-surface-card text-ink-900",
   secondary: "border-line-pale bg-brand-50 text-ink-900",
-  inner: "border-line-pale bg-surface-50 text-ink-900",
+  inner: "border-line bg-surface-card text-ink-900",
 };
 
 type CardProps = HTMLAttributes<HTMLDivElement> & {
@@ -33,7 +33,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-[24px] border transition-colors",
+        "rounded-[28px] border transition-colors",
         toneClasses[tone],
         paddingClasses[padding],
         className,

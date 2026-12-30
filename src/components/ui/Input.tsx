@@ -29,7 +29,7 @@ export function Input({
       .join(" ") || undefined;
 
   return (
-    <label>
+    <label className="block">
       {label ? <span className={labelClasses}>{label}</span> : null}
       <input
         {...props}
@@ -38,8 +38,7 @@ export function Input({
         aria-describedby={describedBy}
         className={cn(
           controlClasses,
-          error &&
-            "border-danger-600 focus:border-danger-600 focus:ring-danger-500/30",
+          error && "border-danger-600",
           className,
         )}
       />

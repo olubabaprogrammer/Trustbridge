@@ -45,7 +45,7 @@
   right: var(--edge);
   display: flex;
   flex-direction: column;
-  gap: calc(12 * var(--u));
+  gap: calc(20 * var(--u));
   width: var(--column);
   color: var(--white);
 }
@@ -64,7 +64,7 @@
 .lead {
   display: flex;
   flex-direction: column;
-  gap: calc(20 * var(--u));
+  gap: calc(14 * var(--u));
 }
 
 .body {
@@ -80,11 +80,14 @@
 .demoRow {
   display: flex;
   align-items: center;
+  margin-top: calc(8 * var(--u));
+  margin-bottom: calc(6 * var(--u));
 }
 
 .demoButton {
   display: inline-flex;
   align-items: center;
+  gap: calc(6 * var(--u));
   height: calc(47 * var(--u));
   text-decoration: none;
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);

@@ -475,7 +475,12 @@ function OrderDetailContent({ id }: { id: string }) {
   const availableEvents = getAvailableEvents(order, {
     id: user.id,
     role: user.role,
-  }).filter((event) => !disputeEventTypes.has(event.type));
+  }).filter(
+    (event) =>
+      !disputeEventTypes.has(event.type) &&
+      // Funding has its own button in the payment card.
+      event.type !== "fund_order",
+  );
   const canEdit =
     user.role === "seller" &&
     order.sellerId === user.id &&
@@ -491,22 +496,22 @@ function OrderDetailContent({ id }: { id: string }) {
     order.status === "in_progress";
 
   return (
-    <PageContainer className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <PageContainer className="space-y-8 py-10 sm:py-14">
+      <header className="flex flex-col gap-6 border-b border-line pb-8 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-2">
           <Link
             href="/orders"
-            className="text-sm font-medium text-brand-700 hover:text-brand-800"
+            className="inline-block text-xs font-medium text-ink-600 hover:text-ink-900"
           >
-            Back to orders
+            ← Back to orders
           </Link>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
               {order.title}
             </h1>
             <OrderStatusBadge status={order.status} />
           </div>
-          <p className="font-mono text-xs font-medium text-ink-600">
+          <p className="text-xs font-medium text-ink-600">
             {order.reference}
           </p>
           <p className="max-w-2xl text-sm leading-6 text-ink-700">
@@ -548,14 +553,38 @@ function OrderDetailContent({ id }: { id: string }) {
             </Link>
           ) : null}
         </div>
-      </div>
+      </header>
 
       {actionMessage ? (
         <Alert variant={actionMessage.variant}>{actionMessage.text}</Alert>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:items-start lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        {/* First in the DOM so payment and actions lead on phones. */}
+        <div className="min-w-0 space-y-6 lg:col-start-2 lg:row-start-1">
+          <OrderPaymentCard
+            order={order}
+            orderPayment={orderPayment}
+            paymentsError={paymentsError}
+            fundError={fundError}
+            canFund={canFund}
+            fundSubmitting={fundSubmitting}
+            onPaymentsRetry={handlePaymentsRetry}
+            onFund={handleFund}
+          />
+
+          <OrderAvailableActionsCard
+            order={order}
+            user={user}
+            availableEvents={availableEvents}
+            pendingActionKey={pendingActionKey}
+            handleAction={handleAction}
+            handleRequestChanges={handleRequestChanges}
+            handleSubmitMilestone={handleSubmitMilestone}
+          />
+        </div>
+
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
           <OrderSummaryCard
             order={order}
             buyerName={buyerName}
@@ -590,25 +619,6 @@ function OrderDetailContent({ id }: { id: string }) {
             handleSubmitMilestone={handleSubmitMilestone}
           />
 
-          <OrderAuditLogCard
-            order={order}
-            auditLog={auditLog}
-            userNames={userNames}
-          />
-        </div>
-
-        <div className="min-w-0 space-y-6">
-          <OrderPaymentCard
-            order={order}
-            orderPayment={orderPayment}
-            paymentsError={paymentsError}
-            fundError={fundError}
-            canFund={canFund}
-            fundSubmitting={fundSubmitting}
-            onPaymentsRetry={handlePaymentsRetry}
-            onFund={handleFund}
-          />
-
           <OrderLedgerCard
             order={order}
             ledger={ledger}
@@ -616,14 +626,10 @@ function OrderDetailContent({ id }: { id: string }) {
             onPaymentsRetry={handlePaymentsRetry}
           />
 
-          <OrderAvailableActionsCard
+          <OrderAuditLogCard
             order={order}
-            user={user}
-            availableEvents={availableEvents}
-            pendingActionKey={pendingActionKey}
-            handleAction={handleAction}
-            handleRequestChanges={handleRequestChanges}
-            handleSubmitMilestone={handleSubmitMilestone}
+            auditLog={auditLog}
+            userNames={userNames}
           />
         </div>
       </div>

@@ -9,21 +9,21 @@ import { Card } from "@/components/ui/Card";
 export default function NewOrderPage() {
   return (
     <RoleGuard allowedRoles={["seller"]}>
-      <PageContainer width="narrow" className="space-y-6 pt-6">
-        <div className="space-y-1 pb-4 border-b border-line">
-          <span className="text-xs text-ink-600 tracking-wider">
-            AGREEMENT · DRAFT
+      <PageContainer width="narrow" className="space-y-8 py-10 sm:py-14">
+        <div className="space-y-2.5 border-b border-line pb-8">
+          <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500">
+            Agreement · Draft
           </span>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
+          <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
             New order agreement
           </h1>
-          <p className="max-w-2xl text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
-            Create a draft for one of the demo buyers. Nothing is sent until you
+          <p className="max-w-2xl text-sm leading-relaxed text-ink-600">
+            Set out the work, price and milestones. Nothing is sent until you
             send the agreement from the order page.
           </p>
         </div>
 
-        <Suspense fallback={<Card tone="dark" className="p-6 text-xs font-mono text-ink-600">Loading form…</Card>}>
+        <Suspense fallback={<Card tone="dark" className="text-sm text-ink-600" role="status">Loading form…</Card>}>
           <OrderAgreementForm mode="create" />
         </Suspense>
       </PageContainer>

@@ -361,6 +361,27 @@ describe("order detail secondary data", () => {
     expect(button.hasAttribute("disabled")).toBe(false);
   });
 
+  it("offers funding once, without a contradictory unavailable action", async () => {
+    if (!order) {
+      throw new Error("Expected the seeded order.");
+    }
+
+    authMocks.getSession.mockResolvedValue(buyer);
+    orderMocks.getOrder.mockResolvedValue({
+      ...order,
+      status: "awaiting_funding",
+    });
+
+    renderDetail();
+
+    const buttons = await screen.findAllByRole("button", {
+      name: /Fund order/,
+    });
+
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].hasAttribute("disabled")).toBe(false);
+  });
+
   it("links a buyer to the seller's public profile", async () => {
     authMocks.getSession.mockResolvedValue(buyer);
 

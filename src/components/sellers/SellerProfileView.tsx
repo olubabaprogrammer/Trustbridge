@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { UpRightArrow } from "@/components/landing/Icons";
 import { ApiError } from "@/api/client";
 import { getSellerProfile } from "@/api/sellers";
-import { Badge } from "@/components/ui/Badge";
 import { Button, buttonStyles } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { SellerStatisticsCard } from "@/components/sellers/SellerStatisticsCard";
 import { SellerVerificationCard } from "@/components/sellers/SellerVerificationCard";
@@ -59,22 +58,25 @@ export function SellerProfileView({
 
   if (loadState === "loading") {
     return (
-      <PageContainer className="pt-6">
-        <Card tone="dark" className="p-6 text-xs font-mono text-ink-600" role="status">
+      <PageContainer className="py-10 sm:py-14">
+        <div
+          className="rounded-[28px] border border-line bg-surface p-8 text-xs text-ink-500"
+          role="status"
+        >
           Loading seller profile…
-        </Card>
+        </div>
       </PageContainer>
     );
   }
 
   if (loadState === "not_found" || loadState === "error") {
     return (
-      <PageContainer width="narrow" className="pt-6">
-        <Card tone="dark" className="p-6 space-y-4 border-danger-600/30">
-          <h1 className="text-xl font-mono font-bold text-ink-900">
+      <PageContainer width="narrow" className="py-10 sm:py-14">
+        <div className="space-y-4 rounded-[28px] border border-line bg-surface p-8">
+          <h1 className="text-xl font-medium tracking-[-0.02em] text-ink-900">
             Could not show this seller
           </h1>
-          <p className="text-xs font-mono text-danger-600">{errorMessage}</p>
+          <p className="text-xs text-ink-600">{errorMessage}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -94,7 +96,7 @@ export function SellerProfileView({
               Back to sellers
             </Link>
           </div>
-        </Card>
+        </div>
       </PageContainer>
     );
   }
@@ -104,88 +106,87 @@ export function SellerProfileView({
   }
 
   return (
-    <PageContainer className="space-y-6 pt-6">
-      {/* Profile Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-line">
-        <div className="space-y-2">
+    <PageContainer className="py-10 sm:py-14 space-y-10">
+      {/* 1. Profile Header */}
+      <header className="flex flex-col gap-6 border-b border-line pb-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="space-y-3">
           <Link
             href="/sellers"
-            className="text-xs font-mono font-medium text-brand-700 hover:underline inline-flex items-center gap-1"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-500 transition-colors hover:text-ink-900"
           >
             ← Back to sellers
           </Link>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
-            {profile.businessName}
-          </h1>
-          <p className="text-xs sm:text-sm font-mono text-ink-600">
-            {profile.location} · {profile.category}
-          </p>
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Badge variant="brand">Public seller profile</Badge>
-            <Badge variant="warning">Simulated checks and payments</Badge>
+
+          <div className="space-y-1.5">
+            <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
+              {profile.businessName}
+            </h1>
+            <p className="text-sm text-ink-600">
+              {profile.location} · {profile.category}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-ink-500">
+            <span>{profile.memberSinceLabel}</span>
+            <span>·</span>
+            <span>Account age, not a performance measure.</span>
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5">
-          <Button
-            size="md"
-            variant="white"
+        <div className="flex shrink-0 items-center">
+          <button
+            type="button"
             onClick={() => setIsQuoteModalOpen(true)}
-            showArrow
-            arrowBg="orange"
+            className="group inline-flex items-center gap-2.5 rounded-full bg-ink-900 px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-ink-700 active:scale-[0.98]"
           >
-            Contact & Request Quote
-          </Button>
+            <span>Contact &amp; Request Quote</span>
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/15">
+              <UpRightArrow className="h-2.5 w-2.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </span>
+          </button>
+        </div>
+      </header>
 
-          <Card tone="inner" className="p-3 space-y-0.5 rounded-xl border border-line-pale bg-inner-card">
-            <p className="text-xs font-mono font-bold text-ink-900">
-              {profile.memberSinceLabel}
-            </p>
-            <p className="text-[10px] font-mono text-ink-600">
-              Account age, not a performance measure.
-            </p>
-          </Card>
+      {/* 2. Main Category Columns: Performance & Verification */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+        <div className="min-w-0 lg:col-span-7">
+          <SellerStatisticsCard statistics={profile.statistics} />
+        </div>
+        <div className="min-w-0 lg:col-span-5">
+          <SellerVerificationCard checks={profile.verification.checks} />
         </div>
       </div>
 
-      {/* Grid: Statistics & Verification */}
-      <div className="grid gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <SellerStatisticsCard statistics={profile.statistics} />
-        <SellerVerificationCard checks={profile.verification.checks} />
-      </div>
-
-      {/* Editorial Explanations Card */}
-      <Card tone="dark" className="p-6 space-y-4 bg-surface-card border border-line rounded-2xl">
-        <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-ink-900">
+      {/* 3. Reading Guide */}
+      <section className="space-y-6 rounded-[28px] border border-line bg-surface p-6 sm:p-8">
+        <h2 className="border-b border-line pb-4 text-xs font-medium uppercase tracking-[0.12em] text-ink-500">
           How to read these numbers
         </h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="space-y-1">
-            <h3 className="text-xs font-mono font-semibold text-brand-700">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+          <div className="space-y-2">
+            <h3 className="text-xs font-medium text-ink-900">
               How they are calculated
             </h3>
-            <p className="text-xs font-mono leading-relaxed text-ink-600">
+            <p className="text-xs leading-relaxed text-ink-600">
               {profile.explanations.calculations}
             </p>
           </div>
-          <div className="space-y-1">
-            <h3 className="text-xs font-mono font-semibold text-brand-700">
-              Verification
-            </h3>
-            <p className="text-xs font-mono leading-relaxed text-ink-600">
+          <div className="space-y-2">
+            <h3 className="text-xs font-medium text-ink-900">Verification</h3>
+            <p className="text-xs leading-relaxed text-ink-600">
               {profile.explanations.verification}
             </p>
           </div>
-          <div className="space-y-1">
-            <h3 className="text-xs font-mono font-semibold text-brand-700">
+          <div className="space-y-2">
+            <h3 className="text-xs font-medium text-ink-900">
               What they do not prove
             </h3>
-            <p className="text-xs font-mono leading-relaxed text-ink-600">
+            <p className="text-xs leading-relaxed text-ink-600">
               {profile.explanations.limits}
             </p>
           </div>
         </div>
-      </Card>
+      </section>
 
       <RequestQuoteModal
         isOpen={isQuoteModalOpen}

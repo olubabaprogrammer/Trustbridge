@@ -41,7 +41,7 @@ export function RoleGuard({
 
   if (status === "loading") {
     return (
-      <PageContainer>
+      <PageContainer className="py-10 sm:py-14">
         <Card className="text-sm text-ink-700" role="status">
           Checking your session…
         </Card>
@@ -51,7 +51,7 @@ export function RoleGuard({
 
   if (status === "error") {
     return (
-      <PageContainer>
+      <PageContainer className="py-10 sm:py-14">
         <Card className="space-y-3 border-danger-600/30" role="alert">
           <p className="text-sm text-danger-700">
             Could not check your session.
@@ -72,7 +72,7 @@ export function RoleGuard({
 
   if (!user) {
     return (
-      <PageContainer>
+      <PageContainer className="py-10 sm:py-14">
         <Card className="space-y-3 text-sm text-ink-700" role="status">
           <p>You need to sign in first.</p>
           <Link
@@ -88,14 +88,14 @@ export function RoleGuard({
 
   if (!isAllowed) {
     return (
-      <PageContainer width="narrow">
+      <PageContainer width="narrow" className="py-10 sm:py-14">
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="danger">Not allowed</Badge>
             <Badge variant="neutral">{roleLabels[user.role]} demo user</Badge>
           </div>
           <div className="space-y-2">
-            <h1 className="text-xl font-semibold text-ink-900">
+            <h1 className="text-xl font-medium text-ink-900">
               This page is not available for your role
             </h1>
             <p className="text-sm leading-6 text-ink-700">

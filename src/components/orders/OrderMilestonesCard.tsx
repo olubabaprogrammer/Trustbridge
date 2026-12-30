@@ -57,7 +57,7 @@ export function OrderMilestonesCard({
   return (
     <Card tone="dark" className="space-y-4 p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-ink-900">
+        <h2 className="text-lg font-medium text-ink-900">
           Milestones
         </h2>
         <Badge variant="neutral">{milestones.length}</Badge>
@@ -66,7 +66,7 @@ export function OrderMilestonesCard({
       {milestones.length === 0 ? (
         <p className="text-sm text-ink-600">No milestones yet.</p>
       ) : (
-        <ol className="space-y-4">
+        <ol className="space-y-6">
           {milestones.map((milestone) => {
             const milestoneEvidence = getEvidenceForMilestone(
               evidence,
@@ -91,14 +91,14 @@ export function OrderMilestonesCard({
             return (
               <li
                 key={milestone.id}
-                className="rounded-2xl border border-line bg-surface-50 p-4 sm:p-5"
+                className="border-t border-line pt-6"
               >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wider text-ink-600">
                     Milestone {milestone.position}
                   </p>
-                  <h3 className="mt-0.5 text-sm font-semibold text-ink-900">
+                  <h3 className="mt-0.5 text-sm font-medium text-ink-900">
                     {milestone.title}
                   </h3>
                 </div>
@@ -109,7 +109,7 @@ export function OrderMilestonesCard({
                   {milestone.description}
                 </p>
               ) : null}
-              <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm sm:grid-cols-4">
+              <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
                 <div>
                   <dt className="text-[11px] uppercase tracking-wider text-ink-600">Amount</dt>
                   <dd className="mt-0.5 font-medium text-ink-900">
@@ -166,7 +166,7 @@ export function OrderMilestonesCard({
               </div>
               {latestChangeRequest ? (
                 <Alert variant="warning" className="mt-3 space-y-1">
-                  <p className="font-semibold text-ink-900">
+                  <p className="font-medium text-ink-900">
                     Changes requested for &quot;{milestone.title}&quot;
                   </p>
                   <p className="font-normal text-ink-900/80">
@@ -181,7 +181,7 @@ export function OrderMilestonesCard({
                 </Alert>
               ) : null}
               {milestoneEvidence.length > 0 ? (
-                <div className="mt-3 space-y-2 rounded-xl border border-line bg-surface-50 p-3">
+                <div className="mt-3 space-y-2 rounded-[20px] bg-surface-card p-4">
                   <p className="text-xs font-medium uppercase tracking-wider text-ink-600">
                     Evidence
                   </p>
@@ -189,10 +189,10 @@ export function OrderMilestonesCard({
                     {milestoneEvidence.map((item, index) => (
                       <li
                         key={item.id}
-                        className="rounded-xl border border-line bg-surface-50 p-3"
+                        className="border-t border-line pt-3"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-xs font-semibold text-ink-900/80">
+                          <p className="text-xs font-medium text-ink-900/80">
                             Submission {index + 1}
                           </p>
                           <p className="text-xs text-ink-600">
@@ -220,7 +220,7 @@ export function OrderMilestonesCard({
                   </p>
                 </div>
               ) : milestone.status === "submitted" ? (
-                <div className="mt-3 space-y-2 rounded-xl border border-line bg-surface-50 p-3">
+                <div className="mt-3 space-y-2 rounded-[20px] bg-surface-card p-4">
                   <p className="text-xs font-medium uppercase tracking-wider text-ink-600">
                     Evidence
                   </p>
@@ -233,7 +233,7 @@ export function OrderMilestonesCard({
                 </div>
               ) : null}
               {canReviewMilestone ? (
-                <div className="mt-3 space-y-3 rounded-xl border border-line bg-surface-50 p-4">
+                <div className="mt-3 space-y-3 rounded-[20px] bg-surface-card p-4">
                   <p className="text-xs font-medium uppercase tracking-wider text-ink-600">
                     Buyer review
                   </p>
@@ -282,7 +282,7 @@ export function OrderMilestonesCard({
               {canSubmitEvidence &&
               (milestone.status === "pending" ||
                 milestone.status === "in_progress") ? (
-                <div className="mt-3 space-y-3 rounded-xl border border-line bg-surface-50 p-4">
+                <div className="mt-3 space-y-3 rounded-[20px] bg-surface-card p-4">
                   <p className="text-xs font-medium uppercase tracking-wider text-ink-600">
                     Submit evidence
                   </p>

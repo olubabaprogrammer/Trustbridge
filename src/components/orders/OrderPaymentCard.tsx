@@ -32,7 +32,7 @@ export function OrderPaymentCard({
   return (
     <Card tone="dark" className="space-y-3 p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-ink-900">Payment</h2>
+        <h2 className="text-lg font-medium text-ink-900">Payment</h2>
         <Badge
           variant={
             orderPayment
