@@ -146,15 +146,8 @@ function InquiryDetailContent() {
   const status = inquiryStatusBadge(inquiry.status);
   const messages = inquiry.messages ?? [];
 
-  const createOrderUrl = `/orders/new?${new URLSearchParams({
-    inquiryId: inquiry.id,
-    buyerId: inquiry.buyerId,
-    title: inquiry.itemTitle,
-    description: inquiry.description,
-    amount: inquiry.targetBudgetKobo
-      ? String(inquiry.targetBudgetKobo / 100)
-      : "",
-  })}`;
+  const canReply =
+    user?.id === inquiry.buyerId || user?.id === inquiry.sellerId;
 
   return (
     <PageContainer className="space-y-8 py-10 sm:py-14">
@@ -177,19 +170,20 @@ function InquiryDetailContent() {
           </p>
         </div>
 
-        {isSeller ? (
-          inquiry.orderId ? (
-            <Link
-              href={`/orders/${inquiry.orderId}`}
-              className={buttonStyles({ variant: "outline" })}
-            >
-              View order
-            </Link>
-          ) : (
-            <Link href={createOrderUrl} className={buttonStyles()}>
-              Create order agreement
-            </Link>
-          )
+        {inquiry.orderId ? (
+          <Link
+            href={`/orders/${inquiry.orderId}`}
+            className={buttonStyles({ variant: "outline" })}
+          >
+            View order
+          </Link>
+        ) : isSeller ? (
+          <Link
+            href={`/orders/new?inquiryId=${encodeURIComponent(inquiry.id)}`}
+            className={buttonStyles()}
+          >
+            Create order agreement
+          </Link>
         ) : null}
       </header>
 
@@ -283,44 +277,50 @@ function InquiryDetailContent() {
             )}
           </div>
 
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void sendReply();
-            }}
-            className="space-y-3 border-t border-line p-4"
-          >
-            {sendError ? <Alert variant="error">{sendError}</Alert> : null}
-            <div className="flex items-end gap-3">
-              <div className="min-w-0 flex-1">
-                <Textarea
-                  rows={1}
-                  aria-label={`Message to ${otherParty}`}
-                  placeholder={`Write to ${otherParty}…`}
-                  value={reply}
-                  onChange={(event) => setReply(event.target.value)}
-                  className="min-h-11! resize-none! rounded-[22px]! py-2.5!"
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === "Enter" &&
-                      !event.shiftKey &&
-                      !event.nativeEvent.isComposing
-                    ) {
-                      event.preventDefault();
-                      void sendReply();
-                    }
-                  }}
-                />
+          {canReply ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void sendReply();
+              }}
+              className="space-y-3 border-t border-line p-4"
+            >
+              {sendError ? <Alert variant="error">{sendError}</Alert> : null}
+              <div className="flex items-end gap-3">
+                <div className="min-w-0 flex-1">
+                  <Textarea
+                    rows={1}
+                    aria-label={`Message to ${otherParty}`}
+                    placeholder={`Write to ${otherParty}…`}
+                    value={reply}
+                    onChange={(event) => setReply(event.target.value)}
+                    className="min-h-11! resize-none! rounded-[22px]! py-2.5!"
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" &&
+                        !event.shiftKey &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault();
+                        void sendReply();
+                      }
+                    }}
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={sending || !reply.trim()}
+                >
+                  {sending ? "Sending…" : "Send"}
+                </Button>
               </div>
-              <Button
-                type="submit"
-                size="lg"
-                disabled={sending || !reply.trim()}
-              >
-                {sending ? "Sending…" : "Send"}
-              </Button>
-            </div>
-          </form>
+            </form>
+          ) : (
+            <p className="border-t border-line px-5 py-4 text-sm text-ink-600 sm:px-6">
+              Only the buyer and seller can write here.
+            </p>
+          )}
         </Card>
       </div>
     </PageContainer>

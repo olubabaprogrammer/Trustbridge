@@ -80,10 +80,10 @@ export function RequestQuoteModal({
             <Button onClick={() => router.push("/login")}>Go to Log in</Button>
           </div>
         </div>
-      ) : user.role === "seller" ? (
+      ) : user.role !== "buyer" ? (
         <div className="space-y-4">
           <Alert variant="warning">
-            You are currently browsing as a <strong>Seller</strong>. Switch to a Buyer account (or use Demo Switcher in the top bar) to submit order requests.
+            Only buyers can send requests to sellers. Switch to a buyer account to continue.
           </Alert>
           <div className="flex justify-end">
             <Button variant="outline" onClick={onClose}>

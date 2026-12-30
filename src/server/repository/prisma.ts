@@ -1320,6 +1320,12 @@ export async function createPrismaRepository(
             await tx.order.deleteMany({
               where: { id: { in: orderIds } },
             });
+            // Order ids are reused after a reset, so a leftover inquiry could
+            // link to someone else's order.
+            await tx.inquiryMessage.deleteMany({
+              where: { inquiry: { realm: "demo" } },
+            });
+            await tx.inquiry.deleteMany({ where: { realm: "demo" } });
             await tx.sellerVerification.deleteMany({
               where: { businessId: { in: businessIds } },
             });

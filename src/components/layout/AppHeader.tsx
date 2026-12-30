@@ -18,10 +18,12 @@ const roleNavItems: Record<UserRole, NavItem[]> = {
   buyer: [
     { href: "/dashboard", label: "Dashboard" },
     { href: "/orders", label: "My orders" },
+    { href: "/inquiries", label: "Inquiries" },
   ],
   seller: [
     { href: "/dashboard", label: "Dashboard" },
     { href: "/orders", label: "My orders" },
+    { href: "/inquiries", label: "Inquiries" },
     { href: "/orders/new", label: "New order" },
     { href: "/seller/track-record", label: "Track record" },
   ],
@@ -156,7 +158,9 @@ export function AppHeader() {
             ) : user ? (
               <div className={styles.userControls}>
                 <div className={styles.userText}>
-                  <p className={styles.userName}>{user.fullName}</p>
+                  <p className={styles.userName} title={user.fullName}>
+                    {user.fullName}
+                  </p>
                   <p className={styles.userMeta}>
                     {roleLabel(user.role)} · {user.realm}
                   </p>

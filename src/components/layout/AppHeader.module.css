@@ -204,6 +204,10 @@
   line-height: 1.15;
   font-weight: 500;
   color: inherit;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .userMeta {
@@ -480,6 +484,13 @@
 
   .overlay {
     display: none;
+  }
+}
+
+/* Seven seller links share this width with the account controls. */
+@media (min-width: 1180px) and (max-width: 1439px) {
+  .pill {
+    gap: calc(20 * var(--u));
   }
 }
 

@@ -24,8 +24,8 @@ export type Inquiry = {
   updatedAt: string;
   messages?: InquiryMessage[];
   business?: Business;
-  buyer?: User;
-  seller?: User;
+  buyer?: Pick<User, "id" | "fullName">;
+  seller?: Pick<User, "id" | "fullName">;
 };
 
 export type UserRole = "buyer" | "seller" | "reviewer";

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "@/api/client";
 import { createOrder, updateOrder } from "@/api/orders";
@@ -27,11 +27,13 @@ import {
   getUserTimeZone,
 } from "@/lib/dateOnly";
 import { formatCurrency } from "@/lib/format";
-import type { Order, User } from "@/types";
+import type { Inquiry, Order, User } from "@/types";
 
 type OrderAgreementFormProps = {
   mode: "create" | "edit";
   order?: Order;
+  /** Prefills a new order and links it to the conversation. */
+  inquiry?: Inquiry;
 };
 
 type BuyersState = "loading" | "ready" | "error";
@@ -93,28 +95,33 @@ function initialDraft(order?: Order): OrderAgreementDraft {
 export function OrderAgreementForm({
   mode,
   order,
+  inquiry,
 }: OrderAgreementFormProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const currentUser = useOptionalCurrentUser();
   const isRealSeller = currentUser?.user?.realm === "real";
   const [buyerEmail, setBuyerEmail] = useState("");
   const [draft, setDraft] = useState<OrderAgreementDraft>(() => {
     const base = initialDraft(order);
-    if (mode === "create") {
-      const qBuyerId = searchParams.get("buyerId");
-      const qTitle = searchParams.get("title");
-      const qDesc = searchParams.get("description");
-      const qAmount = searchParams.get("amount");
-      if (qBuyerId) base.buyerId = qBuyerId;
-      if (qTitle) base.title = qTitle;
-      if (qDesc) base.description = qDesc;
-      if (qAmount) {
-        base.totalPrice = qAmount;
-        base.milestones = [{ title: "Complete Order", amount: qAmount, dueDate: "" }];
-      }
+
+    if (mode !== "create" || !inquiry) {
+      return base;
     }
-    return base;
+
+    const amount = inquiry.targetBudgetKobo
+      ? koboToNaira(inquiry.targetBudgetKobo)
+      : "";
+
+    return {
+      ...base,
+      buyerId: inquiry.buyerId,
+      title: inquiry.itemTitle,
+      description: inquiry.description,
+      totalPrice: amount,
+      milestones: amount
+        ? [{ title: "Complete order", amount, dueDate: "" }]
+        : base.milestones,
+    };
   });
   const [fieldErrors, setFieldErrors] =
     useState<OrderAgreementFieldErrors>({});
@@ -127,7 +134,7 @@ export function OrderAgreementForm({
   useEffect(() => {
     let cancelled = false;
 
-    if (isRealSeller) {
+    if (isRealSeller || inquiry) {
       return () => {
         cancelled = true;
       };
@@ -158,7 +165,7 @@ export function OrderAgreementForm({
     return () => {
       cancelled = true;
     };
-  }, [isRealSeller]);
+  }, [isRealSeller, inquiry]);
 
   function clearFieldError(key: string) {
     setFieldErrors((current) => {
@@ -237,7 +244,7 @@ export function OrderAgreementForm({
       return;
     }
 
-    if (isRealSeller && buyerEmail.trim().length === 0) {
+    if (isRealSeller && !inquiry && buyerEmail.trim().length === 0) {
       setFieldErrors({
         ...fieldErrors,
         buyerEmail: {
@@ -251,8 +258,11 @@ export function OrderAgreementForm({
     const timeZone = getUserTimeZone();
     const payload = {
       ...draft,
-      buyerId: isRealSeller ? "buyer-by-email" : draft.buyerId,
-      buyerEmail: isRealSeller ? buyerEmail.trim() : undefined,
+      buyerId:
+        isRealSeller && !inquiry ? "buyer-by-email" : draft.buyerId,
+      buyerEmail:
+        isRealSeller && !inquiry ? buyerEmail.trim() : undefined,
+      inquiryId: inquiry?.id,
       timeZone,
     };
     const validation = validateOrderAgreementDraft(payload, { timeZone });
@@ -366,7 +376,19 @@ export function OrderAgreementForm({
           <Badge variant="warning">Simulated payment, no real money</Badge>
         </div>
 
-        {isRealSeller ? (
+        {inquiry ? (
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">
+              Buyer
+            </p>
+            <p className="mt-1 text-sm font-medium text-ink-900">
+              {inquiry.buyer?.fullName ?? "Buyer"}
+            </p>
+            <p className="mt-1 text-xs text-ink-600">
+              From their inquiry. The order will be linked to it.
+            </p>
+          </div>
+        ) : isRealSeller ? (
           <Input
             id="buyerEmail"
             label="Buyer email"
@@ -402,7 +424,7 @@ export function OrderAgreementForm({
           </Select>
         )}
 
-        {!isRealSeller && buyersState === "error" ? (
+        {!isRealSeller && !inquiry && buyersState === "error" ? (
           <Alert variant="error">
             {buyersError ??
               "The demo buyers could not be loaded. Check your connection and reload the page."}
