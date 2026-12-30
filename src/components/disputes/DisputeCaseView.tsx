@@ -154,7 +154,7 @@ function DisputeCaseContent({ id }: { id: string }) {
 
   if (loadState === "loading") {
     return (
-      <PageContainer width="narrow">
+      <PageContainer width="narrow" className="py-10 sm:py-14">
         <Card className="text-sm text-ink-700" role="status">
           Loading dispute…
         </Card>
@@ -164,9 +164,9 @@ function DisputeCaseContent({ id }: { id: string }) {
 
   if (loadState === "not_found" || loadState === "forbidden" || !dispute || !order) {
     return (
-      <PageContainer width="narrow">
+      <PageContainer width="narrow" className="py-10 sm:py-14">
         <Card className="space-y-3">
-          <h1 className="text-xl font-semibold text-ink-900">
+          <h1 className="text-xl font-medium text-ink-900">
             {loadState === "forbidden"
               ? "Not allowed"
               : loadState === "not_found"
@@ -217,16 +217,16 @@ function DisputeCaseContent({ id }: { id: string }) {
     : null;
 
   return (
-    <PageContainer className="space-y-6">
-      <div className="space-y-2">
+    <PageContainer className="space-y-8 py-10 sm:py-14">
+      <header className="space-y-2.5 border-b border-line pb-8">
         <Link
           href="/disputes"
-          className="text-sm font-medium text-brand-700 hover:text-brand-800"
+          className="inline-block text-xs font-medium text-ink-600 hover:text-ink-900"
         >
-          Back to disputes
+          ← Back to disputes
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
+          <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
             Dispute on {order.reference}
           </h1>
           <Badge variant={disputeStatusVariants[dispute.status]}>
@@ -238,11 +238,11 @@ function DisputeCaseContent({ id }: { id: string }) {
           {userNames.get(order.buyerId) ?? order.buyerId} · Seller{" "}
           {userNames.get(order.sellerId) ?? order.sellerId}
         </p>
-      </div>
+      </header>
 
       {order.status === "disputed" ? (
         <Alert variant="warning" className="space-y-1">
-          <p className="font-semibold text-ink-900">
+          <p className="font-medium text-ink-900">
             Money is frozen while this dispute is decided.
           </p>
           <p className="font-normal text-ink-700">
@@ -255,8 +255,8 @@ function DisputeCaseContent({ id }: { id: string }) {
 
       {actionError ? <Alert variant="error">{actionError}</Alert> : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:items-start lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
           <DisputeCard
             order={order}
             user={user}
@@ -267,6 +267,15 @@ function DisputeCaseContent({ id }: { id: string }) {
 
           <DisputeAgreementCard order={order} />
 
+          <OrderLedgerCard
+            order={order}
+            ledger={ledger}
+            ledgerError={ledgerError}
+            onPaymentsRetry={() =>
+              setReloadToken((token) => token + 1)
+            }
+          />
+
           <OrderAuditLogCard
             order={order}
             auditLog={auditLog}
@@ -274,10 +283,10 @@ function DisputeCaseContent({ id }: { id: string }) {
           />
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {dispute.status === "open" ? (
             <Card className="space-y-3">
-              <h2 className="text-lg font-semibold text-ink-900">
+              <h2 className="text-lg font-medium text-ink-900">
                 Take this case
               </h2>
               <p className="text-sm leading-6 text-ink-700">
@@ -321,15 +330,6 @@ function DisputeCaseContent({ id }: { id: string }) {
               </p>
             </Card>
           ) : null}
-
-          <OrderLedgerCard
-            order={order}
-            ledger={ledger}
-            ledgerError={ledgerError}
-            onPaymentsRetry={() =>
-              setReloadToken((token) => token + 1)
-            }
-          />
         </div>
       </div>
     </PageContainer>

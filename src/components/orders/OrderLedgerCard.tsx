@@ -48,7 +48,7 @@ export function OrderLedgerCard({
 
       {ledger ? (
         <>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-x-4 gap-y-5">
             <div>
               <dt className="text-[11px] uppercase tracking-wider text-ink-600">Held</dt>
               <dd className="mt-0.5 text-sm font-medium text-ink-900">

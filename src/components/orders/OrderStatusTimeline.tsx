@@ -20,7 +20,7 @@ function getTimelineState(
     case "disputed":
       return { state: "disputed", currentIndex: 2 };
     case "completed":
-      return { state: "completed", currentIndex: 4 };
+      return { state: "completed", currentIndex: 5 };
     case "awaiting_delivery":
       return { state: "delivered", currentIndex: 3 };
     case "in_progress":
@@ -100,7 +100,12 @@ export function OrderStatusTimeline({ status }: { status: string }) {
                 {stepState === "done" ? "✓" : index + 1}
               </span>
               <div>
-                <p className="text-sm font-medium text-ink-900">{label}</p>
+                <p className="text-sm font-medium text-ink-900">
+                  {/* "Funded" would be untrue until the payment lands. */}
+                  {label === "Funded" && stepState !== "done"
+                    ? "Funding"
+                    : label}
+                </p>
                 <p className="mt-0.5 text-[11px] uppercase tracking-[0.08em] text-ink-500">
                   {stepState === "done"
                     ? "Done"

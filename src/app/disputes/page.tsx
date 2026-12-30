@@ -61,19 +61,19 @@ export default function DisputesPage() {
 
   return (
     <RoleGuard allowedRoles={["reviewer"]}>
-      <PageContainer className="space-y-6 py-10 sm:py-16">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-3xl tracking-tight text-ink-900 sm:text-4xl">
-              Disputes
-            </h1>
-            <Badge variant="neutral">Reviewer only</Badge>
-          </div>
+      <PageContainer className="space-y-8 py-10 sm:py-14">
+        <header className="space-y-2.5 border-b border-line pb-8">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500">
+            Reviewer
+          </p>
+          <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
+            Disputes
+          </h1>
           <p className="max-w-2xl text-sm leading-6 text-ink-600">
             Open cases come first. Take a case to review both sides, then make
             a final decision. All money is simulated.
           </p>
-        </div>
+        </header>
 
         {loadState === "loading" ? (
           <Card tone="dark" className="p-6 text-sm text-ink-600" role="status">
@@ -82,10 +82,12 @@ export default function DisputesPage() {
         ) : null}
 
         {loadState === "error" ? (
-          <Card tone="dark" className="space-y-3 border-danger-600/30 p-6">
-            <p className="text-sm text-danger-700">
-              Could not load disputes: {errorMessage} Try again.
-            </p>
+          <div
+            role="alert"
+            className="space-y-3 rounded-[28px] border border-danger-600 bg-danger-50 p-6 text-danger-700"
+          >
+            <h2 className="text-sm font-medium">Could not load disputes</h2>
+            <p className="text-xs">{errorMessage}</p>
             <Button
               variant="outline"
               size="sm"
@@ -96,19 +98,22 @@ export default function DisputesPage() {
             >
               Try again
             </Button>
-          </Card>
+          </div>
         ) : null}
 
         {loadState === "ready" && sorted.length === 0 ? (
-          <Card tone="dark" className="p-6">
+          <Card tone="inner" className="space-y-2">
+            <h2 className="text-lg font-medium text-ink-900">
+              No disputes to review
+            </h2>
             <p className="text-sm text-ink-600">
-              There are no disputes to review right now.
+              New cases appear here when a buyer or seller opens one.
             </p>
           </Card>
         ) : null}
 
         {loadState === "ready" && sorted.length > 0 ? (
-          <ul className="space-y-3">
+          <ul className="divide-y divide-line border-b border-line">
             {sorted.map((dispute) => {
               const order = orderById.get(dispute.orderId);
 
@@ -116,7 +121,7 @@ export default function DisputesPage() {
                 <li key={dispute.id}>
                   <Link
                     href={`/disputes/${dispute.id}`}
-                    className="block rounded-2xl border border-line bg-surface-card p-5 transition hover:border-brand-600/40 hover:bg-surface-50"
+                    className="block py-5 transition-colors hover:bg-surface-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:px-3"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
@@ -124,21 +129,19 @@ export default function DisputesPage() {
                           <Badge variant={disputeStatusVariants[dispute.status]}>
                             {disputeStatusLabels[dispute.status]}
                           </Badge>
-                          <p className="text-sm font-semibold text-ink-900">
-                            {order?.reference ?? dispute.orderId}
-                          </p>
+                          <h2 className="text-base font-medium text-ink-900">
+                            {order?.title ?? "Order"}
+                          </h2>
                         </div>
-                        <p className="text-sm text-ink-600">
-                          {order?.title ?? "Order"}
-                        </p>
                         <p className="text-xs text-ink-600">
+                          {order?.reference ?? dispute.orderId} ·{" "}
                           {disputeReasonLabels[dispute.reasonCategory]} ·{" "}
                           {formatDateTime(dispute.createdAt)}
                         </p>
                       </div>
-                      <div className="text-right">
-                        <p className="text-[11px] uppercase tracking-wider text-ink-600">Held at opening</p>
-                        <p className="text-xl text-ink-900">
+                      <div className="sm:text-right">
+                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">Held at opening</p>
+                        <p className="mt-0.5 text-base font-medium text-ink-900 tabular-nums">
                           {formatCurrency(
                             dispute.heldAtOpeningKobo,
                             order?.currency ?? "NGN",

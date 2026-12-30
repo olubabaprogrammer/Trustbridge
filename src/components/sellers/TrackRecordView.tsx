@@ -130,7 +130,7 @@ export function TrackRecordView({
     return (
       <PageContainer width="narrow" className="py-10">
         <Card tone="dark" className="space-y-4 border-danger-600/30 p-6">
-          <h1 className="text-xl font-semibold text-ink-900">
+          <h1 className="text-xl font-medium text-ink-900">
             Could not load the track record
           </h1>
           <p className="text-sm text-ink-600">{errorMessage}</p>
@@ -158,16 +158,16 @@ export function TrackRecordView({
   }
 
   return (
-    <PageContainer className="space-y-6 py-10 sm:py-16">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <PageContainer className="space-y-8 py-10 sm:py-14">
+      <div className="flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8">
         <div className="space-y-2">
           <Link
             href="/orders"
-            className="text-xs font-medium uppercase tracking-wider text-ink-600 hover:text-ink-900"
+            className="inline-block text-xs font-medium text-ink-600 hover:text-ink-900"
           >
-            Back to orders
+            ← Back to orders
           </Link>
-          <h1 className="text-3xl tracking-tight text-ink-900 sm:text-4xl">
+          <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
             {reviewer ? "Seller track record" : "My track record"}
           </h1>
           <p className="text-sm text-ink-600">
@@ -218,10 +218,10 @@ export function TrackRecordView({
                           : "Not counted publicly"}
                       </Badge>
                     </div>
-                    <p className="font-mono text-xs text-ink-600">
+                    <p className="text-xs text-ink-600">
                       {event.orderReference ?? "Unknown order"}
                     </p>
-                    <h2 className="text-base font-semibold text-ink-900">
+                    <h2 className="text-base font-medium text-ink-900">
                       {event.orderTitle ?? "Order details unavailable"}
                     </h2>
                   </div>
@@ -238,20 +238,20 @@ export function TrackRecordView({
 
                 <dl className="grid gap-3 border-t border-line pt-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                   <div>
-                    <dt className="text-[11px] uppercase tracking-wider text-ink-600">Event occurred</dt>
+                    <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">Event occurred</dt>
                     <dd className="mt-0.5 text-ink-900/90">
                       {formatDateTime(event.occurredAt)}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] uppercase tracking-wider text-ink-600">Recorded</dt>
+                    <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">Recorded</dt>
                     <dd className="mt-0.5 text-ink-900/90">
                       {formatDateTime(event.recordedAt)}
                     </dd>
                   </div>
                   {eventDetailRows(event).map((row) => (
                     <div key={row.label}>
-                      <dt className="text-[11px] uppercase tracking-wider text-ink-600">{row.label}</dt>
+                      <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">{row.label}</dt>
                       <dd className="mt-0.5 text-ink-900/90">{row.value}</dd>
                     </div>
                   ))}

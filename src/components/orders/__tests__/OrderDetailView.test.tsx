@@ -60,6 +60,7 @@ vi.mock("@/api/auth", async (importOriginal) => {
 const orderMocks = vi.hoisted(() => ({
   getOrder: vi.fn(),
   getEvidenceByOrderId: vi.fn(),
+  applyOrderAction: vi.fn(),
 }));
 
 vi.mock("@/api/orders", async (importOriginal) => {
@@ -68,6 +69,7 @@ vi.mock("@/api/orders", async (importOriginal) => {
     ...actual,
     getOrder: orderMocks.getOrder,
     getEvidenceByOrderId: orderMocks.getEvidenceByOrderId,
+    applyOrderAction: orderMocks.applyOrderAction,
   };
 });
 
@@ -380,6 +382,46 @@ describe("order detail secondary data", () => {
 
     expect(buttons).toHaveLength(1);
     expect(buttons[0].hasAttribute("disabled")).toBe(false);
+  });
+
+  it("asks before cancelling an order", async () => {
+    if (!order) {
+      throw new Error("Expected the seeded order.");
+    }
+
+    // jsdom may not implement the modal dialog methods.
+    const proto = HTMLDialogElement.prototype;
+    proto.showModal = function showModal() {
+      this.setAttribute("open", "");
+    };
+    proto.close = function close() {
+      this.removeAttribute("open");
+    };
+
+    authMocks.getSession.mockResolvedValue(buyer);
+    orderMocks.getOrder.mockResolvedValue({
+      ...order,
+      status: "awaiting_funding",
+    });
+
+    renderDetail();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel order" }));
+    expect(screen.getByText("Cancel this order?")).toBeTruthy();
+    expect(orderMocks.applyOrderAction).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep order" }));
+    expect(screen.queryByText("Cancel this order?")).toBeNull();
+    expect(orderMocks.applyOrderAction).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel order" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, cancel order" }));
+    await waitFor(() =>
+      expect(orderMocks.applyOrderAction).toHaveBeenCalledWith(
+        order.id,
+        expect.objectContaining({ type: "cancel_order" }),
+      ),
+    );
   });
 
   it("links a buyer to the seller's public profile", async () => {

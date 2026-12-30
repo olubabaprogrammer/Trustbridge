@@ -1,7 +1,11 @@
+"use client";
+
+import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Modal } from "@/components/ui/Modal";
 import { orderEventLabels } from "@/lib/orderLabels";
-import type { Order, OrderEvent, User } from "@/types";
+import type { Order, OrderEvent, OrderEventType, User } from "@/types";
 import {
   actionVariant,
   enabledActionTypes,
@@ -9,6 +13,24 @@ import {
   getMilestoneTitle,
   roleLabels,
 } from "@/components/orders/orderDetailHelpers";
+
+// Both of these cancel the order for good, so they ask first.
+const confirmations: Partial<
+  Record<OrderEventType, { title: string; body: string; confirm: string; back: string }>
+> = {
+  cancel_order: {
+    title: "Cancel this order?",
+    body: "The order will be cancelled for both the buyer and the seller. This cannot be undone.",
+    confirm: "Yes, cancel order",
+    back: "Keep order",
+  },
+  decline_agreement: {
+    title: "Decline this agreement?",
+    body: "Declining cancels the order for both the buyer and the seller. This cannot be undone.",
+    confirm: "Yes, decline",
+    back: "Go back",
+  },
+};
 
 export function OrderAvailableActionsCard({
   order,
@@ -27,6 +49,9 @@ export function OrderAvailableActionsCard({
   handleRequestChanges: (milestoneId: string) => Promise<void>;
   handleSubmitMilestone: (milestoneId: string) => Promise<void>;
 }) {
+  const [confirming, setConfirming] = useState<OrderEvent | null>(null);
+  const confirmation = confirming ? confirmations[confirming.type] : undefined;
+
   return (
     <Card tone="dark" className="space-y-3 p-6">
       <div>
@@ -78,6 +103,11 @@ export function OrderAvailableActionsCard({
                       return;
                     }
 
+                    if (confirmations[event.type]) {
+                      setConfirming(event);
+                      return;
+                    }
+
                     void handleAction(event);
                   }}
                 >
@@ -95,6 +125,30 @@ export function OrderAvailableActionsCard({
           })}
         </ul>
       )}
+
+      {confirming && confirmation ? (
+        <Modal
+          isOpen
+          onClose={() => setConfirming(null)}
+          title={confirmation.title}
+        >
+          <p className="text-sm leading-6 text-ink-600">{confirmation.body}</p>
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <Button variant="outline" onClick={() => setConfirming(null)}>
+              {confirmation.back}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setConfirming(null);
+                void handleAction(confirming);
+              }}
+            >
+              {confirmation.confirm}
+            </Button>
+          </div>
+        </Modal>
+      ) : null}
     </Card>
   );
 }

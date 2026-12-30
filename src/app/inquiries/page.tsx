@@ -3,145 +3,158 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchInquiries } from "@/api/inquiries";
+import { RoleGuard } from "@/components/auth/RoleGuard";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Badge } from "@/components/ui/Badge";
-import { buttonStyles } from "@/components/ui/Button";
+import { Button, buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
+import { inquiryStatusBadge } from "@/lib/inquiryLabels";
 import type { Inquiry } from "@/types";
 
+type LoadState = "loading" | "ready" | "error";
+
 export default function InquiriesPage() {
+  return (
+    <RoleGuard>
+      <InquiriesContent />
+    </RoleGuard>
+  );
+}
+
+function InquiriesContent() {
   const { user } = useCurrentUser();
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadState, setLoadState] = useState<LoadState>("loading");
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+
     fetchInquiries()
       .then((data) => {
+        if (cancelled) return;
         setInquiries(data);
-        setLoading(false);
+        setLoadState("ready");
       })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : "Failed to load inquiries");
-        setLoading(false);
+      .catch(() => {
+        if (!cancelled) setLoadState("error");
       });
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
 
   const isSeller = user?.role === "seller";
 
   return (
-    <PageContainer className="space-y-6 pt-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
-        <div className="space-y-1">
-          <p className="text-xs font-mono font-medium text-brand-700 uppercase tracking-wider">
-            Direct communication
-          </p>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
-            {isSeller ? "Client Inquiries & Orders" : "My Inquiries & Quotes"}
-          </h1>
-          <p className="text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
-            {isSeller
-              ? "Messages and custom order requests sent by prospective buyers."
-              : "Track your quotes, inquiries, and conversations with fashion makers."}
-          </p>
-        </div>
-      </div>
+    <PageContainer className="space-y-8 py-10 sm:py-14">
+      <header className="space-y-2.5 border-b border-line pb-8">
+        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500">
+          Inquiries
+        </p>
+        <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
+          {isSeller ? "Client inquiries" : "My inquiries"}
+        </h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-ink-600">
+          {isSeller
+            ? "Messages and custom order requests from buyers."
+            : "Your quote requests and conversations with sellers."}
+        </p>
+      </header>
 
-      {loading ? (
-        <Card tone="dark" className="p-6 text-xs font-mono text-ink-600">Loading inquiries…</Card>
-      ) : error ? (
-        <Card tone="dark" className="p-6 text-xs font-mono text-danger-600 border-danger-600/30">{error}</Card>
-      ) : inquiries.length === 0 ? (
-        <Card tone="dark" className="text-center py-12 p-6 space-y-3 border-dashed border-line">
-          <span className="text-3xl text-ink-500 block">00</span>
-          <p className="text-sm font-mono font-semibold text-ink-900">No inquiries yet</p>
-          <p className="text-xs font-mono text-ink-600 max-w-md mx-auto">
-            {isSeller
-              ? "When buyers send order requests or quote inquiries from your seller profile, they will appear here."
-              : "You haven't requested any custom orders or quotes yet. Visit the Sellers directory to find makers!"}
-          </p>
-          {!isSeller && (
-            <div className="pt-2">
-              <Link
-                href="/sellers"
-                className={buttonStyles({ variant: "white", size: "sm" })}
-              >
-                Browse Sellers
-              </Link>
-            </div>
-          )}
+      {loadState === "loading" ? (
+        <Card className="text-sm text-ink-600" role="status">
+          Loading inquiries…
         </Card>
-      ) : (
-        <div className="space-y-2 sm:space-y-3">
-          {inquiries.map((inq) => {
-            const counterpartName = isSeller
-              ? inq.buyer?.fullName || "Buyer"
-              : inq.business?.name || "Seller";
-            const lastMsg = inq.messages && inq.messages.length > 0
-              ? inq.messages[inq.messages.length - 1]
-              : null;
+      ) : null}
+
+      {loadState === "error" ? (
+        <div
+          role="alert"
+          className="space-y-3 rounded-[28px] border border-danger-600 bg-danger-50 p-6 text-danger-700"
+        >
+          <h2 className="text-sm font-medium">Could not load inquiries</h2>
+          <p className="text-xs">Check your connection and try again.</p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setLoadState("loading");
+              setReloadToken((token) => token + 1);
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      ) : null}
+
+      {loadState === "ready" && inquiries.length === 0 ? (
+        <Card tone="inner" className="space-y-3">
+          <h2 className="text-lg font-medium text-ink-900">No inquiries yet</h2>
+          <p className="max-w-xl text-sm text-ink-600">
+            {isSeller
+              ? "Requests sent from your seller profile will appear here."
+              : "Request a quote from a seller to start a conversation."}
+          </p>
+          {user?.role === "buyer" ? (
+            <Link href="/sellers" className={buttonStyles({ size: "sm" })}>
+              Browse sellers
+            </Link>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {loadState === "ready" && inquiries.length > 0 ? (
+        <ul className="divide-y divide-line border-b border-line">
+          {inquiries.map((inquiry) => {
+            const otherParty = isSeller
+              ? inquiry.buyer?.fullName || "Buyer"
+              : inquiry.business?.name || "Seller";
+            const lastMessage = inquiry.messages?.at(-1);
+            const status = inquiryStatusBadge(inquiry.status);
 
             return (
-              <Link
-                key={inq.id}
-                href={`/inquiries/${inq.id}`}
-                className="block group"
-              >
-                <Card
-                  tone="inner"
-                  className="p-5 hover:bg-white transition-all border border-line-pale rounded-2xl space-y-2"
+              <li key={inquiry.id}>
+                <Link
+                  href={`/inquiries/${inquiry.id}`}
+                  className="block space-y-2 py-5 transition-colors hover:bg-surface-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:px-3"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-ink-900 text-sm">
-                          {inq.itemTitle}
-                        </span>
-                        <Badge
-                          variant={
-                            inq.status === "open"
-                              ? "brand"
-                              : inq.status === "converted"
-                              ? "success"
-                              : "neutral"
-                          }
-                        >
-                          {inq.status === "converted" ? "Order Created" : inq.status}
-                        </Badge>
-                      </div>
-                      <p className="text-xs font-mono text-ink-600">
-                        With <strong className="text-ink-900 font-semibold">{counterpartName}</strong> ·{" "}
-                        {new Date(inq.createdAt).toLocaleDateString()}
-                      </p>
-                    </div>
-
-                    <div className="text-left sm:text-right">
-                      {inq.targetBudgetKobo ? (
-                        <span className="text-sm font-mono font-bold text-ink-900">
-                          Target: {formatCurrency(inq.targetBudgetKobo, "NGN")}
-                        </span>
-                      ) : (
-                        <span className="text-xs font-mono text-ink-600">Budget flexible</span>
-                      )}
-                    </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="min-w-0 break-words text-base font-medium text-ink-900">
+                      {inquiry.itemTitle}
+                    </h2>
+                    <Badge variant={status.variant} className="shrink-0">
+                      {status.label}
+                    </Badge>
                   </div>
-
-                  {lastMsg && (
-                    <div className="mt-2 pt-2 border-t border-line text-xs font-mono text-ink-700 line-clamp-1">
-                      <span className="font-bold text-ink-900">
-                        {lastMsg.senderId === user?.id ? "You: " : `${counterpartName}: `}
-                      </span>
-                      {lastMsg.message}
-                    </div>
-                  )}
-                </Card>
-              </Link>
+                  <div className="flex items-end justify-between gap-3">
+                    <p className="text-xs text-ink-600">
+                      {otherParty} · {formatDate(inquiry.createdAt)}
+                    </p>
+                    <p className="shrink-0 text-sm font-medium text-ink-900 tabular-nums">
+                      {inquiry.targetBudgetKobo
+                        ? formatCurrency(inquiry.targetBudgetKobo, "NGN")
+                        : "Flexible budget"}
+                    </p>
+                  </div>
+                  {lastMessage ? (
+                    <p className="line-clamp-1 text-sm text-ink-600">
+                      <span className="font-medium text-ink-900">
+                        {lastMessage.senderId === user?.id ? "You" : otherParty}
+                        :
+                      </span>{" "}
+                      {lastMessage.message}
+                    </p>
+                  ) : null}
+                </Link>
+              </li>
             );
           })}
-        </div>
-      )}
+        </ul>
+      ) : null}
     </PageContainer>
   );
 }

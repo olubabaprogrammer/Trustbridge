@@ -131,7 +131,7 @@ export function DisputeCard({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-medium text-ink-900">Dispute</h3>
+            <h3 className="text-lg font-medium text-ink-900">Dispute</h3>
             <Badge variant={disputeStatusVariants[dispute.status]}>
               {disputeStatusLabels[dispute.status]}
             </Badge>
@@ -148,7 +148,7 @@ export function DisputeCard({
 
       <p className="text-sm leading-6 text-ink-600">{dispute.description}</p>
 
-      <dl className="grid gap-3 rounded-xl border border-line bg-surface-50 p-4 text-sm sm:grid-cols-3">
+      <dl className="grid gap-3 border-y border-line py-4 text-sm sm:grid-cols-3">
         <div>
           <dt className="text-[11px] uppercase tracking-wider text-ink-600">Held at opening</dt>
           <dd className="mt-0.5 font-medium text-ink-900">
@@ -185,7 +185,7 @@ export function DisputeCard({
             {sortedEvidence.map((item) => (
               <li
                 key={item.id}
-                className="rounded-xl border border-line bg-surface-50 p-3"
+                className="rounded-[20px] bg-surface-card p-4"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="neutral">
@@ -221,7 +221,7 @@ export function DisputeCard({
       </div>
 
       {dispute.decision ? (
-        <div className="space-y-2 rounded-xl border border-line bg-surface-50 p-4">
+        <div className="space-y-3 rounded-[20px] bg-surface-card p-4">
           <p className="text-sm font-medium text-ink-900">
             Reviewer decision: {disputeOutcomeLabels[dispute.decision.outcome]}
           </p>
@@ -261,7 +261,7 @@ export function DisputeCard({
       ) : null}
 
       {canAddEvidence ? (
-        <div className="space-y-2 rounded-lg border border-line p-3">
+        <div className="space-y-4 border-t border-line pt-5">
           <p className="text-sm font-medium text-ink-900">
             Add your evidence
           </p>
@@ -297,7 +297,7 @@ export function DisputeCard({
             <Alert variant="error">{withdrawError}</Alert>
           ) : null}
           <Button
-            variant="danger"
+            variant="danger-outline"
             size="sm"
             onClick={() => void handleWithdraw()}
             disabled={withdrawSubmitting}

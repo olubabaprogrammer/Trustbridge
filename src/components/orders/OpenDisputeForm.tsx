@@ -107,7 +107,7 @@ export function OpenDisputeForm({
         onChange={(event) => setDescription(event.target.value)}
       />
       <Button
-        variant="danger"
+        variant="danger-outline"
         size="sm"
         onClick={() => void handleSubmit()}
         disabled={submitting}

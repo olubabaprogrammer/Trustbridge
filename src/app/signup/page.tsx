@@ -82,21 +82,21 @@ export default function SignupPage() {
   }
 
   return (
-    <PageContainer width="narrow" className="space-y-6 pt-6">
-      <div className="space-y-2">
-        <p className="text-xs font-mono font-medium text-brand-700 uppercase tracking-wider">
+    <PageContainer width="narrow" className="space-y-8 py-10 sm:py-14">
+      <header className="space-y-2.5 border-b border-line pb-8">
+        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500">
           Real account
         </p>
-        <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
+        <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
           Create an account
         </h1>
-        <p className="text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
+        <p className="text-sm leading-relaxed text-ink-600">
           Real accounts are separate from the demo. All payments are simulated;
           no real money moves.
         </p>
-      </div>
+      </header>
 
-      <Card tone="dark" className="p-6 sm:p-8 space-y-5 bg-surface-card border border-line rounded-2xl">
+      <Card padding="lg" className="space-y-6">
         <Alert variant="warning">
           Do not reuse a password from another site. Business name, category and
           location are public on your seller profile.
@@ -145,7 +145,7 @@ export default function SignupPage() {
 
           {role === "seller" ? (
             <div className="space-y-4 border-t border-line pt-4">
-              <p className="text-xs font-mono font-semibold text-ink-900 uppercase tracking-wider">
+              <p className="text-lg font-medium text-ink-900">
                 Public business details
               </p>
               <Input
@@ -185,15 +185,14 @@ export default function SignupPage() {
           <Button
             type="submit"
             disabled={submitting}
-            variant="white"
-            size="md"
-            className="w-full mt-2"
+            size="lg"
+            className="w-full"
           >
             {submitting ? "Creating account…" : "Create account"}
           </Button>
         </form>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-xs font-mono">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-sm">
           <Link href="/login" className="font-medium text-brand-700 hover:underline">
             Log in instead
           </Link>

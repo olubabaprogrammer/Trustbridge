@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { login } from "@/api/auth";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
-import { Button, buttonStyles } from "@/components/ui/Button";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -38,27 +39,22 @@ export default function LoginPage() {
   }
 
   return (
-    <PageContainer width="narrow" className="space-y-6 pt-6">
-      <div className="space-y-2">
-        <p className="text-xs font-mono font-medium text-brand-700 uppercase tracking-wider">
+    <PageContainer width="narrow" className="space-y-8 py-10 sm:py-14">
+      <header className="space-y-2.5 border-b border-line pb-8">
+        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500">
           Real account
         </p>
-        <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
+        <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
           Log in
         </h1>
-        <p className="text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
+        <p className="text-sm leading-relaxed text-ink-600">
           Log in with your real TrustBridge account. Payments stay simulated.
         </p>
-      </div>
+      </header>
 
-      <Card tone="dark" className="p-6 sm:p-8 space-y-5 bg-surface-card border border-line rounded-2xl">
+      <Card padding="lg" className="space-y-6">
         {error ? (
-          <p
-            className="rounded-xl border border-danger-600/30 bg-danger-50 px-3.5 py-2.5 text-xs font-mono text-danger-600"
-            role="alert"
-          >
-            {error}
-          </p>
+          <Alert variant="error">{error}</Alert>
         ) : null}
 
         <form className="space-y-4" onSubmit={handleSubmit}>
@@ -83,15 +79,14 @@ export default function LoginPage() {
           <Button
             type="submit"
             disabled={submitting}
-            variant="white"
-            size="md"
-            className="w-full mt-2"
+            size="lg"
+            className="w-full"
           >
             {submitting ? "Logging in…" : "Log in"}
           </Button>
         </form>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-xs font-mono">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-sm">
           <Link
             href="/demo-login"
             className="font-medium text-brand-700 hover:underline"
@@ -99,10 +94,10 @@ export default function LoginPage() {
             Try the demo instead
           </Link>
           <Link
-            href="/"
-            className={buttonStyles({ variant: "ghost", size: "sm" })}
+            href="/signup"
+            className="font-medium text-brand-700 hover:underline"
           >
-            Back to home
+            Create an account
           </Link>
         </div>
       </Card>

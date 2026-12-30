@@ -126,14 +126,14 @@ export function DisputeDecisionForm({
   }
 
   return (
-    <Card className="space-y-3">
+    <Card className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-ink-900">
+        <h2 className="text-lg font-medium text-ink-900">
           Record a decision
         </h2>
         <p className="mt-1 text-sm leading-6 text-ink-700">
           Held amount:{" "}
-          <span className="font-semibold text-ink-900">
+          <span className="font-medium text-ink-900">
             {formatCurrency(heldKobo, order.currency)}
           </span>
           . The decision and explanation are final and shown to both parties.
@@ -157,7 +157,7 @@ export function DisputeDecisionForm({
       </Select>
 
       {action === "split" ? (
-        <div className="space-y-3 rounded-lg border border-line p-3">
+        <div className="space-y-4 rounded-[20px] bg-surface-card p-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               label="Released to seller (₦)"
