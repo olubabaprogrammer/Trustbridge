@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { formatCurrency } from "@/lib/format";
@@ -46,6 +47,7 @@ export function DisputeDecisionForm({
   const [refundNaira, setRefundNaira] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const releaseKobo = toKobo(releaseNaira);
   const refundKobo = toKobo(refundNaira);
@@ -55,7 +57,12 @@ export function DisputeDecisionForm({
       : null;
   const splitAddsUp = splitSumKobo !== null && splitSumKobo === heldKobo;
 
-  async function handleSubmit() {
+  const toSellerKobo =
+    action === "release" ? heldKobo : action === "split" ? releaseKobo ?? 0 : 0;
+  const toBuyerKobo =
+    action === "refund" ? heldKobo : action === "split" ? refundKobo ?? 0 : 0;
+
+  function handleReview() {
     setError(null);
 
     if (action === "") {
@@ -103,6 +110,15 @@ export function DisputeDecisionForm({
       }
     }
 
+    setConfirming(true);
+  }
+
+  async function handleConfirm() {
+    if (action === "" || submitting) {
+      return;
+    }
+
+    setConfirming(false);
     setSubmitting(true);
 
     try {
@@ -111,7 +127,7 @@ export function DisputeDecisionForm({
         amountKobo: heldKobo,
         releaseKobo: action === "split" ? releaseKobo : null,
         refundKobo: action === "split" ? refundKobo : null,
-        explanation: trimmed,
+        explanation: explanation.trim(),
       });
       onDecided();
     } catch (caught: unknown) {
@@ -217,11 +233,46 @@ export function DisputeDecisionForm({
       <Button
         variant="primary"
         size="sm"
-        onClick={() => void handleSubmit()}
+        onClick={handleReview}
         disabled={submitting}
       >
         {submitting ? "Saving decision…" : "Save final decision"}
       </Button>
+
+      {confirming ? (
+        <Modal
+          isOpen
+          onClose={() => setConfirming(false)}
+          title="Save this final decision?"
+        >
+          <dl className="divide-y divide-line border-b border-line text-sm">
+            <div className="flex items-center justify-between gap-4 pb-3">
+              <dt className="text-ink-600">Released to the seller</dt>
+              <dd className="font-medium text-ink-900 tabular-nums">
+                {formatCurrency(toSellerKobo, order.currency)}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-3">
+              <dt className="text-ink-600">Refunded to the buyer</dt>
+              <dd className="font-medium text-ink-900 tabular-nums">
+                {formatCurrency(toBuyerKobo, order.currency)}
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-4 text-sm leading-6 text-ink-600">
+            Both parties will see the decision and your explanation. This cannot
+            be undone. No real money moves.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <Button variant="outline" onClick={() => setConfirming(false)}>
+              Go back
+            </Button>
+            <Button onClick={() => void handleConfirm()}>
+              Yes, save decision
+            </Button>
+          </div>
+        </Modal>
+      ) : null}
     </Card>
   );
 }
