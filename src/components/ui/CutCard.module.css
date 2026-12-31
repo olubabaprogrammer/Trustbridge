@@ -1,0 +1,39 @@
+/* The landing StatCard silhouette, built so the corners keep their shape at any
+   width. The shape sits behind the content so focus outlines are not clipped. */
+.card {
+  --cut-w: 74px;
+  --cut-h: 67px;
+  position: relative;
+  isolation: isolate;
+  color: var(--graphite);
+}
+
+.shape {
+  --corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 102.545 93.43' preserveAspectRatio='none'%3E%3Cpath d='M0 0C6.797 0 13.362 2.472 18.47 6.956L93.015 72.386C99.072 77.702 102.545 85.37 102.545 93.43H0Z'/%3E%3C/svg%3E");
+  --corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 102.545 93.43' preserveAspectRatio='none'%3E%3Cpath d='M102.545 93.43C95.748 93.43 89.183 90.958 84.075 86.474L9.53 21.044C3.473 15.728 0 8.06 0 0H102.545Z'/%3E%3C/svg%3E");
+  --solid: linear-gradient(#000 0 0);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 28px 0;
+  background: linear-gradient(var(--card-top), var(--card-bottom));
+  /* Two overlapping rectangles leave only the cut corners to the images. */
+  mask:
+    var(--corner-tr) right top / var(--cut-w) var(--cut-h) no-repeat,
+    var(--corner-bl) left bottom / var(--cut-w) var(--cut-h) no-repeat,
+    var(--solid) left top / calc(100% - var(--cut-w) + 1px)
+      calc(100% - var(--cut-h) + 1px) no-repeat,
+    var(--solid) right bottom / calc(100% - var(--cut-w) + 1px)
+      calc(100% - var(--cut-h) + 1px) no-repeat;
+}
+
+.mint .shape {
+  background: linear-gradient(var(--blue), var(--blue-pale));
+}
+
+@media (min-width: 1024px) {
+  .card {
+    --cut-w: 103px;
+    --cut-h: 94px;
+  }
+}

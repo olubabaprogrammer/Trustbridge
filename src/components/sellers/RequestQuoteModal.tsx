@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ApiError } from "@/api/client";
 import { submitInquiry } from "@/api/inquiries";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Alert } from "@/components/ui/Alert";
@@ -60,30 +61,30 @@ export function RequestQuoteModal({
       onClose();
       router.push(`/inquiries/${inquiry.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send request.");
+      setError(err instanceof ApiError ? err.message : "Your request was not sent. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`Contact & Request Quote from ${businessName}`}>
+    <Modal isOpen={isOpen} onClose={onClose} title={`Request a quote from ${businessName}`}>
       {!user ? (
         <div className="space-y-4">
-          <p className="text-sm text-ink-700">
-            Please log in or select a demo buyer persona to send an inquiry to this seller.
+          <p className="text-base leading-6 text-ink-700">
+            Log in as a buyer to send this seller a request, or try it with a demo buyer.
           </p>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>
-              Cancel
+            <Button variant="outline" onClick={() => router.push("/demo-login")}>
+              Try the demo
             </Button>
-            <Button onClick={() => router.push("/login")}>Go to Log in</Button>
+            <Button onClick={() => router.push("/login")}>Log in</Button>
           </div>
         </div>
-      ) : user.role === "seller" ? (
+      ) : user.role !== "buyer" ? (
         <div className="space-y-4">
           <Alert variant="warning">
-            You are currently browsing as a <strong>Seller</strong>. Switch to a Buyer account (or use Demo Switcher in the top bar) to submit order requests.
+            Only buyers can send requests to sellers. Switch to a buyer account to continue.
           </Alert>
           <div className="flex justify-end">
             <Button variant="outline" onClick={onClose}>
@@ -95,76 +96,56 @@ export function RequestQuoteModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && <Alert variant="error">{error}</Alert>}
 
-          <div>
-            <label className="block text-sm font-medium text-ink-900 mb-1">
-              What do you want to order? *
-            </label>
-            <Input
+          <Input
+              label="What do you want to order?"
               type="text"
               required
               placeholder="e.g. 3-Piece Bespoke Agbada with Embroidery"
               value={itemTitle}
               onChange={(e) => setItemTitle(e.target.value)}
             />
-          </div>
 
-          <div>
-            <label className="block text-sm font-medium text-ink-900 mb-1">
-              Details & Specifications *
-            </label>
-            <Textarea
+          <Textarea
+              label="Details and specifications"
               required
               rows={3}
               placeholder="Describe color, fabric preference, measurements, or style notes…"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-ink-900 mb-1">
-                Target Budget (₦, optional)
-              </label>
-              <Input
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Target budget (₦, optional)"
                 type="number"
                 min="0"
                 step="any"
                 placeholder="e.g. 75000"
                 value={budgetNaira}
                 onChange={(e) => setBudgetNaira(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-ink-900 mb-1">
-                Target Date (optional)
-              </label>
-              <Input
+            />
+            <Input
+              label="Target date (optional)"
                 type="date"
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-ink-900 mb-1">
-              First message to seller
-            </label>
-            <Textarea
-              rows={2}
-              placeholder="Hi! I saw your portfolio and would love to collaborate on this..."
-              value={initialMessage}
-              onChange={(e) => setInitialMessage(e.target.value)}
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-line">
+          <Textarea
+              label="First message to seller (optional)"
+              rows={2}
+              placeholder="Hi! I saw your portfolio and would love to collaborate on this…"
+              value={initialMessage}
+              onChange={(e) => setInitialMessage(e.target.value)}
+            />
+
+          <div className="flex items-center justify-end gap-3 border-t border-line pt-5">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
               Cancel
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? "Sending Request…" : "Send Request & Start Chat"}
+              {submitting ? "Sending request…" : "Send request"}
             </Button>
           </div>
         </form>

@@ -26,7 +26,6 @@
 .sticky {
   position: sticky;
   top: 0;
-  background: var(--white);
 }
 
 .row {
@@ -75,7 +74,7 @@
 }
 
 .navLink {
-  font-size: var(--body-size);
+  font-size: max(13px, var(--body-size));
   letter-spacing: var(--body-tracking);
   line-height: 1;
   color: var(--white);
@@ -95,6 +94,30 @@
   text-underline-offset: 0.4em;
 }
 
+/* App pages are white: no glass, a grey pill, and dark text for contrast. */
+.header[data-route="page"] {
+  background: var(--white);
+}
+
+.header[data-route="page"] .pill {
+  background: var(--card-top);
+  backdrop-filter: none;
+}
+
+.header[data-route="page"] :is(.userMeta, .metaLabel) {
+  opacity: 1;
+  color: var(--color-ink-600);
+}
+
+.header[data-route="page"] :is(a, button):focus-visible {
+  outline: 2px solid var(--blue-deep);
+  outline-offset: 2px;
+}
+
+.header[data-route="page"] .navLink {
+  color: var(--graphite);
+}
+
 .controls {
   display: none;
   align-items: center;
@@ -109,8 +132,14 @@
   gap: calc(18 * var(--u));
 }
 
+.sessionNotice {
+  font-size: max(13px, var(--body-size));
+  letter-spacing: var(--body-tracking);
+  line-height: 1.15;
+}
+
 .loginLink {
-  font-size: var(--body-size);
+  font-size: max(13px, var(--body-size));
   letter-spacing: var(--body-tracking);
   line-height: 1;
   color: inherit;
@@ -141,7 +170,7 @@
   height: 100%;
   padding: 0 calc(16 * var(--u));
   border-radius: var(--radius-pill);
-  font-size: var(--body-size);
+  font-size: max(13px, var(--body-size));
   letter-spacing: var(--body-tracking);
   line-height: 1;
 }
@@ -172,6 +201,18 @@
   color: var(--white);
 }
 
+/* Mint is too pale behind white text, so app pages use the landing's
+   charcoal label with a mint arrow. */
+.header[data-route="page"] .ctaLabel {
+  background: var(--graphite);
+  color: var(--white);
+}
+
+.header[data-route="page"] .ctaArrow {
+  background: var(--sky);
+  color: var(--ink);
+}
+
 .userControls {
   display: flex;
   align-items: center;
@@ -183,16 +224,20 @@
 }
 
 .userName {
-  font-size: var(--body-size);
+  font-size: max(13px, var(--body-size));
   letter-spacing: var(--body-tracking);
   line-height: 1.15;
   font-weight: 500;
   color: inherit;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .userMeta {
   margin-top: calc(4 * var(--u));
-  font-size: calc(11 * var(--u));
+  font-size: max(11px, calc(11 * var(--u)));
   line-height: 1.2;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -210,7 +255,7 @@
   background: transparent;
   color: inherit;
   font-family: var(--font-sans);
-  font-size: calc(12 * var(--u));
+  font-size: max(12px, calc(12 * var(--u)));
   letter-spacing: var(--body-tracking);
   line-height: 1;
   text-decoration: none;
@@ -228,7 +273,7 @@
 }
 
 .metaLabel {
-  font-size: calc(11 * var(--u));
+  font-size: max(11px, calc(11 * var(--u)));
   letter-spacing: 0.1em;
   text-transform: uppercase;
   opacity: 0.7;
@@ -297,7 +342,7 @@
 
 .overlayLabel {
   margin-bottom: calc(12 * var(--u));
-  font-size: calc(11 * var(--u));
+  font-size: max(11px, calc(11 * var(--u)));
   letter-spacing: 0.1em;
   text-transform: uppercase;
   opacity: 0.6;
@@ -343,6 +388,10 @@
   margin-bottom: calc(4 * var(--u));
 }
 
+.overlayUser .overlayPill {
+  margin-top: calc(12 * var(--u));
+}
+
 .overlayUserName {
   font-size: calc(16 * var(--u));
   font-weight: 500;
@@ -351,7 +400,7 @@
 
 .overlayUserMeta {
   margin-top: calc(4 * var(--u));
-  font-size: calc(11 * var(--u));
+  font-size: max(11px, calc(11 * var(--u)));
   letter-spacing: 0.1em;
   text-transform: uppercase;
   opacity: 0.6;
@@ -366,7 +415,7 @@
   border-radius: var(--radius-pill);
   background: var(--white);
   color: var(--ink);
-  font-size: var(--body-size);
+  font-size: max(13px, var(--body-size));
   letter-spacing: var(--body-tracking);
   text-decoration: none;
 }
@@ -394,7 +443,7 @@
   background: transparent;
   color: var(--white);
   font-family: var(--font-sans);
-  font-size: var(--body-size);
+  font-size: max(13px, var(--body-size));
   letter-spacing: var(--body-tracking);
   text-decoration: none;
   cursor: pointer;
@@ -411,7 +460,7 @@
 
 .overlayFooter {
   padding-top: calc(20 * var(--u));
-  font-size: calc(11 * var(--u));
+  font-size: max(11px, calc(11 * var(--u)));
   letter-spacing: 0.1em;
   text-transform: uppercase;
   text-align: center;
@@ -427,7 +476,7 @@
   border-radius: calc(10 * var(--u));
   background: rgba(2, 10, 22, 0.92);
   color: var(--white);
-  font-size: calc(12 * var(--u));
+  font-size: max(12px, calc(12 * var(--u)));
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
 }
 
@@ -460,6 +509,13 @@
 
   .overlay {
     display: none;
+  }
+}
+
+/* Seven seller links share this width with the account controls. */
+@media (min-width: 1180px) and (max-width: 1439px) {
+  .pill {
+    gap: calc(20 * var(--u));
   }
 }
 

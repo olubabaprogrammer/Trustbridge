@@ -9,7 +9,7 @@ export function Hero() {
     <section id="top" className={styles.hero}>
       <h1
         className={styles.headline}
-        aria-label="Protected Payments & Milestone Commerce"
+        aria-label="Protected Payments for Milestone Work"
         data-reveal="headline"
       >
         <span className={styles.line} data-line aria-hidden="true">
@@ -23,7 +23,7 @@ export function Hero() {
           data-line
           aria-hidden="true"
         >
-          <Chars text="& Milestone Commerce" />
+          <Chars text="for Milestone Work" />
         </span>
       </h1>
 
@@ -34,9 +34,9 @@ export function Hero() {
 
         <div className={styles.lead} data-reveal="lead">
           <p className={styles.body}>
-            A portfolio project exploring seller verification, milestone-based
-            payments, evidence, delivery confirmation, independent dispute
-            review, and public seller track records.
+            Seller verification, milestone-based payments, evidence, delivery
+            confirmation, independent dispute review, and public seller track
+            records.
           </p>
           <p className={styles.body}>No real money moves through this demo.</p>
         </div>

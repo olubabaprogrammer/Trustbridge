@@ -1,64 +1,153 @@
+import { randomUUID } from "node:crypto";
+
+import type { Inquiry as InquiryRow, InquiryMessage as MessageRow } from "@prisma/client";
+
 import { prisma } from "@/server/repository/prisma/schema";
-import type { Inquiry, InquiryMessage, Realm } from "@/types";
+import type { Inquiry, InquiryMessage, User } from "@/types";
 
 export type CreateInquiryInput = {
-  buyerId: string;
   businessId: string;
   itemTitle: string;
   description: string;
-  targetBudgetKobo?: number | null;
-  targetDeadline?: string | null;
-  initialMessage?: string;
-  realm?: Realm;
+  targetBudgetKobo: number | null;
+  targetDeadline: string | null;
+  initialMessage: string | null;
 };
 
-export async function createInquiry(input: CreateInquiryInput): Promise<Inquiry> {
+type InquiryWithMessages = InquiryRow & { messages: MessageRow[] };
+
+const withMessages = {
+  messages: { orderBy: { createdAt: "asc" } },
+} as const;
+
+/** The buyer or seller in the conversation. Demo and real never mix. */
+export function isInquiryParticipant(
+  inquiry: Pick<Inquiry, "realm" | "buyerId" | "sellerId">,
+  user: User,
+): boolean {
+  if (inquiry.realm !== user.realm) {
+    return false;
+  }
+
+  return (
+    (user.role === "buyer" && inquiry.buyerId === user.id) ||
+    (user.role === "seller" && inquiry.sellerId === user.id)
+  );
+}
+
+/** Database filter for what a user may see. Every read goes through this. */
+function visibleTo(user: User) {
+  if (user.role === "reviewer") {
+    return { realm: user.realm };
+  }
+
+  return user.role === "buyer"
+    ? { realm: user.realm, buyerId: user.id }
+    : { realm: user.realm, sellerId: user.id };
+}
+
+function toMessage(row: MessageRow): InquiryMessage {
+  return {
+    id: row.id,
+    inquiryId: row.inquiryId,
+    senderId: row.senderId,
+    message: row.message,
+    createdAt: row.createdAt,
+  };
+}
+
+async function toInquiries(rows: InquiryWithMessages[]): Promise<Inquiry[]> {
+  const [businesses, users] = await Promise.all([
+    prisma.business.findMany({
+      where: { id: { in: rows.map((row) => row.businessId) } },
+    }),
+    // Names only: emails are never sent to the other person.
+    prisma.user.findMany({
+      where: { id: { in: rows.flatMap((row) => [row.buyerId, row.sellerId]) } },
+      select: { id: true, fullName: true },
+    }),
+  ]);
+  const businessById = new Map(businesses.map((item) => [item.id, item]));
+  const userById = new Map(users.map((item) => [item.id, item]));
+
+  return rows.map((row) => {
+    const business = businessById.get(row.businessId);
+
+    return {
+      id: row.id,
+      buyerId: row.buyerId,
+      businessId: row.businessId,
+      sellerId: row.sellerId,
+      itemTitle: row.itemTitle,
+      description: row.description,
+      targetBudgetKobo:
+        row.targetBudgetKobo === null ? null : Number(row.targetBudgetKobo),
+      targetDeadline: row.targetDeadline,
+      status: row.status as Inquiry["status"],
+      orderId: row.orderId,
+      realm: row.realm as Inquiry["realm"],
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      messages: row.messages.map(toMessage),
+      business: business
+        ? {
+            id: business.id,
+            ownerId: business.ownerId,
+            name: business.name,
+            category: business.category as "fashion",
+            description: business.description,
+            location: business.location,
+            realm: business.realm as Inquiry["realm"],
+          }
+        : undefined,
+      buyer: userById.get(row.buyerId),
+      seller: userById.get(row.sellerId),
+    };
+  });
+}
+
+/** Returns null when the business does not exist on the buyer's side. */
+export async function createInquiry(
+  input: CreateInquiryInput,
+  buyer: User,
+): Promise<Inquiry | null> {
   const business = await prisma.business.findUnique({
     where: { id: input.businessId },
   });
 
-  if (!business) {
-    throw new Error("Business not found");
+  if (!business || business.realm !== buyer.realm) {
+    return null;
   }
 
   const now = new Date().toISOString();
-  const inquiryId = `inq_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-
-  const created = await prisma.$transaction(async (tx) => {
-    const inq = await tx.inquiry.create({
-      data: {
-        id: inquiryId,
-        buyerId: input.buyerId,
-        businessId: input.businessId,
-        sellerId: business.ownerId,
-        itemTitle: input.itemTitle.trim(),
-        description: input.description.trim(),
-        targetBudgetKobo: input.targetBudgetKobo ? BigInt(input.targetBudgetKobo) : null,
-        targetDeadline: input.targetDeadline ?? null,
-        status: "open",
-        realm: input.realm ?? "demo",
-        createdAt: now,
-        updatedAt: now,
-      },
-    });
-
-    const firstMsg = input.initialMessage?.trim() || input.description.trim();
-    if (firstMsg) {
-      await tx.inquiryMessage.create({
-        data: {
-          id: `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-          inquiryId,
-          senderId: input.buyerId,
-          message: firstMsg,
+  const created = await prisma.inquiry.create({
+    data: {
+      id: `inq_${randomUUID()}`,
+      buyerId: buyer.id,
+      businessId: business.id,
+      sellerId: business.ownerId,
+      itemTitle: input.itemTitle,
+      description: input.description,
+      targetBudgetKobo:
+        input.targetBudgetKobo === null ? null : BigInt(input.targetBudgetKobo),
+      targetDeadline: input.targetDeadline,
+      status: "open",
+      realm: buyer.realm,
+      createdAt: now,
+      updatedAt: now,
+      messages: {
+        create: {
+          id: `msg_${randomUUID()}`,
+          senderId: buyer.id,
+          message: input.initialMessage ?? input.description,
           createdAt: now,
         },
-      });
-    }
-
-    return inq;
+      },
+    },
+    include: withMessages,
   });
 
-  return getInquiryById(created.id) as Promise<Inquiry>;
+  return (await toInquiries([created]))[0] ?? null;
 }
 
 export async function addInquiryMessage(
@@ -67,191 +156,73 @@ export async function addInquiryMessage(
   message: string,
 ): Promise<InquiryMessage> {
   const now = new Date().toISOString();
-  const msgId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-
-  const created = await prisma.$transaction(async (tx) => {
-    const msg = await tx.inquiryMessage.create({
+  const [created] = await prisma.$transaction([
+    prisma.inquiryMessage.create({
       data: {
-        id: msgId,
+        id: `msg_${randomUUID()}`,
         inquiryId,
         senderId,
-        message: message.trim(),
+        message,
         createdAt: now,
       },
-    });
-
-    await tx.inquiry.update({
+    }),
+    prisma.inquiry.update({
       where: { id: inquiryId },
       data: { updatedAt: now },
-    });
+    }),
+  ]);
 
-    return msg;
-  });
-
-  return {
-    id: created.id,
-    inquiryId: created.inquiryId,
-    senderId: created.senderId,
-    message: created.message,
-    createdAt: created.createdAt,
-  };
+  return toMessage(created);
 }
 
-export async function getInquiriesForUser(
-  userId: string,
-  role: "buyer" | "seller" | "reviewer",
-): Promise<Inquiry[]> {
-  const where =
-    role === "seller"
-      ? { sellerId: userId }
-      : role === "buyer"
-      ? { buyerId: userId }
-      : {};
+export async function getInquiriesForUser(user: User): Promise<Inquiry[]> {
+  return toInquiries(
+    await prisma.inquiry.findMany({
+      where: visibleTo(user),
+      orderBy: { updatedAt: "desc" },
+      include: withMessages,
+    }),
+  );
+}
 
-  const items = await prisma.inquiry.findMany({
-    where,
-    orderBy: { updatedAt: "desc" },
-    include: {
-      messages: {
-        orderBy: { createdAt: "asc" },
-      },
+/** Returns null both when it does not exist and when the user may not see it. */
+export async function getInquiryForUser(
+  inquiryId: string,
+  user: User,
+): Promise<Inquiry | null> {
+  const row = await prisma.inquiry.findFirst({
+    where: { id: inquiryId, ...visibleTo(user) },
+    include: withMessages,
+  });
+
+  return row ? ((await toInquiries([row]))[0] ?? null) : null;
+}
+
+/** Links an order once. Returns false if the inquiry already has an order. */
+export async function claimInquiryForOrder(
+  inquiryId: string,
+  orderId: string,
+  seller: User,
+): Promise<boolean> {
+  const { count } = await prisma.inquiry.updateMany({
+    where: { id: inquiryId, orderId: null, ...visibleTo(seller) },
+    data: {
+      orderId,
+      status: "converted",
+      updatedAt: new Date().toISOString(),
     },
   });
 
-  const businesses = await prisma.business.findMany();
-  const users = await prisma.user.findMany();
-
-  const businessMap = new Map(businesses.map((b) => [b.id, b]));
-  const userMap = new Map(users.map((u) => [u.id, u]));
-
-  return items.map((inq) => {
-    const rawBiz = businessMap.get(inq.businessId);
-    const rawBuyer = userMap.get(inq.buyerId);
-    const rawSeller = userMap.get(inq.sellerId);
-
-    return {
-      id: inq.id,
-      buyerId: inq.buyerId,
-      businessId: inq.businessId,
-      sellerId: inq.sellerId,
-      itemTitle: inq.itemTitle,
-      description: inq.description,
-      targetBudgetKobo: inq.targetBudgetKobo ? Number(inq.targetBudgetKobo) : null,
-      targetDeadline: inq.targetDeadline,
-      status: inq.status as Inquiry["status"],
-      orderId: inq.orderId,
-      realm: inq.realm as Inquiry["realm"],
-      createdAt: inq.createdAt,
-      updatedAt: inq.updatedAt,
-      messages: inq.messages.map((m) => ({
-        id: m.id,
-        inquiryId: m.inquiryId,
-        senderId: m.senderId,
-        message: m.message,
-        createdAt: m.createdAt,
-      })),
-      business: rawBiz ? {
-        id: rawBiz.id,
-        ownerId: rawBiz.ownerId,
-        name: rawBiz.name,
-        category: rawBiz.category as "fashion",
-        description: rawBiz.description,
-        location: rawBiz.location,
-        realm: rawBiz.realm as Inquiry["realm"],
-      } : undefined,
-      buyer: rawBuyer ? {
-        id: rawBuyer.id,
-        fullName: rawBuyer.fullName,
-        email: rawBuyer.email,
-        role: rawBuyer.role as "buyer",
-        businessId: rawBuyer.businessId,
-        realm: rawBuyer.realm as Inquiry["realm"],
-        createdAt: rawBuyer.createdAt,
-      } : undefined,
-      seller: rawSeller ? {
-        id: rawSeller.id,
-        fullName: rawSeller.fullName,
-        email: rawSeller.email,
-        role: rawSeller.role as "seller",
-        businessId: rawSeller.businessId,
-        realm: rawSeller.realm as Inquiry["realm"],
-        createdAt: rawSeller.createdAt,
-      } : undefined,
-    };
-  });
+  return count === 1;
 }
 
-export async function getInquiryById(inquiryId: string): Promise<Inquiry | null> {
-  const inq = await prisma.inquiry.findUnique({
-    where: { id: inquiryId },
-    include: {
-      messages: {
-        orderBy: { createdAt: "asc" },
-      },
-    },
+/** Undoes a claim when the order could not be saved. */
+export async function releaseInquiryClaim(
+  inquiryId: string,
+  orderId: string,
+): Promise<void> {
+  await prisma.inquiry.updateMany({
+    where: { id: inquiryId, orderId },
+    data: { orderId: null, status: "open" },
   });
-
-  if (!inq) {
-    return null;
-  }
-
-  const business = await prisma.business.findUnique({
-    where: { id: inq.businessId },
-  });
-  const buyer = await prisma.user.findUnique({
-    where: { id: inq.buyerId },
-  });
-  const seller = await prisma.user.findUnique({
-    where: { id: inq.sellerId },
-  });
-
-  return {
-    id: inq.id,
-    buyerId: inq.buyerId,
-    businessId: inq.businessId,
-    sellerId: inq.sellerId,
-    itemTitle: inq.itemTitle,
-    description: inq.description,
-    targetBudgetKobo: inq.targetBudgetKobo ? Number(inq.targetBudgetKobo) : null,
-    targetDeadline: inq.targetDeadline,
-    status: inq.status as Inquiry["status"],
-    orderId: inq.orderId,
-    realm: inq.realm as Inquiry["realm"],
-    createdAt: inq.createdAt,
-    updatedAt: inq.updatedAt,
-    messages: inq.messages.map((m) => ({
-      id: m.id,
-      inquiryId: m.inquiryId,
-      senderId: m.senderId,
-      message: m.message,
-      createdAt: m.createdAt,
-    })),
-    business: business ? {
-      id: business.id,
-      ownerId: business.ownerId,
-      name: business.name,
-      category: business.category as "fashion",
-      description: business.description,
-      location: business.location,
-      realm: business.realm as Inquiry["realm"],
-    } : undefined,
-    buyer: buyer ? {
-      id: buyer.id,
-      fullName: buyer.fullName,
-      email: buyer.email,
-      role: buyer.role as "buyer",
-      businessId: buyer.businessId,
-      realm: buyer.realm as Inquiry["realm"],
-      createdAt: buyer.createdAt,
-    } : undefined,
-    seller: seller ? {
-      id: seller.id,
-      fullName: seller.fullName,
-      email: seller.email,
-      role: seller.role as "seller",
-      businessId: seller.businessId,
-      realm: seller.realm as Inquiry["realm"],
-      createdAt: seller.createdAt,
-    } : undefined,
-  };
 }

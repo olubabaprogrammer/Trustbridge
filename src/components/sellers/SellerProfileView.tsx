@@ -4,10 +4,17 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import { getSellerProfile } from "@/api/sellers";
-import { Badge } from "@/components/ui/Badge";
+import { UpRightArrow } from "@/components/landing/Icons";
 import { Button, buttonStyles } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { CutCard } from "@/components/ui/CutCard";
+import {
+  BackLink,
+  DisplayTitle,
+  TitleAccent,
+} from "@/components/ui/DisplayTitle";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { OpenRowsSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { SellerStatisticsCard } from "@/components/sellers/SellerStatisticsCard";
 import { SellerVerificationCard } from "@/components/sellers/SellerVerificationCard";
 import { RequestQuoteModal } from "@/components/sellers/RequestQuoteModal";
@@ -59,42 +66,44 @@ export function SellerProfileView({
 
   if (loadState === "loading") {
     return (
-      <PageContainer className="pt-6">
-        <Card tone="dark" className="p-6 text-xs font-mono text-ink-600" role="status">
-          Loading seller profile…
-        </Card>
+      <PageContainer>
+        <Skeleton className="mb-14 h-10 w-3/5 max-w-lg lg:h-16" />
+        <OpenRowsSkeleton label="Loading seller profile…" rows={4} />
       </PageContainer>
     );
   }
 
   if (loadState === "not_found" || loadState === "error") {
     return (
-      <PageContainer width="narrow" className="pt-6">
-        <Card tone="dark" className="p-6 space-y-4 border-danger-600/30">
-          <h1 className="text-xl font-mono font-bold text-ink-900">
-            Could not show this seller
-          </h1>
-          <p className="text-xs font-mono text-danger-600">{errorMessage}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setLoadState("loading");
-                setErrorMessage(null);
-                setReloadToken((token) => token + 1);
-              }}
-            >
-              Try again
-            </Button>
-            <Link
-              href="/sellers"
-              className={buttonStyles({ variant: "ghost", size: "sm" })}
-            >
-              Back to sellers
-            </Link>
-          </div>
-        </Card>
+      <PageContainer>
+        <ErrorPanel
+          className="max-w-3xl"
+          title="Could not show this seller"
+          headingLevel="h1"
+          actions={
+            <>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => {
+                  setLoadState("loading");
+                  setErrorMessage(null);
+                  setReloadToken((token) => token + 1);
+                }}
+              >
+                Try again
+              </Button>
+              <Link
+                href="/sellers"
+                className={buttonStyles({ variant: "ghost", size: "lg" })}
+              >
+                Back to sellers
+              </Link>
+            </>
+          }
+        >
+          {errorMessage}
+        </ErrorPanel>
       </PageContainer>
     );
   }
@@ -104,88 +113,71 @@ export function SellerProfileView({
   }
 
   return (
-    <PageContainer className="space-y-6 pt-6">
-      {/* Profile Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-line">
-        <div className="space-y-2">
-          <Link
-            href="/sellers"
-            className="text-xs font-mono font-medium text-brand-700 hover:underline inline-flex items-center gap-1"
-          >
-            ← Back to sellers
-          </Link>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
-            {profile.businessName}
-          </h1>
-          <p className="text-xs sm:text-sm font-mono text-ink-600">
-            {profile.location} · {profile.category}
-          </p>
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Badge variant="brand">Public seller profile</Badge>
-            <Badge variant="warning">Simulated checks and payments</Badge>
-          </div>
-        </div>
+    <PageContainer>
+      <header>
+        <BackLink href="/sellers">Back to sellers</BackLink>
+        <DisplayTitle>
+          <TitleAccent>{profile.businessName}</TitleAccent>
+        </DisplayTitle>
+        <p className="mt-3 text-base leading-6 text-ink-700 lg:mt-5 lg:text-lg">
+          {profile.location} · {profile.category}
+        </p>
+        <p className="mt-1 flex flex-wrap gap-x-5 text-base leading-6 text-ink-600">
+          <span>{profile.memberSinceLabel}</span>
+          <span>Account age, not a performance measure.</span>
+        </p>
+      </header>
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5">
-          <Button
-            size="md"
-            variant="white"
+      {/* The quote card comes first on phones and heads the side column on
+          wide screens, beside the track record. */}
+      <div className="mt-8 grid gap-x-16 gap-y-14 lg:mt-14 xl:grid-cols-12 xl:grid-rows-[auto_1fr]">
+        <div className="xl:col-span-4 xl:col-start-9 xl:row-start-1">
+          <button
+            type="button"
             onClick={() => setIsQuoteModalOpen(true)}
-            showArrow
-            arrowBg="orange"
+            className="group block w-full rounded-[28px] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600"
           >
-            Contact & Request Quote
-          </Button>
+            <CutCard tone="mint" className="lg:min-h-[264px]!">
+              <span className="block text-balance text-[26px] leading-[1.1] tracking-[-0.03em] text-ink-900 lg:text-[32px]">
+                Contact &amp; Request Quote
+              </span>
+              <span className="mt-3 block max-w-[17rem] text-base leading-6 text-ink-700">
+                Say what you want made, your budget and your date.
+              </span>
+              <span className="absolute bottom-5 right-5 flex h-12 w-12 items-center justify-center rounded-full bg-ink-700 text-white transition-transform duration-200 group-hover:scale-[1.08] motion-reduce:transition-none motion-reduce:group-hover:scale-100 lg:bottom-7 lg:right-7">
+                <UpRightArrow className="h-3.5 w-3.5" />
+              </span>
+            </CutCard>
+          </button>
+        </div>
 
-          <Card tone="inner" className="p-3 space-y-0.5 rounded-xl border border-line-pale bg-inner-card">
-            <p className="text-xs font-mono font-bold text-ink-900">
-              {profile.memberSinceLabel}
-            </p>
-            <p className="text-[10px] font-mono text-ink-600">
-              Account age, not a performance measure.
-            </p>
-          </Card>
+        <div className="min-w-0 xl:col-span-8 xl:col-start-1 xl:row-span-2 xl:row-start-1">
+          <SellerStatisticsCard statistics={profile.statistics} />
+        </div>
+        <div className="min-w-0 xl:col-span-4 xl:col-start-9 xl:row-start-2">
+          <SellerVerificationCard checks={profile.verification.checks} />
         </div>
       </div>
 
-      {/* Grid: Statistics & Verification */}
-      <div className="grid gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <SellerStatisticsCard statistics={profile.statistics} />
-        <SellerVerificationCard checks={profile.verification.checks} />
-      </div>
-
-      {/* Editorial Explanations Card */}
-      <Card tone="dark" className="p-6 space-y-4 bg-surface-card border border-line rounded-2xl">
-        <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-ink-900">
+      <section className="mt-16 lg:mt-24">
+        <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
           How to read these numbers
         </h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="space-y-1">
-            <h3 className="text-xs font-mono font-semibold text-brand-700">
-              How they are calculated
-            </h3>
-            <p className="text-xs font-mono leading-relaxed text-ink-600">
-              {profile.explanations.calculations}
-            </p>
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-xs font-mono font-semibold text-brand-700">
-              Verification
-            </h3>
-            <p className="text-xs font-mono leading-relaxed text-ink-600">
-              {profile.explanations.verification}
-            </p>
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-xs font-mono font-semibold text-brand-700">
-              What they do not prove
-            </h3>
-            <p className="text-xs font-mono leading-relaxed text-ink-600">
-              {profile.explanations.limits}
-            </p>
-          </div>
-        </div>
-      </Card>
+        <dl className="mt-6 grid gap-x-16 gap-y-8 border-t border-line pt-6 lg:grid-cols-3">
+          {[
+            ["How they are calculated", profile.explanations.calculations],
+            ["Verification", profile.explanations.verification],
+            ["What they do not prove", profile.explanations.limits],
+          ].map(([term, detail]) => (
+            <div key={term}>
+              <dt className="text-base font-medium text-ink-900">{term}</dt>
+              <dd className="mt-2 max-w-[65ch] text-pretty text-base leading-6 text-ink-600">
+                {detail}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       <RequestQuoteModal
         isOpen={isQuoteModalOpen}

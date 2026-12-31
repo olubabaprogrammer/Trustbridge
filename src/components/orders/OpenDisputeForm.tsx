@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ApiError } from "@/api/client";
 import { openDispute } from "@/api/disputes";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -65,7 +66,7 @@ export function OpenDisputeForm({
       onOpened();
     } catch (caught: unknown) {
       setError(
-        caught instanceof Error
+        caught instanceof ApiError
           ? caught.message
           : "The dispute could not be opened. Check the details and try again.",
       );
@@ -75,10 +76,10 @@ export function OpenDisputeForm({
   }
 
   return (
-    <Card tone="dark" className="space-y-4 p-6">
+    <Card tone="open" className="max-w-3xl space-y-5">
       <div>
-        <h2 className="text-lg font-semibold text-ink-900">Open a dispute</h2>
-        <p className="mt-1 text-sm leading-6 text-ink-600">
+        <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">Open a dispute</h2>
+        <p className="mt-1 text-base leading-6 text-ink-600">
           Opening a dispute freezes the simulated held funds until an
           independent reviewer decides. A reason category and a description
           are required.
@@ -107,8 +108,8 @@ export function OpenDisputeForm({
         onChange={(event) => setDescription(event.target.value)}
       />
       <Button
-        variant="danger"
-        size="sm"
+        variant="danger-outline"
+        size="lg"
         onClick={() => void handleSubmit()}
         disabled={submitting}
       >

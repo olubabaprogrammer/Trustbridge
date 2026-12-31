@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/Badge";
-import { Card } from "@/components/ui/Card";
+import { OnTimeBar } from "@/components/sellers/OnTimeBar";
 import { formatDate } from "@/lib/format";
 import type { PublicSellerStatistics } from "@/types/sellers";
 
@@ -13,11 +13,15 @@ function StatRow({
   detail?: string;
 }) {
   return (
-    <div className="border-t border-line pt-3.5">
-      <dt className="text-xs font-mono font-bold uppercase tracking-wider text-ink-900">{label}</dt>
-      <dd className="mt-1 text-sm font-mono text-ink-900 font-medium">{value}</dd>
+    <div className="grid gap-x-10 gap-y-1 border-t border-line py-5 md:grid-cols-[12rem_minmax(0,1fr)]">
+      <dt className="text-base leading-6 text-ink-600">{label}</dt>
+      <dd className="min-w-0 text-pretty text-lg font-medium leading-6 tracking-[-0.02em] text-ink-900 [overflow-wrap:anywhere]">
+        {value}
+      </dd>
       {detail ? (
-        <dd className="mt-0.5 text-[11px] font-mono text-ink-600">{detail}</dd>
+        <dd className="min-w-0 text-pretty text-sm leading-5 text-ink-600 md:col-start-2">
+          {detail}
+        </dd>
       ) : null}
     </div>
   );
@@ -28,38 +32,70 @@ export function SellerStatisticsCard({
 }: {
   statistics: PublicSellerStatistics;
 }) {
+  const onTimeDetail = `${statistics.onTimeCount} on time, ${statistics.lateCount} late in this window.`;
+
   return (
-    <Card tone="inner" className="p-5 sm:p-6 space-y-4 bg-inner-card border border-line-pale rounded-2xl">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <span className="text-xs text-ink-600 block">01 · PERFORMANCE</span>
-          <h2 className="text-lg font-mono font-bold text-ink-900 uppercase">
-            Track record
-          </h2>
-          <p className="text-xs font-mono text-ink-700">
-            Sample: {statistics.sampleSize} completed{" "}
-            {statistics.sampleSize === 1 ? "order" : "orders"} ·{" "}
-            {formatDate(statistics.period.startDate)} to{" "}
-            {formatDate(statistics.period.endDate)}
-          </p>
-        </div>
-        <Badge variant={statistics.smallSample ? "warning" : "success"}>
+    <section className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
+          Track record
+        </h2>
+        <Badge variant={statistics.smallSample ? "warning" : "neutral"}>
           {statistics.smallSample ? "Small sample" : "Enough for a rate"}
         </Badge>
       </div>
+      <p className="mt-1 text-base leading-6 text-ink-600">
+        Sample: {statistics.sampleSize} completed{" "}
+        {statistics.sampleSize === 1 ? "order" : "orders"} ·{" "}
+        {formatDate(statistics.period.startDate)} to{" "}
+        {formatDate(statistics.period.endDate)}
+      </p>
 
+      {/* A rate only leads when there are enough orders to give one. */}
       {statistics.smallSampleMessage ? (
-        <p className="rounded-xl border border-warning-600/30 bg-warning-50 p-3 text-xs font-mono font-medium text-warning-700">
+        <p className="max-w-xl text-balance pb-8 pt-7 text-[32px] leading-[1.1] tracking-[-0.04em] text-ink-900 lg:text-[44px]">
           {statistics.smallSampleMessage}
         </p>
       ) : null}
 
-      <dl className="space-y-1">
-        <StatRow
-          label="On-time delivery"
-          value={statistics.summaries.onTime}
-          detail={`${statistics.onTimeCount} on time, ${statistics.lateCount} late in this window.`}
-        />
+      <dl>
+        {statistics.smallSample ? (
+          <StatRow
+            label="On-time delivery"
+            value={statistics.summaries.onTime}
+            detail={onTimeDetail}
+          />
+        ) : (
+          <div className="pb-8 pt-7">
+            <dt className="text-base leading-6 text-ink-600">
+              On-time delivery
+            </dt>
+            <dd>
+              <span
+                aria-hidden="true"
+                className="mt-3 flex items-baseline gap-3 font-serif text-[75px] italic leading-none tracking-[-0.02em] text-ink-900 lg:text-[112px]"
+              >
+                {statistics.onTimeCount}
+                <span className="font-sans text-2xl not-italic tracking-[-0.03em] text-ink-600">
+                  of
+                </span>
+                {statistics.completedCount}
+              </span>
+              <span className="mt-5 block">
+                <OnTimeBar
+                  onTime={statistics.onTimeCount}
+                  late={statistics.lateCount}
+                />
+              </span>
+              <span className="mt-4 block text-pretty text-lg font-medium leading-6 tracking-[-0.02em] text-ink-900">
+                {statistics.summaries.onTime}
+              </span>
+              <span className="mt-1 block text-sm leading-5 text-ink-600">
+                {onTimeDetail}
+              </span>
+            </dd>
+          </div>
+        )}
         <StatRow
           label="Completed orders"
           value={statistics.summaries.completedOrders}
@@ -81,6 +117,6 @@ export function SellerStatisticsCard({
           detail="All time is separate from the 12-month window."
         />
       </dl>
-    </Card>
+    </section>
   );
 }

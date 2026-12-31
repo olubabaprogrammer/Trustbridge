@@ -1,19 +1,13 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CheckoutView } from "@/components/orders/CheckoutView";
-import { Card } from "@/components/ui/Card";
-import { PageContainer } from "@/components/ui/PageContainer";
+import { PageSkeleton } from "@/components/ui/Skeleton";
+
+export const metadata: Metadata = { title: "Simulated checkout" };
 
 export default function CheckoutPage() {
   return (
-    <Suspense
-      fallback={
-        <PageContainer width="narrow">
-          <Card className="text-sm text-ink-700" role="status">
-            Loading checkout…
-          </Card>
-        </PageContainer>
-      }
-    >
+    <Suspense fallback={<PageSkeleton label="Loading checkout…" />}>
       <CheckoutView />
     </Suspense>
   );

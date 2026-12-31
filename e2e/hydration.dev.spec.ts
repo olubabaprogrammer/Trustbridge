@@ -7,7 +7,7 @@ test("dev server hydrates the header on 127.0.0.1 and leaves Checking session…
 
   await expect(
     page.getByRole("heading", {
-      name: "Verified commerce for small fashion businesses",
+      name: "Protected Payments for Milestone Work",
     }),
   ).toBeVisible();
   await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toBeVisible();

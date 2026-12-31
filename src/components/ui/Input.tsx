@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 import {
   controlClasses,
@@ -18,19 +18,25 @@ export function Input({
   hint,
   error,
   className,
-  id,
+  id: givenId,
   ...props
 }: InputProps) {
-  const hintId = id ? `${id}-hint` : undefined;
-  const errorId = id ? `${id}-error` : undefined;
+  const ownId = useId();
+  const id = givenId ?? ownId;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
   const describedBy =
-    [hint && hintId ? hintId : null, error && errorId ? errorId : null]
+    [hint ? hintId : null, error ? errorId : null]
       .filter(Boolean)
       .join(" ") || undefined;
 
   return (
-    <label>
-      {label ? <span className={labelClasses}>{label}</span> : null}
+    <div>
+      {label ? (
+        <label htmlFor={id} className={labelClasses}>
+          {label}
+        </label>
+      ) : null}
       <input
         {...props}
         id={id}
@@ -38,8 +44,6 @@ export function Input({
         aria-describedby={describedBy}
         className={cn(
           controlClasses,
-          error &&
-            "border-danger-600 focus:border-danger-600 focus:ring-danger-500/30",
           className,
         )}
       />
@@ -54,6 +58,6 @@ export function Input({
           <span>{error}</span>
         </span>
       ) : null}
-    </label>
+    </div>
   );
 }

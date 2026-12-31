@@ -3,15 +3,21 @@
 @theme {
   /* Light-theme remap of the legacy token names */
   --color-surface: #ffffff;
-  --color-surface-card: #f6f6f6;
-  --color-surface-50: #efefef;
+  /* The landing greys, leaned towards its mint so they sit on the tint */
+  --color-surface-card: #edf3f1;
+  --color-surface-50: #e4ebe8;
   --color-line: rgba(22, 22, 22, 0.12);
   --color-line-pale: rgba(22, 22, 22, 0.08);
+
+  /* Field and outline borders: 3.9:1 on white */
+  --color-field: #808080;
+  /* Arrow discs only. Never text or links on a light surface. */
+  --color-mint: #63c6ae;
 
   --color-ink-900: #161616;
   --color-ink-700: #3b3b3b;
   --color-ink-600: #5e5e5e;
-  --color-ink-500: #898989;
+  --color-ink-500: #6b6b6b;
 
   --color-brand-50: #e9f8f3;
   --color-brand-100: #b3ecd9;
@@ -39,7 +45,7 @@
   --color-pale: #f6f6f6;
   --color-secondary-light: #f6f6f6;
   --color-inner-card: #f6f6f6;
-  --color-canvas: #ffffff;
+  --color-canvas: #f3f8f6;
 
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", sans-serif;
@@ -138,13 +144,19 @@ html {
 
 body {
   margin: 0;
-  min-height: 100%;
+  min-height: 100vh;
   background-color: var(--white);
   color: var(--graphite);
   font-family: var(--font-sans);
   font-weight: 400;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* App pages are white. The landing page never renders this marker, so its own
+   dark ground is untouched. */
+body:has(.page-ground) {
+  background: var(--white);
 }
 
 /* Type roles */

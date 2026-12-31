@@ -1,11 +1,26 @@
 import { validateOrderAgreementDraft } from "@/domain/orderAgreement";
 import { readTimeZone } from "@/lib/dateOnly";
 import { getSessionUser } from "@/lib/session";
+import {
+  claimInquiryForOrder,
+  getInquiryForUser,
+  releaseInquiryClaim,
+} from "@/server/inquiries";
 import { buildDraftOrder } from "@/server/orderDrafts";
 import { canViewOrder } from "@/server/orderAccess";
 import { resolveBuyerForOrder } from "@/server/orderBuyer";
 import { demoStore } from "@/server/store";
 import type { Order } from "@/types";
+
+function inquiryAlreadyUsed() {
+  return Response.json(
+    {
+      error: "This inquiry already has an order. Open it from the inquiry page.",
+      code: "INQUIRY_ALREADY_CONVERTED",
+    },
+    { status: 409 },
+  );
+}
 
 function getVisibleOrders(orders: Order[], user: Parameters<typeof canViewOrder>[1]): Order[] {
   const visible = orders.filter((order) => canViewOrder(order, user));
@@ -79,7 +94,30 @@ export async function POST(request: Request) {
     );
   }
 
-  const buyerResolution = await resolveBuyerForOrder(body, user, demoStore);
+  const inquiryId =
+    typeof body === "object" && body !== null && "inquiryId" in body
+      ? body.inquiryId
+      : undefined;
+  const inquiry =
+    typeof inquiryId === "string"
+      ? await getInquiryForUser(inquiryId, user)
+      : null;
+
+  if (inquiryId !== undefined && !inquiry) {
+    return Response.json(
+      { error: "Inquiry not found.", code: "INQUIRY_NOT_FOUND" },
+      { status: 404 },
+    );
+  }
+
+  if (inquiry?.orderId) {
+    return inquiryAlreadyUsed();
+  }
+
+  // An inquiry already names its buyer, so the form's buyer is ignored.
+  const buyerResolution = inquiry
+    ? ({ ok: true, buyerId: inquiry.buyerId } as const)
+    : await resolveBuyerForOrder(body, user, demoStore);
 
   if (!buyerResolution.ok && user.realm === "real") {
     return Response.json(
@@ -155,7 +193,19 @@ export async function POST(request: Request) {
     now,
   );
 
-  await demoStore.createOrder(order);
+  if (inquiry && !(await claimInquiryForOrder(inquiry.id, order.id, user))) {
+    return inquiryAlreadyUsed();
+  }
+
+  try {
+    await demoStore.createOrder(order);
+  } catch (error) {
+    if (inquiry) {
+      await releaseInquiryClaim(inquiry.id, order.id);
+    }
+
+    throw error;
+  }
 
   return Response.json(order, { status: 201 });
 }

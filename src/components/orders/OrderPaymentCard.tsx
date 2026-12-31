@@ -1,7 +1,8 @@
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { ActionLabel, Button, actionStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import type { Order, PaymentRecord } from "@/types";
 import {
   paymentStatuses,
@@ -30,15 +31,17 @@ export function OrderPaymentCard({
   const paymentStatus = paymentStatuses[order.status];
 
   return (
-    <Card tone="dark" className="space-y-3 p-6">
+    <Card className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-ink-900">Payment</h2>
+        <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">Payment</h2>
         <Badge
           variant={
             orderPayment
               ? orderPayment.status === "failed"
                 ? "danger"
-                : "warning"
+                : orderPayment.status === "succeeded"
+                  ? "success"
+                  : "warning"
               : paymentStatus.variant
           }
         >
@@ -47,42 +50,34 @@ export function OrderPaymentCard({
             : paymentStatus.label}
         </Badge>
       </div>
-      <p className="text-sm leading-6 text-ink-600">
-        {orderPayment
-          ? `Payment status: ${paymentStatusLabels[orderPayment.status] ?? orderPayment.status}.`
-          : paymentStatus.detail}
+      <p className="text-base leading-6 text-ink-600">
+        {paymentStatus.detail}
       </p>
       {paymentsError ? (
-        <div
-          className="space-y-2 rounded-xl border border-danger-600/30 bg-danger-50 px-3 py-2"
-          role="alert"
-        >
-          <p className="text-xs font-medium text-danger-700">
-            {paymentsError}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onPaymentsRetry}
-          >
-            Try again
-          </Button>
-        </div>
+        <ErrorPanel
+          title={paymentsError}
+          headingLevel="p"
+          actions={
+            <Button variant="outline" size="lg" onClick={onPaymentsRetry}>
+              Try again
+            </Button>
+          }
+        />
       ) : null}
       {fundError ? <Alert variant="error">{fundError}</Alert> : null}
       {canFund ? (
-        <Button
-          variant="primary"
-          size="sm"
-          showArrow
-          arrowBg="white"
+        <button
+          type="button"
           onClick={onFund}
           disabled={fundSubmitting}
+          className={actionStyles("w-full")}
         >
-          {fundSubmitting ? "Creating checkout…" : "Fund order"}
-        </Button>
+          <ActionLabel>
+            {fundSubmitting ? "Creating checkout…" : "Fund order"}
+          </ActionLabel>
+        </button>
       ) : null}
-      <p className="rounded-xl border border-warning-600/30 bg-warning-50 px-3 py-2 text-xs font-medium text-warning-700">
+      <p className="text-sm leading-6 text-ink-600">
         Simulated payment, no real money.
       </p>
     </Card>

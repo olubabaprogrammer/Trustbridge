@@ -1,72 +1,35 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/Badge";
 import { Button, buttonStyles } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
+import { NoticePage } from "@/components/ui/NoticePage";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { PageSkeleton } from "@/components/ui/Skeleton";
+
+const backToOrders = (
+  <Link href="/orders" className={buttonStyles({ size: "lg" })}>
+    Back to orders
+  </Link>
+);
 
 export function OrderDetailLoading() {
-  return (
-    <PageContainer width="narrow">
-      <Card className="text-sm text-ink-700" role="status">
-        Loading order from the API…
-      </Card>
-    </PageContainer>
-  );
+  return <PageSkeleton label="Loading order…" />;
 }
 
 export function OrderDetailNotFound() {
   return (
-    <PageContainer width="narrow">
-      <Card className="space-y-4">
-        <Badge variant="danger">404</Badge>
-        <div className="space-y-2">
-          <h1 className="text-xl font-semibold text-ink-900">
-            Order not found
-          </h1>
-          <p className="text-sm leading-6 text-ink-700">
-            That order does not exist in the demo data. Check the link or
-            return to the order list.
-          </p>
-        </div>
-        <Link
-          href="/orders"
-          className={buttonStyles({ variant: "outline", size: "sm" })}
-        >
-          Back to orders
-        </Link>
-      </Card>
-    </PageContainer>
+    <NoticePage title="Order not found" actions={backToOrders}>
+      There is no order at this address. Check the link, or find the order in
+      your list.
+    </NoticePage>
   );
 }
 
 export function OrderDetailForbidden() {
   return (
-    <PageContainer width="narrow">
-      <Card className="space-y-4">
-        <Badge variant="danger">403</Badge>
-        <div className="space-y-2">
-          <h1 className="text-xl font-semibold text-ink-900">
-            Not allowed
-          </h1>
-          <p className="text-sm leading-6 text-ink-700">
-            This order belongs to another buyer or seller, so your demo role
-            cannot view it. Switch demo users if you want to explore a
-            different role.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href="/login"
-            className={buttonStyles({ variant: "outline", size: "sm" })}
-          >
-            Switch user
-          </Link>
-          <Link href="/orders" className={buttonStyles({ size: "sm" })}>
-            Back to orders
-          </Link>
-        </div>
-      </Card>
-    </PageContainer>
+    <NoticePage title="This order is private" actions={backToOrders}>
+      It belongs to another buyer and seller, so you cannot open it from this
+      account.
+    </NoticePage>
   );
 }
 
@@ -79,17 +42,17 @@ export function OrderDetailError({
 }) {
   return (
     <PageContainer width="narrow">
-      <Card className="space-y-3 border-danger-600/30">
-        <div>
-          <h1 className="text-xl font-semibold text-ink-900">
-            Could not load this order
-          </h1>
-          <p className="mt-1 text-sm text-ink-700">{errorMessage}</p>
-        </div>
-        <Button variant="outline" onClick={onRetry}>
-          Try again
-        </Button>
-      </Card>
+      <ErrorPanel
+        title="Could not load this order"
+        headingLevel="h1"
+        actions={
+          <Button variant="outline" size="lg" onClick={onRetry}>
+            Try again
+          </Button>
+        }
+      >
+        {errorMessage}
+      </ErrorPanel>
     </PageContainer>
   );
 }

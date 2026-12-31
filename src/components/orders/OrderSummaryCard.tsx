@@ -1,5 +1,6 @@
 import { Card } from "@/components/ui/Card";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { MoneyFigure } from "@/components/ui/MoneyFigure";
+import { formatDate } from "@/lib/format";
 import type { Order } from "@/types";
 import { getDeadline } from "@/components/orders/orderDetailHelpers";
 
@@ -13,43 +14,38 @@ export function OrderSummaryCard({
   sellerName: string;
 }) {
   const deadline = getDeadline(order);
+  const facts = [
+    { label: "Buyer", value: buyerName },
+    { label: "Seller", value: sellerName },
+    { label: "Quantity", value: order.quantity },
+    {
+      label: "Deadline",
+      value: deadline ? formatDate(deadline) : "No milestones yet",
+    },
+  ];
 
   return (
-    <Card tone="inner" className="p-5 sm:p-6 space-y-4 bg-inner-card border border-line-pale rounded-2xl">
-      <div className="space-y-0.5">
-        <span className="text-xs text-ink-600 block">SPECIFICATIONS</span>
-        <h2 className="text-base font-mono font-bold text-ink-900 uppercase">Summary</h2>
-      </div>
-      <dl className="grid gap-3 sm:grid-cols-2 text-xs font-mono">
-        <div>
-          <dt className="text-[10px] uppercase font-bold text-ink-600">Buyer</dt>
-          <dd className="mt-0.5 text-sm font-bold text-ink-900">
-            {buyerName}
+    <Card tone="open">
+      <h2 className="sr-only">Summary</h2>
+      <dl className="flex flex-wrap items-end gap-x-16 gap-y-8">
+        <div className="flex flex-col-reverse gap-2">
+          <dt className="text-base text-ink-600">Order total</dt>
+          <dd className="text-5xl leading-none text-ink-900 lg:text-[64px]">
+            <MoneyFigure
+              amountKobo={order.totalAmountKobo}
+              currency={order.currency}
+            />
           </dd>
         </div>
-        <div>
-          <dt className="text-[10px] uppercase font-bold text-ink-600">Seller</dt>
-          <dd className="mt-0.5 text-sm font-bold text-ink-900">
-            {sellerName}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-[10px] uppercase font-bold text-ink-600">Total</dt>
-          <dd className="mt-0.5 text-sm font-bold text-ink-900">
-            {formatCurrency(order.totalAmountKobo, order.currency)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-[10px] uppercase font-bold text-ink-600">Quantity</dt>
-          <dd className="mt-0.5 text-sm font-bold text-ink-900">
-            {order.quantity}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-[10px] uppercase font-bold text-ink-600">Deadline</dt>
-          <dd className="mt-0.5 text-xs font-bold text-ink-900">
-            {deadline ? formatDate(deadline) : "No milestones yet"}
-          </dd>
+        <div className="grid min-w-0 flex-1 basis-80 grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
+          {facts.map((fact) => (
+            <div key={fact.label} className="min-w-0">
+              <dt className="text-sm text-ink-600">{fact.label}</dt>
+              <dd className="mt-0.5 text-base font-medium text-ink-900 [overflow-wrap:anywhere]">
+                {fact.value}
+              </dd>
+            </div>
+          ))}
         </div>
       </dl>
     </Card>

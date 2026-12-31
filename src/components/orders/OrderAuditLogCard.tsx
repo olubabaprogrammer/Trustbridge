@@ -17,12 +17,12 @@ export function OrderAuditLogCard({
   userNames: Map<string, string>;
 }) {
   return (
-    <Card tone="dark" className="space-y-4 p-6">
+    <Card tone="open" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-ink-900">
+        <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
           Audit log
         </h2>
-        <Badge variant="neutral">{auditLog.length} entries</Badge>
+        <Badge variant="neutral">{auditLog.length} {auditLog.length === 1 ? "entry" : "entries"}</Badge>
       </div>
 
       {auditLog.length === 0 ? (
@@ -36,14 +36,14 @@ export function OrderAuditLogCard({
                 className="absolute top-1.5 -left-[1.6rem] h-2.5 w-2.5 rounded-full border-2 border-surface bg-brand-600"
               />
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-medium text-ink-900">
+                <p className="text-base font-medium text-ink-900">
                   {entry.description}
                 </p>
                 <Badge variant="neutral">
                   {roleLabels[entry.actorRole]}
                 </Badge>
               </div>
-              <p className="mt-1 text-xs text-ink-600">
+              <p className="mt-1 text-sm text-ink-600">
                 {userNames.get(entry.actorId) ?? entry.actorId} ·{" "}
                 {formatDateTime(entry.createdAt)}
                 {entry.milestoneId

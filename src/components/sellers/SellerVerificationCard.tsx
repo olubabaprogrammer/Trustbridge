@@ -1,5 +1,4 @@
 import { Badge } from "@/components/ui/Badge";
-import { Card } from "@/components/ui/Card";
 import { formatDate } from "@/lib/format";
 import type { PublicVerificationCheck } from "@/types/sellers";
 
@@ -17,46 +16,42 @@ export function SellerVerificationCard({
   checks,
 }: SellerVerificationCardProps) {
   return (
-    <Card tone="dark" className="p-5 sm:p-6 space-y-4 bg-surface-card border border-line rounded-2xl">
+    <section className="space-y-4">
       <div className="space-y-1">
-        <span className="text-xs text-ink-600 block">02 · TRUST</span>
-        <h2 className="text-lg font-mono font-bold text-ink-900 uppercase">
+        <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
           Verification checks
         </h2>
-        <p className="text-xs font-mono text-ink-600">
+        <p className="text-pretty text-base leading-6 text-ink-600">
           Simulated demo checks, not a real identity or business verification.
         </p>
       </div>
 
-      <ul className="space-y-2">
+      <ul className="divide-y divide-line border-t border-line">
         {checks.map((check) => {
           const passed = check.status === "demo_verified";
 
           return (
-            <li
-              key={check.name}
-              className="rounded-xl border border-line bg-surface-50 p-3.5 space-y-1"
-            >
+            <li key={check.name} className="space-y-1 py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-mono font-bold text-ink-900 uppercase">
+                <p className="text-lg font-medium tracking-[-0.02em] text-ink-900">
                   {checkLabels[check.name]}
                 </p>
                 <Badge variant={passed ? "success" : "neutral"}>
                   {passed ? "Demo verified" : "Unverified"}
                 </Badge>
               </div>
-              <p className="text-[11px] font-mono text-ink-600">
+              <p className="text-sm text-ink-700">
                 {check.checkedAt
                   ? `Checked ${formatDate(check.checkedAt)}`
                   : "Not checked in this demo"}
               </p>
-              <p className="pt-1 text-xs font-mono leading-relaxed text-ink-600">
+              <p className="text-pretty text-sm leading-5 text-ink-600">
                 {check.explanation}
               </p>
             </li>
           );
         })}
       </ul>
-    </Card>
+    </section>
   );
 }

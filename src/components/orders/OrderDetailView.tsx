@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { ApiError } from "@/api/client";
 import { getOrderDisputes } from "@/api/disputes";
 import { applyOrderAction, getEvidenceByOrderId, getOrder } from "@/api/orders";
@@ -18,6 +18,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { buttonStyles } from "@/components/ui/Button";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { OrderStatusBadge } from "@/components/ui/OrderStatusBadge";
 import { OrderStatusTimeline } from "@/components/orders/OrderStatusTimeline";
 import { OrderAvailableActionsCard } from "@/components/orders/OrderAvailableActionsCard";
@@ -47,7 +48,7 @@ import type {
   OrderEventType,
   OrderPaymentLedger,
   PaymentRecord,
-  User,
+  PublicUser,
 } from "@/types";
 
 const disputeEventTypes = new Set<OrderEventType>([
@@ -73,7 +74,7 @@ function OrderDetailContent({ id }: { id: string }) {
   const router = useRouter();
   const { user } = useCurrentUser();
   const [order, setOrder] = useState<Order | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<PublicUser[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -81,6 +82,15 @@ function OrderDetailContent({ id }: { id: string }) {
     variant: "success" | "error";
     text: string;
   } | null>(null);
+  const actionMessageRef = useRef<HTMLDivElement>(null);
+
+  // The buttons sit all over a long page, so bring the result into view.
+  useEffect(() => {
+    if (actionMessage) {
+      actionMessageRef.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [actionMessage]);
+
   const [pendingActionKey, setPendingActionKey] = useState<string | null>(null);
   const [orderPayment, setOrderPayment] = useState<PaymentRecord | null>(null);
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
@@ -135,7 +145,7 @@ function OrderDetailContent({ id }: { id: string }) {
         }
 
         setErrorMessage(
-          error instanceof Error ? error.message : "Something went wrong.",
+          error instanceof ApiError ? error.message : "Check your connection and try again.",
         );
         setLoadState("error");
       });
@@ -228,7 +238,7 @@ function OrderDetailContent({ id }: { id: string }) {
 
         setDisputes([]);
         setDisputesError(
-          error instanceof Error ? error.message : "Disputes failed to load.",
+          error instanceof ApiError ? error.message : "Check your connection and try again.",
         );
       });
 
@@ -337,7 +347,7 @@ function OrderDetailContent({ id }: { id: string }) {
       router.push(`/checkout/${payment.id}`);
     } catch (error: unknown) {
       setFundError(
-        error instanceof Error ? error.message : "Could not create the checkout.",
+        error instanceof ApiError ? error.message : "Could not create the checkout. Check your connection and try again.",
       );
     } finally {
       setFundSubmitting(false);
@@ -475,7 +485,12 @@ function OrderDetailContent({ id }: { id: string }) {
   const availableEvents = getAvailableEvents(order, {
     id: user.id,
     role: user.role,
-  }).filter((event) => !disputeEventTypes.has(event.type));
+  }).filter(
+    (event) =>
+      !disputeEventTypes.has(event.type) &&
+      // Funding has its own button in the payment card.
+      event.type !== "fund_order",
+  );
   const canEdit =
     user.role === "seller" &&
     order.sellerId === user.id &&
@@ -491,34 +506,23 @@ function OrderDetailContent({ id }: { id: string }) {
     order.status === "in_progress";
 
   return (
-    <PageContainer className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <Link
-            href="/orders"
-            className="text-sm font-medium text-brand-700 hover:text-brand-800"
-          >
-            Back to orders
-          </Link>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
-              {order.title}
-            </h1>
+    <PageContainer className="space-y-10 lg:space-y-14">
+      <PageHeader
+        title={order.title}
+        back={{ href: "/orders", label: "Back to orders" }}
+        status={
+          <>
             <OrderStatusBadge status={order.status} />
-          </div>
-          <p className="font-mono text-xs font-medium text-ink-600">
-            {order.reference}
-          </p>
-          <p className="max-w-2xl text-sm leading-6 text-ink-700">
-            {order.description}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="warning">Simulated payment, no real money</Badge>
+            <Badge variant="warning">Simulated payment, no real money</Badge>
+            <span className="text-sm text-ink-600">{order.reference}</span>
+          </>
+        }
+        actions={
+          <>
           {user.role === "buyer" ? (
             <Link
               href={`/sellers/${order.businessId}`}
-              className={buttonStyles({ variant: "outline", size: "sm" })}
+              className={buttonStyles({ variant: "outline", size: "lg" })}
             >
               View seller profile
             </Link>
@@ -526,7 +530,7 @@ function OrderDetailContent({ id }: { id: string }) {
           {user.role === "seller" && order.sellerId === user.id ? (
             <Link
               href="/seller/track-record"
-              className={buttonStyles({ variant: "outline", size: "sm" })}
+              className={buttonStyles({ variant: "outline", size: "lg" })}
             >
               My track record
             </Link>
@@ -534,7 +538,7 @@ function OrderDetailContent({ id }: { id: string }) {
           {user.role === "reviewer" ? (
             <Link
               href={`/reviewer/sellers/${order.sellerId}/track-record`}
-              className={buttonStyles({ variant: "outline", size: "sm" })}
+              className={buttonStyles({ variant: "outline", size: "lg" })}
             >
               Seller track record
             </Link>
@@ -542,20 +546,48 @@ function OrderDetailContent({ id }: { id: string }) {
           {canEdit ? (
             <Link
               href={`/orders/${order.id}/edit`}
-              className={buttonStyles({ variant: "outline", size: "sm" })}
+              className={buttonStyles({ variant: "outline", size: "lg" })}
             >
               Edit agreement
             </Link>
           ) : null}
-        </div>
-      </div>
+          </>
+        }
+      >
+        <p>{order.description}</p>
+      </PageHeader>
 
       {actionMessage ? (
-        <Alert variant={actionMessage.variant}>{actionMessage.text}</Alert>
+        <div ref={actionMessageRef} className="scroll-mt-24">
+          <Alert variant={actionMessage.variant}>{actionMessage.text}</Alert>
+        </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-6">
+      <div className="grid grid-cols-1 gap-x-16 gap-y-12 lg:items-start lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        {/* First in the DOM so payment and actions lead on phones. */}
+        <div className="min-w-0 space-y-6 lg:col-start-2 lg:row-start-1">
+          <OrderPaymentCard
+            order={order}
+            orderPayment={orderPayment}
+            paymentsError={paymentsError}
+            fundError={fundError}
+            canFund={canFund}
+            fundSubmitting={fundSubmitting}
+            onPaymentsRetry={handlePaymentsRetry}
+            onFund={handleFund}
+          />
+
+          <OrderAvailableActionsCard
+            order={order}
+            availableEvents={availableEvents}
+            pendingActionKey={pendingActionKey}
+            handleAction={handleAction}
+            handleRequestChanges={handleRequestChanges}
+            handleSubmitMilestone={handleSubmitMilestone}
+          />
+        </div>
+
+        <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
           <OrderSummaryCard
             order={order}
             buyerName={buyerName}
@@ -590,25 +622,6 @@ function OrderDetailContent({ id }: { id: string }) {
             handleSubmitMilestone={handleSubmitMilestone}
           />
 
-          <OrderAuditLogCard
-            order={order}
-            auditLog={auditLog}
-            userNames={userNames}
-          />
-        </div>
-
-        <div className="min-w-0 space-y-6">
-          <OrderPaymentCard
-            order={order}
-            orderPayment={orderPayment}
-            paymentsError={paymentsError}
-            fundError={fundError}
-            canFund={canFund}
-            fundSubmitting={fundSubmitting}
-            onPaymentsRetry={handlePaymentsRetry}
-            onFund={handleFund}
-          />
-
           <OrderLedgerCard
             order={order}
             ledger={ledger}
@@ -616,14 +629,10 @@ function OrderDetailContent({ id }: { id: string }) {
             onPaymentsRetry={handlePaymentsRetry}
           />
 
-          <OrderAvailableActionsCard
+          <OrderAuditLogCard
             order={order}
-            user={user}
-            availableEvents={availableEvents}
-            pendingActionKey={pendingActionKey}
-            handleAction={handleAction}
-            handleRequestChanges={handleRequestChanges}
-            handleSubmitMilestone={handleSubmitMilestone}
+            auditLog={auditLog}
+            userNames={userNames}
           />
         </div>
       </div>

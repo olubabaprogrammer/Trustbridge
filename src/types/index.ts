@@ -24,8 +24,8 @@ export type Inquiry = {
   updatedAt: string;
   messages?: InquiryMessage[];
   business?: Business;
-  buyer?: User;
-  seller?: User;
+  buyer?: Pick<User, "id" | "fullName">;
+  seller?: Pick<User, "id" | "fullName">;
 };
 
 export type UserRole = "buyer" | "seller" | "reviewer";
@@ -41,6 +41,9 @@ export type User = {
   realm: Realm;
   createdAt: string;
 };
+
+/** What other people may see about a user. */
+export type PublicUser = Pick<User, "id" | "fullName" | "role">;
 
 export type BusinessCategory = "fashion";
 

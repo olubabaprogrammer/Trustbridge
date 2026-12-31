@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ApiError } from "@/api/client";
 import { demoLogin, resetDemo } from "@/api/auth";
-import { getUsers } from "@/api/users";
+import { getDemoUsers } from "@/api/users";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
+import { Alert } from "@/components/ui/Alert";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Button, buttonStyles } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { DisplayTitle, TitleAccent } from "@/components/ui/DisplayTitle";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
+import { Modal } from "@/components/ui/Modal";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { OpenRowsSkeleton } from "@/components/ui/Skeleton";
 import type { User, UserRole } from "@/types";
 
 const roleOrder: UserRole[] = ["buyer", "seller", "reviewer"];
@@ -26,17 +31,17 @@ const roleVariants: Record<UserRole, BadgeVariant> = {
   reviewer: "warning",
 };
 
-const roleDescriptions: Record<UserRole, string> = {
-  buyer: "Sees the orders where they are the buyer.",
-  seller: "Sees the orders where they are the seller.",
-  reviewer: "Sees all orders and the disputes workspace.",
+const roleNotes: Record<UserRole, string> = {
+  buyer: "Request quotes, fund orders and approve milestones.",
+  seller: "Create agreements, submit work and build a track record.",
+  reviewer: "Read both sides of a dispute and make the final decision.",
 };
 
 type LoadState = "loading" | "ready" | "error";
 
 export default function DemoLoginPage() {
   const router = useRouter();
-  const { user, status, refresh } = useCurrentUser();
+  const { user, refresh } = useCurrentUser();
   const [users, setUsers] = useState<User[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -44,12 +49,16 @@ export default function DemoLoginPage() {
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [resetState, setResetState] = useState<"idle" | "working">("idle");
-  const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const [resetMessage, setResetMessage] = useState<{
+    variant: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [confirmingReset, setConfirmingReset] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
-    getUsers()
+    getDemoUsers()
       .then((data) => {
         if (cancelled) return;
         setUsers(data);
@@ -58,7 +67,7 @@ export default function DemoLoginPage() {
       .catch((error: unknown) => {
         if (cancelled) return;
         setErrorMessage(
-          error instanceof Error ? error.message : "Something went wrong.",
+          error instanceof ApiError ? error.message : "Check your connection and try again.",
         );
         setLoadState("error");
       });
@@ -78,7 +87,7 @@ export default function DemoLoginPage() {
       router.push("/dashboard");
     } catch (error: unknown) {
       setActionError(
-        error instanceof Error ? error.message : "Could not switch demo user.",
+        error instanceof ApiError ? error.message : "Could not switch demo user. Check your connection and try again.",
       );
       setSubmittingId(null);
     }
@@ -91,126 +100,93 @@ export default function DemoLoginPage() {
   }
 
   async function handleReset() {
-    if (!window.confirm("Reset all demo data? Real accounts are not affected.")) {
-      return;
-    }
-
     setResetState("working");
     setResetMessage(null);
 
     try {
       await resetDemo();
-      setResetMessage("Demo data was reset. Real accounts were not touched.");
+      setResetMessage({
+        variant: "success",
+        text: "Demo data was reset. Real accounts were not touched.",
+      });
       setReloadToken((token) => token + 1);
     } catch (error: unknown) {
-      setResetMessage(
-        error instanceof Error ? error.message : "Could not reset demo data.",
-      );
+      setResetMessage({
+        variant: "error",
+        text:
+          error instanceof ApiError ? error.message : "Could not reset demo data. Check your connection and try again.",
+      });
     } finally {
       setResetState("idle");
     }
   }
 
   return (
-    <PageContainer className="space-y-6 pt-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
-        <div className="space-y-1">
-          <p className="text-xs font-mono font-medium text-brand-700 uppercase tracking-wider">
-            Demo workspace
-          </p>
-          <h1 className="text-3xl font-mono font-bold tracking-tight text-ink-900 uppercase">
-            Choose a demo account
-          </h1>
-          <p className="text-xs sm:text-sm font-mono leading-relaxed text-ink-600">
-            Pick a buyer, seller or reviewer to explore TrustBridge.
-          </p>
-        </div>
+    <PageContainer className="space-y-10 lg:space-y-14">
+      <header>
+        <DisplayTitle>
+          Choose a <TitleAccent>demo account</TitleAccent>
+        </DisplayTitle>
+        <p className="mt-3 max-w-xl text-pretty text-base leading-6 text-ink-600 lg:mt-5 lg:text-lg lg:leading-7">
+          Each role sees different orders and actions. All payments are
+          simulated.
+        </p>
+      </header>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/login"
-            className={buttonStyles({ variant: "outline", size: "sm" })}
-          >
-            Real login
-          </Link>
-          <Badge variant="warning">Demo login only</Badge>
-        </div>
-      </div>
-
-      {status === "loading" ? (
-        <Card tone="dark" className="p-4 text-xs font-mono text-ink-600" role="status">
-          Checking the current demo session…
-        </Card>
-      ) : null}
-
-      {user ? (
-        <Card tone="inner" className="p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border border-line-pale rounded-2xl">
-          <div>
-            <p className="text-sm font-mono font-bold text-ink-900">
+            {user ? (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[28px] bg-surface-card p-5 sm:px-7">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-base text-ink-900">
               Signed in as {user.fullName}
-            </p>
-            <p className="mt-0.5 text-xs font-mono text-ink-700">
-              Role: {roleLabels[user.role]}. Pick another account below to switch.
-            </p>
+            </span>
+            <Badge variant={roleVariants[user.role]}>
+              {roleLabels[user.role]}
+            </Badge>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/orders"
-              className={buttonStyles({ variant: "white", size: "sm" })}
-            >
-              Go to orders
+            <Link href="/dashboard" className={buttonStyles({ size: "lg" })}>
+              Go to dashboard
             </Link>
             {user.realm === "demo" ? (
               <Button
                 variant="outline"
-                size="sm"
-                className="bg-surface text-ink-900 border-line"
+                size="lg"
                 disabled={resetState === "working"}
-                onClick={() => {
-                  void handleReset();
-                }}
+                onClick={() => setConfirmingReset(true)}
               >
                 {resetState === "working" ? "Resetting…" : "Reset demo data"}
               </Button>
             ) : null}
           </div>
-        </Card>
+        </div>
       ) : null}
 
       {resetMessage ? (
-        <Card tone="dark" className="p-4 border-accent-orange/30 text-xs font-mono text-brand-700" role="status">
-          {resetMessage}
-        </Card>
+        <Alert variant={resetMessage.variant}>{resetMessage.text}</Alert>
       ) : null}
 
-      {actionError ? (
-        <Card tone="dark" className="p-4 border-danger-600/30 text-xs font-mono text-danger-600" role="alert">
-          {actionError}
-        </Card>
-      ) : null}
+      {actionError ? <Alert variant="error">{actionError}</Alert> : null}
 
       {loadState === "loading" ? (
-        <Card tone="dark" className="p-6 text-xs font-mono text-ink-600" role="status">
-          Loading demo accounts…
-        </Card>
+        <OpenRowsSkeleton label="Loading demo accounts…" rows={5} />
       ) : null}
 
       {loadState === "error" ? (
-        <Card tone="dark" className="p-6 space-y-3 border-danger-600/30">
-          <div>
-            <h2 className="text-sm font-mono font-semibold text-ink-900">
-              Could not load demo accounts
-            </h2>
-            <p className="mt-1 text-xs font-mono text-ink-600">{errorMessage}</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={handleRetry}>
-            Try again
-          </Button>
-        </Card>
+        <ErrorPanel
+          title="Could not load demo accounts"
+          actions={
+            <Button variant="outline" size="lg" onClick={handleRetry}>
+              Try again
+            </Button>
+          }
+        >
+          {errorMessage}
+        </ErrorPanel>
       ) : null}
 
-      {loadState === "ready"
-        ? roleOrder.map((role) => {
+      {loadState === "ready" ? (
+        <div className="space-y-12 lg:space-y-16">
+          {roleOrder.map((role) => {
             const roleUsers = users.filter((item) => item.role === role);
 
             if (roleUsers.length === 0) {
@@ -218,77 +194,89 @@ export default function DemoLoginPage() {
             }
 
             return (
-              <section key={role} className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-mono font-semibold text-ink-900">
-                    {roleLabels[role]} accounts
+              <section
+                key={role}
+                className="grid gap-x-16 gap-y-4 border-t border-line pt-6 lg:grid-cols-12"
+              >
+                <div className="lg:col-span-4">
+                  <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
+                    {roleLabels[role]}
                   </h2>
-                  <Badge variant={roleVariants[role]}>
-                    {roleUsers.length}
-                  </Badge>
+                  <p className="mt-1 max-w-xs text-pretty text-base leading-6 text-ink-600">
+                    {roleNotes[role]}
+                  </p>
                 </div>
 
-                <div className="grid gap-2 sm:gap-3 md:grid-cols-2">
+                <ul className="divide-y divide-line lg:col-span-8">
                   {roleUsers.map((demoUser) => {
                     const isCurrent = user?.id === demoUser.id;
                     const isSubmitting = submittingId === demoUser.id;
 
                     return (
-                      <Card
+                      <li
                         key={demoUser.id}
-                        tone="dark"
-                        className="p-5 flex flex-col justify-between gap-4 bg-surface-card border border-line rounded-2xl"
+                        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 first:pt-0"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="space-y-1">
-                            <h3 className="text-base font-mono font-bold text-ink-900">
-                              {demoUser.fullName}
-                            </h3>
-                            <p className="break-all text-xs font-mono text-ink-600">
-                              {demoUser.email}
-                            </p>
-                          </div>
-                          <Badge variant={roleVariants[demoUser.role]}>
-                            {roleLabels[demoUser.role]}
-                          </Badge>
+                        <div className="min-w-0">
+                          <p className="text-lg font-medium tracking-[-0.02em] text-ink-900">
+                            {demoUser.fullName}
+                          </p>
+                          <p className="text-sm text-ink-600 [overflow-wrap:anywhere]">
+                            {demoUser.email}
+                          </p>
                         </div>
 
-                        <p className="text-xs font-mono text-ink-600 leading-relaxed">
-                          {roleDescriptions[demoUser.role]}
-                        </p>
-
-                        <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
-                          {isCurrent ? (
-                            <Badge variant="brand">Current demo user</Badge>
-                          ) : (
-                            <span className="text-[11px] font-mono text-ink-600">
-                              No password required
-                            </span>
-                          )}
-                          <Button
-                            size="sm"
-                            variant={isCurrent ? "outline" : "white"}
-                            aria-label={`Use ${demoUser.fullName} demo account`}
-                            disabled={isCurrent || submittingId !== null}
-                            onClick={() => {
-                              void handleSelect(demoUser.id);
-                            }}
-                          >
-                            {isSubmitting
-                              ? "Switching…"
-                              : isCurrent
+                        <Button
+                          variant={isCurrent ? "secondary" : "outline"}
+                          size="lg"
+                          aria-label={`Use ${demoUser.fullName} demo account`}
+                          disabled={isCurrent || submittingId !== null}
+                          onClick={() => {
+                            void handleSelect(demoUser.id);
+                          }}
+                        >
+                          {isSubmitting
+                            ? "Switching…"
+                            : isCurrent
                               ? "Current user"
                               : "Use this account"}
-                          </Button>
-                        </div>
-                      </Card>
+                        </Button>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               </section>
             );
-          })
-        : null}
+          })}
+        </div>
+      ) : null}
+
+      {confirmingReset ? (
+        <Modal
+          isOpen
+          onClose={() => setConfirmingReset(false)}
+          title="Reset all demo data?"
+        >
+          <p className="text-base leading-6 text-ink-600">
+            Demo orders, inquiries and disputes go back to how they started.
+            Real accounts are not affected.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <Button variant="outline" onClick={() => setConfirmingReset(false)}>
+              Keep my changes
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setConfirmingReset(false);
+                void handleReset();
+              }}
+            >
+              Yes, reset demo
+            </Button>
+          </div>
+        </Modal>
+      ) : null}
     </PageContainer>
   );
 }

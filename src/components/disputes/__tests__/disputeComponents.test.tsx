@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisputeCard } from "@/components/orders/DisputeCard";
@@ -80,6 +81,15 @@ function makeDispute(overrides: Partial<Dispute> = {}): Dispute {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+
+  // jsdom may not implement the modal dialog methods.
+  const proto = HTMLDialogElement.prototype;
+  proto.showModal = function showModal() {
+    this.setAttribute("open", "");
+  };
+  proto.close = function close() {
+    this.removeAttribute("open");
+  };
 });
 
 afterEach(async () => {
@@ -169,6 +179,16 @@ describe("DisputeDecisionForm", () => {
       target: { value: "Both sides share responsibility." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save final decision" }));
+
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("₦40,000")).toBeTruthy();
+    expect(dialog.getByText("₦20,000")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Go back" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(disputeApi.decideDispute).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save final decision" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, save decision" }));
 
     await waitFor(() => {
       expect(disputeApi.decideDispute).toHaveBeenCalledWith("dis_test", {

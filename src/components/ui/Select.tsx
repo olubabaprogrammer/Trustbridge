@@ -1,4 +1,4 @@
-import type { SelectHTMLAttributes } from "react";
+import { useId, type SelectHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 import {
   controlClasses,
@@ -18,34 +18,53 @@ export function Select({
   hint,
   error,
   className,
-  id,
+  id: givenId,
   children,
   ...props
 }: SelectProps) {
-  const hintId = id ? `${id}-hint` : undefined;
-  const errorId = id ? `${id}-error` : undefined;
+  const ownId = useId();
+  const id = givenId ?? ownId;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
   const describedBy =
-    [hint && hintId ? hintId : null, error && errorId ? errorId : null]
+    [hint ? hintId : null, error ? errorId : null]
       .filter(Boolean)
       .join(" ") || undefined;
 
   return (
-    <label>
-      {label ? <span className={labelClasses}>{label}</span> : null}
-      <select
-        {...props}
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        className={cn(
-          controlClasses,
-          error &&
-            "border-danger-600 focus:border-danger-600 focus:ring-danger-500/30",
-          className,
-        )}
-      >
-        {children}
-      </select>
+    <div>
+      {label ? (
+        <label htmlFor={id} className={labelClasses}>
+          {label}
+        </label>
+      ) : null}
+      <span className="relative block">
+        <select
+          {...props}
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className={cn(
+            controlClasses,
+            "appearance-none truncate pr-11!",
+            className,
+          )}
+        >
+          {children}
+        </select>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-700"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3.5 6l4.5 4.5L12.5 6" />
+        </svg>
+      </span>
       {hint ? (
         <span id={hintId} className={hintClasses}>
           {hint}
@@ -57,6 +76,6 @@ export function Select({
           <span>{error}</span>
         </span>
       ) : null}
-    </label>
+    </div>
   );
 }

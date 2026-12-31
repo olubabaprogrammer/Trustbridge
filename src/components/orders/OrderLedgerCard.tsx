@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import type { Order, OrderPaymentLedger } from "@/types";
 import {
@@ -20,62 +21,56 @@ export function OrderLedgerCard({
   onPaymentsRetry: () => void;
 }) {
   return (
-    <Card tone="inner" className="space-y-4 p-6">
+    <Card tone="open" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-ink-900">
+        <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
           Payment ledger
         </h2>
         <Badge variant="warning">Simulated</Badge>
       </div>
 
       {ledgerError ? (
-        <div
-          className="space-y-2 rounded-xl border border-danger-600/30 bg-danger-50 px-3 py-2"
-          role="alert"
-        >
-          <p className="text-xs font-medium text-danger-700">
-            {ledgerError}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onPaymentsRetry}
-          >
-            Try again
-          </Button>
-        </div>
+        <ErrorPanel
+          title={ledgerError}
+          headingLevel="p"
+          actions={
+            <Button variant="outline" size="lg" onClick={onPaymentsRetry}>
+              Try again
+            </Button>
+          }
+        />
       ) : null}
 
       {ledger ? (
         <>
-          <dl className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-line bg-surface p-3">
-              <dt className="text-[11px] uppercase tracking-wider text-ink-600">Held</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-ink-900">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-x-4 gap-y-5">
+            <div>
+              <dt className="text-sm text-ink-600">Held</dt>
+              <dd className="mt-0.5 text-base font-medium text-ink-900">
                 {formatCurrency(ledger.summary.heldKobo, order.currency)}
               </dd>
             </div>
-            <div className="rounded-xl border border-line bg-surface p-3">
-              <dt className="text-[11px] uppercase tracking-wider text-ink-600">Released</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-ink-900">
+            <div>
+              <dt className="text-sm text-ink-600">Released</dt>
+              <dd className="mt-0.5 text-base font-medium text-ink-900">
                 {formatCurrency(
                   ledger.summary.releasedKobo,
                   order.currency,
                 )}
               </dd>
             </div>
-            <div className="rounded-xl border border-line bg-surface p-3">
-              <dt className="text-[11px] uppercase tracking-wider text-ink-600">Refunded</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-ink-900">
+            <div>
+              <dt className="text-sm text-ink-600">Refunded</dt>
+              <dd className="mt-0.5 text-base font-medium text-ink-900">
                 {formatCurrency(
                   ledger.summary.refundedKobo,
                   order.currency,
                 )}
               </dd>
             </div>
-            <div className="rounded-xl border border-line bg-surface p-3">
-              <dt className="text-[11px] uppercase tracking-wider text-ink-600">Funded</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-ink-900">
+            <div>
+              <dt className="text-sm text-ink-600">Funded</dt>
+              <dd className="mt-0.5 text-base font-medium text-ink-900">
                 {formatCurrency(ledger.summary.fundedKobo, order.currency)}
               </dd>
             </div>
@@ -86,14 +81,14 @@ export function OrderLedgerCard({
               No ledger entries yet. Funding will add the first entry.
             </p>
           ) : (
-            <div className="min-w-0 overflow-x-auto">
-              <table className="w-full min-w-[28rem] text-left text-sm">
+            <div>
+              <table className="w-full text-left text-sm sm:text-base">
                 <thead>
-                  <tr className="border-b border-line text-xs uppercase tracking-wider text-ink-600">
-                    <th className="pb-2 pr-3 font-medium">Date</th>
-                    <th className="pb-2 pr-3 font-medium">Type</th>
-                    <th className="pb-2 pr-3 font-medium">Milestone</th>
-                    <th className="pb-2 text-right font-medium">
+                  <tr className="border-b border-line text-sm text-ink-600">
+                    <th scope="col" className="pb-2 pr-3 font-medium">Date</th>
+                    <th scope="col" className="pb-2 pr-3 font-medium">Type</th>
+                    <th scope="col" className="pb-2 pr-3 font-medium">Milestone</th>
+                    <th scope="col" className="pb-2 text-right font-medium">
                       Amount
                     </th>
                   </tr>
@@ -104,19 +99,19 @@ export function OrderLedgerCard({
                       key={entry.id}
                       className="border-b border-line last:border-0"
                     >
-                      <td className="py-2 pr-3 text-xs text-ink-600">
+                      <td className="py-3.5 align-top pr-3 text-sm text-ink-600">
                         {formatDateTime(entry.createdAt)}
                       </td>
-                      <td className="py-2 pr-3 font-medium text-ink-900">
+                      <td className="py-3.5 align-top pr-3 font-medium text-ink-900">
                         {ledgerTypeLabels[entry.type]}
                       </td>
-                      <td className="py-2 pr-3 text-ink-700">
+                      <td className="py-3.5 align-top pr-3 text-ink-700">
                         {entry.milestoneId
                           ? getMilestoneTitle(order, entry.milestoneId) ??
                             entry.milestoneId
                           : "Order balance"}
                       </td>
-                      <td className="py-2 text-right font-medium text-ink-900">
+                      <td className="py-3.5 align-top text-right font-medium text-ink-900 tabular-nums">
                         {formatCurrency(
                           entry.amountKobo,
                           order.currency,
@@ -134,10 +129,6 @@ export function OrderLedgerCard({
           Loading ledger…
         </p>
       ) : null}
-
-      <p className="rounded-lg border border-warning-600/20 bg-warning-50 px-3 py-2 text-xs font-medium text-warning-700">
-        Simulated payment, no real money.
-      </p>
     </Card>
   );
 }

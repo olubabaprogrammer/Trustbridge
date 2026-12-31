@@ -1,14 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import { getPayment, simulatePayment } from "@/api/payments";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import {
+  ActionLabel,
+  Button,
+  actionStyles,
+  buttonStyles,
+} from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
+import { MoneyFigure } from "@/components/ui/MoneyFigure";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { PageSkeleton } from "@/components/ui/Skeleton";
 import type { PaymentRecord, PaymentEventStatus } from "@/types";
 
 const paymentStatusLabels: Record<string, string> = {
@@ -22,6 +32,7 @@ export function CheckoutView() {
   const router = useRouter();
   const [payment, setPayment] = useState<PaymentRecord | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const [reloadToken, setReloadToken] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
   const [message, setMessage] = useState<{ variant: "success" | "error"; text: string } | null>(null);
@@ -44,7 +55,7 @@ export function CheckoutView() {
         }
 
         setErrorMessage(
-          error instanceof Error ? error.message : "Something went wrong.",
+          error instanceof ApiError ? error.message : "Check your connection and try again.",
         );
         setLoadState("error");
       });
@@ -52,7 +63,7 @@ export function CheckoutView() {
     return () => {
       cancelled = true;
     };
-  }, [params.id]);
+  }, [params.id, reloadToken]);
 
   async function handleSimulate(status: PaymentEventStatus) {
     if (!payment) {
@@ -63,7 +74,11 @@ export function CheckoutView() {
     setMessage(null);
 
     try {
-      await simulatePayment(payment.id, status);
+      const { result } = await simulatePayment(payment.id, status);
+
+      if (result === "failed") {
+        setPayment({ ...payment, status: "failed" });
+      }
 
       setMessage({
         variant: "success",
@@ -89,88 +104,125 @@ export function CheckoutView() {
     }
   }
 
+  if (loadState === "loading") {
+    return <PageSkeleton label="Loading checkout…" />;
+  }
+
+  if (!payment) {
+    return (
+      <PageContainer width="narrow">
+        <ErrorPanel
+          title="Could not load this payment"
+          headingLevel="h1"
+          actions={
+            <>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => {
+                  setLoadState("loading");
+                  setReloadToken((token) => token + 1);
+                }}
+              >
+                Try again
+              </Button>
+              <Link
+                href="/orders"
+                className={buttonStyles({ variant: "ghost", size: "lg" })}
+              >
+                Back to orders
+              </Link>
+            </>
+          }
+        >
+          {errorMessage}
+        </ErrorPanel>
+      </PageContainer>
+    );
+  }
+
+  const paid = payment.status === "succeeded";
+
   return (
-    <PageContainer width="narrow" className="space-y-6 py-10 sm:py-16">
-      <div className="space-y-2">
-        <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-ink-600">
-          Escrow Funding
-        </p>
-        <h1 className="text-3xl tracking-tight text-ink-900 sm:text-4xl">
-          Simulated checkout
-        </h1>
-        <p className="text-sm leading-6 text-ink-600">
+    <PageContainer width="narrow" className="space-y-10 lg:space-y-14">
+      <PageHeader
+        title="Simulated checkout"
+        back={{
+          href: `/orders/${payment.orderId}`,
+          label: "Back to the order",
+        }}
+      >
+        <p>
           This page only simulates a payment provider. No real money moves.
         </p>
-      </div>
+      </PageHeader>
 
-      {loadState === "loading" ? (
-        <Card tone="dark" className="p-6 text-sm text-ink-600" role="status">
-          Loading checkout…
-        </Card>
-      ) : null}
+      <Card tone="open" className="space-y-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <dl className="flex flex-col-reverse gap-2">
+            <dt className="text-base text-ink-600">Amount to fund</dt>
+            <dd className="text-5xl leading-none text-ink-900 lg:text-[64px]">
+              <MoneyFigure
+                amountKobo={payment.amountKobo}
+                currency={payment.currency}
+              />
+            </dd>
+          </dl>
+          <Badge
+            variant={
+              paid
+                ? "success"
+                : payment.status === "failed"
+                  ? "danger"
+                  : "warning"
+            }
+          >
+            {paymentStatusLabels[payment.status] ?? payment.status}
+          </Badge>
+        </div>
 
-      {loadState === "error" ? (
-        <Card tone="dark" className="space-y-3 border-danger-600/30 p-6">
-          <Alert variant="error">{errorMessage ?? "Could not load this payment."}</Alert>
-        </Card>
-      ) : null}
+        {message ? <Alert variant={message.variant}>{message.text}</Alert> : null}
 
-      {payment ? (
-        <>
-          <Alert variant="warning">SIMULATED payment, no real money</Alert>
-          <Card tone="inner" className="space-y-4 p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-ink-900">Payment</h2>
-              <Badge variant={payment.status === "failed" ? "danger" : "warning"}>
-                {paymentStatusLabels[payment.status] ?? payment.status}
-              </Badge>
-            </div>
-            <dl className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-line bg-surface p-3">
-                <dt className="text-[11px] uppercase tracking-wider text-ink-600">Amount</dt>
-                <dd className="mt-1 text-2xl text-ink-900">
-                  {new Intl.NumberFormat("en-NG", {
-                    style: "currency",
-                    currency: payment.currency,
-                    maximumFractionDigits: 0,
-                  }).format(payment.amountKobo / 100)}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-line bg-surface p-3">
-                <dt className="text-[11px] uppercase tracking-wider text-ink-600">Status</dt>
-                <dd className="mt-1 text-sm font-semibold text-ink-900">
-                  {paymentStatusLabels[payment.status] ?? payment.status}
-                </dd>
-              </div>
-            </dl>
-            <p className="text-xs leading-5 text-ink-600">
-              The buyer can simulate a successful or failed payment. Only the server
-              decides when the order becomes funded.
+        {paid ? (
+          <div className="space-y-5">
+            <p className="text-base leading-6 text-ink-600">
+              This payment already went through, so there is nothing left to do
+              here.
             </p>
-          </Card>
-
-          <div className="flex flex-wrap gap-3">
-            <Button
-              variant="primary"
-              showArrow
-              arrowBg="white"
-              disabled={processing}
-              onClick={() => handleSimulate("succeeded")}
+            <Link
+              href={`/orders/${payment.orderId}`}
+              className={buttonStyles({ size: "lg" })}
             >
-              Simulate successful payment
-            </Button>
-            <Button
-              variant="danger"
-              disabled={processing}
-              onClick={() => handleSimulate("failed")}
-            >
-              Simulate failed payment
-            </Button>
+              View order
+            </Link>
           </div>
-
-          {message ? <Alert variant={message.variant}>{message.text}</Alert> : null}
-        </>
-      ) : null}
+        ) : (
+          <>
+            <p className="text-pretty text-base leading-6 text-ink-600">
+              Choose how the payment should end. Only the server decides when
+              the order becomes funded.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={processing}
+                onClick={() => handleSimulate("succeeded")}
+                className={actionStyles()}
+              >
+                <ActionLabel>Simulate successful payment</ActionLabel>
+              </button>
+              <Button
+                variant="outline"
+                size="lg"
+                disabled={processing}
+                onClick={() => handleSimulate("failed")}
+              >
+                Simulate failed payment
+              </Button>
+            </div>
+          </>
+        )}
+      </Card>
     </PageContainer>
   );
 }

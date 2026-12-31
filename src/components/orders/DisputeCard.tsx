@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ApiError } from "@/api/client";
 import {
   submitDisputeEvidence,
   withdrawDispute,
@@ -10,6 +11,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { Modal } from "@/components/ui/Modal";
 import { Textarea } from "@/components/ui/Textarea";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import {
@@ -45,6 +47,7 @@ export function DisputeCard({
   const [evidenceSubmitting, setEvidenceSubmitting] = useState(false);
   const [withdrawError, setWithdrawError] = useState<string | null>(null);
   const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
+  const [confirmingWithdraw, setConfirmingWithdraw] = useState(false);
 
   const isParty =
     (user.role === "buyer" && order.buyerId === user.id) ||
@@ -99,7 +102,7 @@ export function DisputeCard({
       onChanged();
     } catch (caught: unknown) {
       setEvidenceError(
-        caught instanceof Error
+        caught instanceof ApiError
           ? caught.message
           : "The evidence could not be added. Check the details and try again.",
       );
@@ -117,7 +120,7 @@ export function DisputeCard({
       onChanged();
     } catch (caught: unknown) {
       setWithdrawError(
-        caught instanceof Error
+        caught instanceof ApiError
           ? caught.message
           : "The dispute could not be withdrawn. Try again or ask a reviewer to decide it.",
       );
@@ -127,42 +130,42 @@ export function DisputeCard({
   }
 
   return (
-    <Card tone="dark" className="space-y-4 p-6">
+    <Card tone="open" className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-ink-900">Dispute</h3>
+            <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">Dispute</h2>
             <Badge variant={disputeStatusVariants[dispute.status]}>
               {disputeStatusLabels[dispute.status]}
             </Badge>
           </div>
-          <p className="mt-1 text-sm font-medium text-ink-900/90">
+          <p className="mt-1 text-base text-ink-700">
             {disputeReasonLabels[dispute.reasonCategory]}
           </p>
         </div>
-        <p className="text-xs text-ink-600">
+        <p className="text-sm text-ink-600">
           Opened by {userNames.get(dispute.raisedBy) ?? dispute.raisedBy} ·{" "}
           {formatDateTime(dispute.createdAt)}
         </p>
       </div>
 
-      <p className="text-sm leading-6 text-ink-600">{dispute.description}</p>
+      <p className="max-w-[70ch] text-base leading-6 text-ink-700">{dispute.description}</p>
 
-      <dl className="grid gap-3 rounded-xl border border-line bg-surface-50 p-4 text-sm sm:grid-cols-3">
+      <dl className="grid gap-4 border-y border-line py-5 text-base sm:grid-cols-3">
         <div>
-          <dt className="text-[11px] uppercase tracking-wider text-ink-600">Held at opening</dt>
+          <dt className="text-sm text-ink-600">Held at opening</dt>
           <dd className="mt-0.5 font-medium text-ink-900">
             {formatCurrency(dispute.heldAtOpeningKobo, order.currency)}
           </dd>
         </div>
         <div>
-          <dt className="text-[11px] uppercase tracking-wider text-ink-600">Response deadline</dt>
+          <dt className="text-sm text-ink-600">Response deadline</dt>
           <dd className="mt-0.5 font-medium text-ink-900">
             {formatDate(dispute.responseDeadlineAt)}
           </dd>
         </div>
         <div>
-          <dt className="text-[11px] uppercase tracking-wider text-ink-600">Assigned reviewer</dt>
+          <dt className="text-sm text-ink-600">Assigned reviewer</dt>
           <dd className="mt-0.5 font-medium text-ink-900">
             {dispute.assignedReviewerId
               ? (userNames.get(dispute.assignedReviewerId) ??
@@ -173,9 +176,9 @@ export function DisputeCard({
       </dl>
 
       <div className="space-y-2">
-        <p className="text-sm font-semibold text-ink-900">
+        <h3 className="text-lg font-medium tracking-[-0.02em] text-ink-900">
           Evidence ({sortedEvidence.length})
-        </p>
+        </h3>
         {sortedEvidence.length === 0 ? (
           <p className="text-sm text-ink-600">
             No evidence has been submitted yet.
@@ -185,7 +188,7 @@ export function DisputeCard({
             {sortedEvidence.map((item) => (
               <li
                 key={item.id}
-                className="rounded-xl border border-line bg-surface-50 p-3"
+                className="rounded-[20px] bg-surface-card p-4"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="neutral">
@@ -194,11 +197,11 @@ export function DisputeCard({
                   <p className="text-sm font-medium text-ink-900">
                     {userNames.get(item.submittedBy) ?? item.submittedBy}
                   </p>
-                  <p className="text-xs text-ink-600">
+                  <p className="text-sm text-ink-600">
                     {formatDateTime(item.createdAt)}
                   </p>
                 </div>
-                <p className="mt-1 text-sm leading-6 text-ink-600">
+                <p className="mt-1 text-base leading-6 text-ink-700">
                   {item.description}
                 </p>
                 {item.url ? (
@@ -206,7 +209,7 @@ export function DisputeCard({
                     href={item.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-1 inline-block text-sm font-medium text-brand-700 hover:underline"
+                    className="mt-1 inline-block break-all text-sm font-medium text-ink-900 underline decoration-field underline-offset-4 hover:decoration-ink-900"
                   >
                     {item.url}
                   </a>
@@ -215,19 +218,19 @@ export function DisputeCard({
             ))}
           </ol>
         )}
-        <p className="text-xs leading-5 text-ink-600">
+        <p className="text-sm leading-6 text-ink-600">
           {DISPUTE_EVIDENCE_DISCLAIMER}
         </p>
       </div>
 
       {dispute.decision ? (
-        <div className="space-y-2 rounded-xl border border-line bg-surface-50 p-4">
-          <p className="text-sm font-semibold text-ink-900">
+        <div className="space-y-3 rounded-[20px] bg-surface-card p-4">
+          <p className="text-sm font-medium text-ink-900">
             Reviewer decision: {disputeOutcomeLabels[dispute.decision.outcome]}
           </p>
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
             <div>
-              <dt className="text-[11px] uppercase tracking-wider text-ink-600">Released to seller</dt>
+              <dt className="text-sm text-ink-600">Released to seller</dt>
               <dd className="mt-0.5 font-medium text-ink-900">
                 {dispute.decision.releaseKobo === null
                   ? "None"
@@ -238,7 +241,7 @@ export function DisputeCard({
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] uppercase tracking-wider text-ink-600">Refunded to buyer</dt>
+              <dt className="text-sm text-ink-600">Refunded to buyer</dt>
               <dd className="mt-0.5 font-medium text-ink-900">
                 {dispute.decision.refundKobo === null
                   ? "None"
@@ -252,7 +255,7 @@ export function DisputeCard({
           <p className="text-sm leading-6 text-ink-700">
             {dispute.decision.explanation}
           </p>
-          <p className="text-xs text-ink-600">
+          <p className="text-sm text-ink-600">
             {userNames.get(dispute.decision.reviewerId) ??
               dispute.decision.reviewerId}{" "}
             · {formatDateTime(dispute.decision.decidedAt)}
@@ -261,10 +264,10 @@ export function DisputeCard({
       ) : null}
 
       {canAddEvidence ? (
-        <div className="space-y-2 rounded-lg border border-line p-3">
-          <p className="text-sm font-semibold text-ink-900">
+        <div className="space-y-4 border-t border-line pt-5">
+          <h3 className="text-lg font-medium tracking-[-0.02em] text-ink-900">
             Add your evidence
-          </p>
+          </h3>
           {evidenceError ? (
             <Alert variant="error">{evidenceError}</Alert>
           ) : null}
@@ -282,7 +285,7 @@ export function DisputeCard({
           />
           <Button
             variant="primary"
-            size="sm"
+            size="lg"
             onClick={() => void handleAddEvidence()}
             disabled={evidenceSubmitting}
           >
@@ -297,13 +300,43 @@ export function DisputeCard({
             <Alert variant="error">{withdrawError}</Alert>
           ) : null}
           <Button
-            variant="danger"
-            size="sm"
-            onClick={() => void handleWithdraw()}
+            variant="danger-outline"
+            size="lg"
+            onClick={() => setConfirmingWithdraw(true)}
             disabled={withdrawSubmitting}
           >
             {withdrawSubmitting ? "Withdrawing…" : "Withdraw dispute"}
           </Button>
+          {confirmingWithdraw ? (
+            <Modal
+              isOpen
+              onClose={() => setConfirmingWithdraw(false)}
+              title="Withdraw this dispute?"
+            >
+              <p className="text-base leading-6 text-ink-600">
+                The dispute closes and the reviewer will not decide it. This
+                cannot be undone, and it still counts toward the limit of three
+                disputes on an order.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-end gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => setConfirmingWithdraw(false)}
+                >
+                  Keep dispute
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    setConfirmingWithdraw(false);
+                    void handleWithdraw();
+                  }}
+                >
+                  Yes, withdraw
+                </Button>
+              </div>
+            </Modal>
+          ) : null}
         </div>
       ) : null}
     </Card>

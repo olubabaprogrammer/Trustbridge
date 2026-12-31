@@ -1,81 +1,105 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState, useRef } from "react";
+import { useParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { ApiError } from "@/api/client";
 import { fetchInquiry, sendInquiryMessage } from "@/api/inquiries";
+import { RoleGuard } from "@/components/auth/RoleGuard";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
+import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
-import { Button, buttonStyles } from "@/components/ui/Button";
+import {
+  ActionLabel,
+  Button,
+  actionStyles,
+  buttonStyles,
+} from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { PageSkeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Textarea";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
+import { inquiryStatusBadge } from "@/lib/inquiryLabels";
 import type { Inquiry } from "@/types";
 
 function InquiryLoading() {
-  return (
-    <PageContainer className="pt-6">
-      <Card tone="dark" className="p-6 text-xs font-mono text-ink-600">Loading conversation…</Card>
-    </PageContainer>
-  );
+  return <PageSkeleton label="Loading conversation…" />;
 }
 
 export default function InquiryDetailPage() {
   return (
     <Suspense fallback={<InquiryLoading />}>
-      <InquiryDetailContent />
+      <RoleGuard>
+        <InquiryDetailContent />
+      </RoleGuard>
     </Suspense>
   );
 }
 
 function InquiryDetailContent() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
   const { user } = useCurrentUser();
 
   const [inquiry, setInquiry] = useState<Inquiry | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
-  const chatBottomRef = useRef<HTMLDivElement>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!params.id) return;
+    let cancelled = false;
+
     fetchInquiry(params.id)
       .then((data) => {
+        if (cancelled) return;
         setInquiry(data);
-        setLoading(false);
+        setLoadError(null);
       })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : "Failed to load inquiry");
-        setLoading(false);
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setLoadError(
+          error instanceof ApiError ? error.message : "Check your connection and try again.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
-  }, [params.id]);
 
+    return () => {
+      cancelled = true;
+    };
+  }, [params.id, reloadToken]);
+
+  // Scroll the thread itself; scrollIntoView would also move the page.
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const thread = threadRef.current;
+    if (thread) thread.scrollTop = thread.scrollHeight;
   }, [inquiry?.messages]);
 
-  async function handleSendMessage(e: React.FormEvent) {
-    e.preventDefault();
-    if (!reply.trim() || !inquiry) return;
+  async function sendReply() {
+    const message = reply.trim();
+    if (!message || !inquiry || sending) return;
 
     setSending(true);
+    setSendError(null);
+
     try {
-      const newMsg = await sendInquiryMessage(inquiry.id, reply.trim());
-      setInquiry((prev) =>
-        prev
-          ? {
-              ...prev,
-              messages: [...(prev.messages || []), newMsg],
-            }
-          : prev,
+      const sent = await sendInquiryMessage(inquiry.id, message);
+      setInquiry((current) =>
+        current
+          ? { ...current, messages: [...(current.messages ?? []), sent] }
+          : current,
       );
       setReply("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send message");
+    } catch {
+      // Keep the conversation and the draft so nothing is lost.
+      setSendError("Your message was not sent. Try again.");
     } finally {
       setSending(false);
     }
@@ -85,174 +109,209 @@ function InquiryDetailContent() {
     return <InquiryLoading />;
   }
 
-  if (error || !inquiry) {
+  if (loadError || !inquiry) {
     return (
-      <PageContainer width="narrow" className="pt-6">
-        <Card tone="dark" className="p-6 space-y-4 border-danger-600/30">
-          <h1 className="text-xl font-mono font-bold text-ink-900 uppercase">Conversation Unavailable</h1>
-          <p className="text-xs font-mono text-danger-600">{error || "Inquiry not found"}</p>
-          <Button variant="outline" size="sm" onClick={() => router.push("/inquiries")}>
-            Back to inquiries
-          </Button>
-        </Card>
+      <PageContainer width="narrow">
+        <ErrorPanel
+          title="Could not open this conversation"
+          headingLevel="h1"
+          actions={
+            <>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => {
+                  setLoading(true);
+                  setReloadToken((token) => token + 1);
+                }}
+              >
+                Try again
+              </Button>
+              <Link
+                href="/inquiries"
+                className={buttonStyles({ variant: "ghost", size: "lg" })}
+              >
+                Back to inquiries
+              </Link>
+            </>
+          }
+        >
+          {loadError ?? "Inquiry not found"}
+        </ErrorPanel>
       </PageContainer>
     );
   }
 
   const isSeller = user?.role === "seller";
-  const otherParty = isSeller
-    ? inquiry.buyer?.fullName || "Buyer"
-    : inquiry.business?.name || "Seller";
+  const buyerName = inquiry.buyer?.fullName || "Buyer";
+  const sellerName = inquiry.business?.name || "Seller";
+  const otherParty = isSeller ? buyerName : sellerName;
+  const status = inquiryStatusBadge(inquiry.status);
+  const messages = inquiry.messages ?? [];
 
-  const createOrderUrl = `/orders/new?inquiryId=${inquiry.id}&buyerId=${inquiry.buyerId}&title=${encodeURIComponent(
-    inquiry.itemTitle,
-  )}&description=${encodeURIComponent(inquiry.description)}&amount=${
-    inquiry.targetBudgetKobo ? inquiry.targetBudgetKobo / 100 : ""
-  }`;
+  const canReply =
+    user?.id === inquiry.buyerId || user?.id === inquiry.sellerId;
 
   return (
-    <PageContainer className="space-y-6 pt-6 max-w-5xl">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
-        <div>
-          <Link
-            href="/inquiries"
-            className="text-xs font-mono font-medium text-brand-700 hover:underline mb-1 inline-block"
-          >
-            ← Back to all inquiries
-          </Link>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-mono font-bold tracking-tight text-ink-900 uppercase">
-              {inquiry.itemTitle}
-            </h1>
-            <Badge variant="brand">{inquiry.status}</Badge>
-          </div>
-          <p className="text-xs font-mono text-ink-600 mt-1">
-            Discussion between <strong className="text-ink-900">{inquiry.buyer?.fullName || "Buyer"}</strong> and{" "}
-            <strong className="text-ink-900">{inquiry.business?.name || "Seller"}</strong>
-          </p>
-        </div>
+    <PageContainer className="space-y-10 lg:space-y-14">
+      <PageHeader
+        title={inquiry.itemTitle}
+        back={{ href: "/inquiries", label: "Back to inquiries" }}
+        status={<Badge variant={status.variant}>{status.label}</Badge>}
+        actions={
+          inquiry.orderId ? (
+            <Link
+              href={`/orders/${inquiry.orderId}`}
+              className={buttonStyles({ variant: "outline", size: "lg" })}
+            >
+              View order
+            </Link>
+          ) : isSeller ? (
+            <Link
+              href={`/orders/new?inquiryId=${encodeURIComponent(inquiry.id)}`}
+              className={actionStyles()}
+            >
+              <ActionLabel>Create order agreement</ActionLabel>
+            </Link>
+          ) : null
+        }
+      >
+        <p>
+          {buyerName} and {sellerName}
+        </p>
+      </PageHeader>
 
-        {isSeller && (
-          <div className="flex items-center gap-2">
-            {inquiry.orderId ? (
-              <Link
-                href={`/orders/${inquiry.orderId}`}
-                className={buttonStyles({ variant: "outline", size: "sm" })}
-              >
-                View Linked Order →
-              </Link>
-            ) : (
-              <Link
-                href={createOrderUrl}
-                className={buttonStyles({ variant: "white", size: "sm" })}
-              >
-                Create Order Agreement
-              </Link>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-3">
-        {/* Inquiry Specs Card */}
-        <Card tone="inner" className="p-5 h-fit space-y-3.5 md:col-span-1 border border-line-pale bg-inner-card rounded-2xl">
-          <span className="text-xs text-ink-600 block">DETAILS</span>
-          <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-ink-900">
-            Request Specifications
-          </h2>
-          <div>
-            <p className="text-[10px] font-mono uppercase text-ink-600 font-bold">Item Requirements</p>
-            <p className="text-xs font-mono text-ink-900 font-medium whitespace-pre-wrap mt-0.5">
-              {inquiry.description}
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] font-mono uppercase text-ink-600 font-bold">Target Budget</p>
-            <p className="text-sm font-mono text-ink-900 font-bold">
-              {inquiry.targetBudgetKobo
-                ? formatCurrency(inquiry.targetBudgetKobo, "NGN")
-                : "Flexible"}
-            </p>
-          </div>
-          {inquiry.targetDeadline && (
+      <div className="grid grid-cols-1 gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start">
+        <Card tone="open" className="space-y-5">
+          <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">Request</h2>
+          <dl className="space-y-5 text-base">
             <div>
-              <p className="text-[10px] font-mono uppercase text-ink-600 font-bold">Target Deadline</p>
-              <p className="text-xs font-mono text-ink-900 font-medium">
-                {new Date(inquiry.targetDeadline).toLocaleDateString()}
-              </p>
+              <dt className="text-sm text-ink-600">
+                Details
+              </dt>
+              <dd className="mt-1 whitespace-pre-wrap break-words leading-6 text-ink-700">
+                {inquiry.description}
+              </dd>
             </div>
-          )}
-          <div className="pt-2 border-t border-line text-[11px] font-mono text-ink-600">
-            Created on {new Date(inquiry.createdAt).toLocaleDateString()}
-          </div>
+            <div>
+              <dt className="text-sm text-ink-600">
+                Target budget
+              </dt>
+              <dd className="mt-1 font-medium text-ink-900">
+                {inquiry.targetBudgetKobo
+                  ? formatCurrency(inquiry.targetBudgetKobo, "NGN")
+                  : "Flexible"}
+              </dd>
+            </div>
+            {inquiry.targetDeadline ? (
+              <div>
+                <dt className="text-sm text-ink-600">
+                  Target date
+                </dt>
+                <dd className="mt-1 font-medium text-ink-900">
+                  {formatDate(inquiry.targetDeadline)}
+                </dd>
+              </div>
+            ) : null}
+            <div>
+              <dt className="text-sm text-ink-600">
+                Sent
+              </dt>
+              <dd className="mt-1 text-ink-700">
+                {formatDate(inquiry.createdAt)}
+              </dd>
+            </div>
+          </dl>
         </Card>
 
-        {/* Chat / Message thread */}
-        <Card tone="dark" className="flex flex-col h-[520px] md:col-span-2 p-0 overflow-hidden bg-surface-card border border-line rounded-2xl">
-          <div className="p-4 border-b border-line bg-surface-50 font-mono text-xs text-ink-900 font-semibold flex items-center justify-between">
-            <span>Direct Inquiry Chat</span>
-            <span className="text-[10px] font-mono text-ink-600 uppercase tracking-wider">Encrypted in-platform</span>
-          </div>
+        <Card className="flex h-[36rem] max-h-[80svh] flex-col overflow-hidden p-0!">
+          <h2 className="border-b border-line px-5 py-4 text-2xl font-normal tracking-[-0.03em] text-ink-900 sm:px-6">
+            Messages
+          </h2>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-surface-50">
-            {(!inquiry.messages || inquiry.messages.length === 0) ? (
-              <p className="text-center text-xs font-mono text-ink-600 my-10">
-                No messages yet. Send a message to start negotiating details!
+          <div
+            ref={threadRef}
+            role="log"
+            aria-label={`Conversation with ${otherParty}`}
+            tabIndex={0}
+            className="flex-1 space-y-4 overflow-y-auto px-5 py-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 sm:px-6"
+          >
+            {messages.length === 0 ? (
+              <p className="text-sm text-ink-600">
+                No messages yet. Write the first one below.
               </p>
             ) : (
-              inquiry.messages.map((msg) => {
-                const isMe = msg.senderId === user?.id;
+              messages.map((message) => {
+                const isMine = message.senderId === user?.id;
+
                 return (
                   <div
-                    key={msg.id}
-                    className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}
+                    key={message.id}
+                    className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
                   >
-                    <div
-                      className={`max-w-[80%] rounded-xl px-3.5 py-2.5 text-xs font-mono leading-relaxed ${
-                        isMe
-                          ? "bg-brand-700 text-white rounded-br-none"
-                          : "bg-surface-card border border-line text-ink-900 rounded-bl-none"
+                    <p
+                      className={`max-w-[85%] whitespace-pre-wrap break-words rounded-[20px] px-4 py-2.5 text-base leading-6 ${
+                        isMine
+                          ? "bg-brand-700 text-white"
+                          : "bg-surface-card text-ink-900"
                       }`}
                     >
-                      <p className="whitespace-pre-wrap">{msg.message}</p>
-                    </div>
-                    <span className="text-[10px] font-mono text-ink-600 mt-1 px-1">
-                      {new Date(msg.createdAt).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
+                      {message.message}
+                    </p>
+                    <p className="mt-1 px-1 text-sm text-ink-600">
+                      {isMine ? "You" : otherParty} ·{" "}
+                      {formatDateTime(message.createdAt)}
+                    </p>
                   </div>
                 );
               })
             )}
-            <div ref={chatBottomRef} />
           </div>
 
-          <form onSubmit={handleSendMessage} className="p-3 border-t border-line bg-surface-card flex gap-2">
-            <Textarea
-              rows={1}
-              placeholder={`Write a message to ${otherParty}…`}
-              value={reply}
-              onChange={(e) => setReply(e.target.value)}
-              className="resize-none text-xs font-mono min-h-[40px] py-2 bg-surface border-line text-ink-900"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendMessage(e);
-                }
+          {canReply ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void sendReply();
               }}
-            />
-            <Button
-              type="submit"
-              disabled={sending || !reply.trim()}
-              variant="white"
-              size="sm"
-              className="self-end"
+              className="space-y-3 border-t border-line p-4"
             >
-              {sending ? "…" : "Send"}
-            </Button>
-          </form>
+              {sendError ? <Alert variant="error">{sendError}</Alert> : null}
+              <div className="flex items-end gap-3">
+                <div className="min-w-0 flex-1">
+                  <Textarea
+                    rows={1}
+                    aria-label={`Message to ${otherParty}`}
+                    placeholder="Write a message…"
+                    value={reply}
+                    onChange={(event) => setReply(event.target.value)}
+                    className="min-h-11! resize-none! rounded-[22px]! py-2.5!"
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" &&
+                        !event.shiftKey &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault();
+                        void sendReply();
+                      }
+                    }}
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={sending || !reply.trim()}
+                >
+                  {sending ? "Sending…" : "Send"}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <p className="border-t border-line px-5 py-4 text-sm text-ink-600 sm:px-6">
+              Only the buyer and seller can write here.
+            </p>
+          )}
         </Card>
       </div>
     </PageContainer>

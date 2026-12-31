@@ -1,5 +1,6 @@
-import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
+import { cn } from "@/lib/cn";
 
 type TimelineState =
   | "agreement"
@@ -19,7 +20,7 @@ function getTimelineState(
     case "disputed":
       return { state: "disputed", currentIndex: 2 };
     case "completed":
-      return { state: "completed", currentIndex: 4 };
+      return { state: "completed", currentIndex: 5 };
     case "awaiting_delivery":
       return { state: "delivered", currentIndex: 3 };
     case "in_progress":
@@ -42,39 +43,30 @@ const stepLabels: readonly string[] = [
 export function OrderStatusTimeline({ status }: { status: string }) {
   const { state, currentIndex } = getTimelineState(status);
 
-  if (state === "disputed") {
-    return (
-      <Card tone="dark" className="p-5 space-y-3 bg-surface-card border border-line rounded-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-mono font-bold text-ink-900 uppercase tracking-wider">Status timeline</h2>
-          <Alert variant="error">Disputed</Alert>
-        </div>
-        <p className="text-xs font-mono leading-relaxed text-ink-600">
-          The order is disputed. The timeline below shows the current stage before
-          the dispute; the audit log has the full history.
-        </p>
-      </Card>
-    );
-  }
+  if (state === "disputed" || state === "cancelled") {
+    const disputed = state === "disputed";
 
-  if (state === "cancelled") {
     return (
-      <Card tone="dark" className="p-5 space-y-3 bg-surface-card border border-line rounded-2xl">
+      <Card tone="open" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-mono font-bold text-ink-900 uppercase tracking-wider">Status timeline</h2>
-          <Alert variant="info">Cancelled</Alert>
+          <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">Progress</h2>
+          <Badge variant={disputed ? "dispute" : "neutral"}>
+            {disputed ? "Paused by a dispute" : "Cancelled"}
+          </Badge>
         </div>
-        <p className="text-xs font-mono leading-relaxed text-ink-600">
-          This order was cancelled and is no longer in the delivery pipeline.
+        <p className="max-w-2xl text-base leading-6 text-ink-600">
+          {disputed
+            ? "The order carries on or closes once a reviewer decides. The audit log below has every step so far."
+            : "This order was cancelled, so no more steps will follow. The audit log below has every step so far."}
         </p>
       </Card>
     );
   }
 
   return (
-    <Card tone="dark" className="p-5 sm:p-6 space-y-4 bg-surface-card border border-line rounded-2xl">
-      <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-ink-900">Status timeline</h2>
-      <ol className="space-y-2">
+    <Card tone="open" className="space-y-5">
+      <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">Progress</h2>
+      <ol className="grid grid-cols-5 gap-x-1.5">
         {stepLabels.map((label, index) => {
           const stepState =
             index < currentIndex ? "done" : index === currentIndex ? "current" : "todo";
@@ -82,29 +74,40 @@ export function OrderStatusTimeline({ status }: { status: string }) {
           return (
             <li
               key={label}
-              className="flex items-center gap-3 rounded-xl border border-line bg-surface-50 p-3"
+              aria-current={stepState === "current" ? "step" : undefined}
+              className="min-w-0"
             >
               <span
-                className={
-                  stepState === "done"
-                    ? "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-success-50 border border-success-600/30 text-xs font-mono font-bold text-success-600"
-                    : stepState === "current"
-                    ? "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-xs font-mono font-bold text-white shadow-sm"
-                    : "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-50 text-xs font-mono text-ink-600"
-                }
+                aria-hidden="true"
+                className={cn(
+                  "block h-1.5 rounded-full",
+                  stepState === "done" && "bg-brand-600",
+                  stepState === "current" && "bg-ink-700",
+                  stepState === "todo" && "bg-ink-900/15",
+                )}
+              />
+              <p
+                className={cn(
+                  "mt-3 text-sm leading-5 sm:text-base",
+                  // Five words do not fit across a phone: name the current step.
+                  stepState === "current"
+                    ? "font-medium text-ink-900 max-sm:whitespace-nowrap"
+                    : "text-ink-600 max-sm:sr-only",
+                  index === stepLabels.length - 1 && "max-sm:text-right",
+                )}
               >
-                {stepState === "done" ? "✓" : index + 1}
-              </span>
-              <div className="flex-1 flex items-center justify-between">
-                <p className="text-xs font-mono font-bold text-ink-900">{label}</p>
-                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-600">
+                {/* "Funded" would be untrue until the payment lands. */}
+                {label === "Funded" && stepState !== "done"
+                  ? "Funding"
+                  : label}
+                <span className="sr-only">
                   {stepState === "done"
-                    ? "Done"
+                    ? ", done"
                     : stepState === "current"
-                    ? "Current"
-                    : "Waiting"}
-                </p>
-              </div>
+                      ? ", current step"
+                      : ", still to come"}
+                </span>
+              </p>
             </li>
           );
         })}
