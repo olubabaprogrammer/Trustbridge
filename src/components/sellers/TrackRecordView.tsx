@@ -6,8 +6,11 @@ import { ApiError } from "@/api/client";
 import { getSellerTrackRecord } from "@/api/sellers";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonStyles } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Skeleton, SkeletonRows } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import type {
   SellerTrackRecord,
@@ -118,157 +121,172 @@ export function TrackRecordView({
 
   if (loadState === "loading") {
     return (
-      <PageContainer className="py-10">
-        <Card tone="dark" className="p-6 text-sm text-ink-600" role="status">
-          Loading track record…
-        </Card>
+      <PageContainer className="space-y-8 py-10 sm:py-14">
+        <Skeleton className="h-10 w-3/5 max-w-md" />
+        <SkeletonRows label="Loading track record…" rows={4} />
       </PageContainer>
     );
   }
 
   if (loadState === "error" || !record) {
     return (
-      <PageContainer width="narrow" className="py-10">
-        <Card tone="dark" className="space-y-4 border-danger-600/30 p-6">
-          <h1 className="text-xl font-medium text-ink-900">
-            Could not load the track record
-          </h1>
-          <p className="text-sm text-ink-600">{errorMessage}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setLoadState("loading");
-                setErrorMessage(null);
-                setReloadToken((token) => token + 1);
-              }}
-            >
-              Try again
-            </Button>
-            <Link
-              href="/orders"
-              className={buttonStyles({ variant: "ghost" })}
-            >
-              Back to orders
-            </Link>
-          </div>
-        </Card>
+      <PageContainer width="narrow" className="py-10 sm:py-14">
+        <ErrorPanel
+          title="Could not load the track record"
+          headingLevel="h1"
+          actions={
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setLoadState("loading");
+                  setErrorMessage(null);
+                  setReloadToken((token) => token + 1);
+                }}
+              >
+                Try again
+              </Button>
+              <Link
+                href="/orders"
+                className={buttonStyles({ variant: "ghost", size: "sm" })}
+              >
+                Back to orders
+              </Link>
+            </>
+          }
+        >
+          {errorMessage}
+        </ErrorPanel>
       </PageContainer>
     );
   }
 
   return (
     <PageContainer className="space-y-8 py-10 sm:py-14">
-      <div className="flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8">
-        <div className="space-y-2">
-          <Link
-            href="/orders"
-            className="inline-block text-xs font-medium text-ink-600 hover:text-ink-900"
-          >
-            ← Back to orders
-          </Link>
-          <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
-            {reviewer ? "Seller track record" : "My track record"}
-          </h1>
-          <p className="text-sm text-ink-600">
-            {record.seller.sellerName} · {formatDate(record.window.startDate)}{" "}
-            to {formatDate(record.window.endDate)}
-          </p>
-          <p className="max-w-3xl text-sm leading-6 text-ink-600">
-            Every event says whether it counted in public statistics and why.
-            This private view is visible only to the seller and reviewers.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {record.seller.businessId ? (
+      <PageHeader
+        title={reviewer ? "Seller track record" : "My track record"}
+        back={{ href: "/orders", label: "Back to orders" }}
+        actions={
+          record.seller.businessId ? (
             <Link
               href={`/sellers/${record.seller.businessId}`}
-              className={buttonStyles({ variant: "outline", size: "sm" })}
+              className={buttonStyles({ variant: "outline", size: "lg" })}
             >
               Public profile
             </Link>
-          ) : null}
-          <Badge variant="warning">Private view</Badge>
-        </div>
-      </div>
+          ) : null
+        }
+      >
+        <p>
+          {record.seller.sellerName} · {formatDate(record.window.startDate)} to{" "}
+          {formatDate(record.window.endDate)}
+        </p>
+        <p className="text-sm leading-6">
+          Every event says whether it counted in public statistics and why. This
+          private view is visible only to the seller and reviewers.
+        </p>
+      </PageHeader>
 
       {record.events.length === 0 ? (
-        <Card tone="dark" className="p-6">
-          <p className="text-sm text-ink-600">
-            No track-record events yet. Completed, cancelled and resolved
-            dispute outcomes will appear here.
+        <div className="space-y-2 rounded-[28px] border border-line bg-surface p-6 sm:p-8">
+          <h2 className="text-lg font-medium tracking-[-0.02em] text-ink-900">
+            No track-record events yet
+          </h2>
+          <p className="max-w-xl text-sm leading-6 text-ink-600">
+            Completed, cancelled and resolved dispute outcomes will appear here.
           </p>
-        </Card>
+        </div>
       ) : (
-        <ul className="space-y-3">
-          {record.events.map((event) => (
-            <li key={event.id}>
-              <Card tone="dark" className="space-y-3 p-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="brand">{kindLabels[event.kind]}</Badge>
-                      <Badge
-                        variant={
-                          event.countedInPublicStats ? "success" : "neutral"
-                        }
-                      >
-                        {event.countedInPublicStats
-                          ? "Counted publicly"
-                          : "Not counted publicly"}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-ink-600">
-                      {event.orderReference ?? "Unknown order"}
-                    </p>
-                    <h2 className="text-base font-medium text-ink-900">
+        <ol className="rounded-[28px] border border-line bg-surface px-5 sm:px-8">
+          {record.events.map((event, index) => (
+            <li
+              key={event.id}
+              className="grid gap-x-8 gap-y-2 md:grid-cols-[8rem_minmax(0,1fr)]"
+            >
+              <p className="pt-6 text-sm leading-6 text-ink-600 tabular-nums">
+                {formatDate(event.occurredAt)}
+              </p>
+
+              <div className="relative min-w-0 space-y-3 pb-7 md:border-l md:border-line md:pl-8 md:pt-6">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute -left-[5px] top-8 hidden h-[9px] w-[9px] rounded-full md:block",
+                    event.countedInPublicStats
+                      ? "bg-brand-600"
+                      : "border border-field bg-surface",
+                  )}
+                />
+                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-medium tracking-[-0.02em] text-ink-900 [overflow-wrap:anywhere]">
                       {event.orderTitle ?? "Order details unavailable"}
                     </h2>
+                    <p className="text-sm text-ink-600">
+                      {event.orderReference ?? "Unknown order"}
+                    </p>
                   </div>
-                  <p className="text-xl text-ink-900">
+                  <p className="text-lg font-medium tracking-[-0.02em] text-ink-900 tabular-nums">
                     {event.orderValueKobo === null
                       ? "Amount unavailable"
                       : formatCurrency(event.orderValueKobo)}
                   </p>
                 </div>
 
-                <p className="text-sm leading-6 text-ink-600">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge>{kindLabels[event.kind]}</Badge>
+                  <Badge
+                    variant={event.countedInPublicStats ? "success" : "neutral"}
+                  >
+                    {event.countedInPublicStats
+                      ? "Counted publicly"
+                      : "Not counted publicly"}
+                  </Badge>
+                </div>
+
+                <p className="max-w-2xl text-sm leading-6 text-ink-700">
                   {event.reason}
                 </p>
 
-                <dl className="grid gap-3 border-t border-line pt-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                  <div>
-                    <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">Event occurred</dt>
-                    <dd className="mt-0.5 text-ink-900/90">
-                      {formatDateTime(event.occurredAt)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">Recorded</dt>
-                    <dd className="mt-0.5 text-ink-900/90">
-                      {formatDateTime(event.recordedAt)}
-                    </dd>
-                  </div>
-                  {eventDetailRows(event).map((row) => (
+                <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                  {[
+                    ...eventDetailRows(event),
+                    {
+                      label: "Event occurred",
+                      value: formatDateTime(event.occurredAt),
+                    },
+                    {
+                      label: "Recorded",
+                      value: formatDateTime(event.recordedAt),
+                    },
+                    {
+                      label: "Counts toward",
+                      value:
+                        event.countsToward.length > 0
+                          ? event.countsToward
+                              .map((count) => countLabels[count] ?? count)
+                              .join(", ")
+                          : "no public statistic",
+                    },
+                  ].map((row) => (
                     <div key={row.label}>
-                      <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">{row.label}</dt>
-                      <dd className="mt-0.5 text-ink-900/90">{row.value}</dd>
+                      <dt className="text-ink-600">{row.label}</dt>
+                      <dd className="text-ink-900">{row.value}</dd>
                     </div>
                   ))}
                 </dl>
 
-                <p className="text-xs text-ink-600">
-                  Counts toward:{" "}
-                  {event.countsToward.length > 0
-                    ? event.countsToward
-                        .map((count) => countLabels[count] ?? count)
-                        .join(", ")
-                    : "no public statistic"}
-                </p>
-              </Card>
+                {index < record.events.length - 1 ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-px bg-line md:left-8"
+                  />
+                ) : null}
+              </div>
             </li>
           ))}
-        </ul>
+        </ol>
       )}
     </PageContainer>
   );

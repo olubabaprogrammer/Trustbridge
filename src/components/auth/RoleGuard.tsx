@@ -7,7 +7,9 @@ import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { SkeletonRows } from "@/components/ui/Skeleton";
 import type { UserRole } from "@/types";
 
 const allRoles: readonly UserRole[] = ["buyer", "seller", "reviewer"];
@@ -42,9 +44,7 @@ export function RoleGuard({
   if (status === "loading") {
     return (
       <PageContainer className="py-10 sm:py-14">
-        <Card className="text-sm text-ink-700" role="status">
-          Checking your session…
-        </Card>
+        <SkeletonRows label="Checking your session…" />
       </PageContainer>
     );
   }
@@ -52,20 +52,20 @@ export function RoleGuard({
   if (status === "error") {
     return (
       <PageContainer className="py-10 sm:py-14">
-        <Card className="space-y-3 border-danger-600/30" role="alert">
-          <p className="text-sm text-danger-700">
-            Could not check your session.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void refresh();
-            }}
-          >
-            Try again
-          </Button>
-        </Card>
+        <ErrorPanel
+          title="Could not check your session."
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void refresh();
+              }}
+            >
+              Try again
+            </Button>
+          }
+        />
       </PageContainer>
     );
   }

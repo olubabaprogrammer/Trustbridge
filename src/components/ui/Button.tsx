@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { UpRightArrow } from "@/components/landing/Icons";
 import { cn } from "@/lib/cn";
 
 export type ButtonVariant =
@@ -14,12 +14,12 @@ export type ButtonVariant =
 export type ButtonSize = "sm" | "md" | "lg";
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: "border border-ink-900 bg-ink-900 text-white",
+  primary: "border border-ink-700 bg-ink-700 text-white",
   white: "border border-line bg-surface text-ink-900",
   secondary:
     "border border-line bg-surface-card text-ink-900",
   outline:
-    "border border-ink-500 bg-transparent text-ink-900",
+    "border border-field bg-surface text-ink-900 hover:border-ink-900",
   ghost: "text-ink-900",
   danger:
     "border border-danger-600 bg-danger-600 text-white",
@@ -57,11 +57,35 @@ export function buttonStyles({
   );
 }
 
+/**
+ * The landing page's main action: a charcoal label with a mint arrow beside it.
+ * Use it for the one main action on a page.
+ */
+export function actionStyles(className?: string): string {
+  return cn(
+    "group relative inline-flex min-h-11 select-none items-stretch rounded-full text-[15px] font-medium tracking-[-0.02em] transition-transform duration-200 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100",
+    className,
+  );
+}
+
+export function ActionLabel({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <span className="flex flex-1 items-center justify-center rounded-full bg-ink-700 px-5 text-white">
+        {children}
+      </span>
+      <span className="flex w-11 shrink-0 items-center justify-center rounded-full bg-mint text-ink-900">
+        <UpRightArrow className="h-3 w-3" />
+      </span>
+    </>
+  );
+}
+
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
   showArrow?: boolean;
-  arrowBg?: "orange" | "white" | "black";
+  arrowBg?: "mint" | "white" | "black";
   children?: ReactNode;
 };
 
@@ -76,10 +100,10 @@ export function Button({
   ...props
 }: ButtonProps) {
   const resolvedArrowBg =
-    arrowBg ?? (variant === "primary" ? "white" : "black");
+    arrowBg ?? (variant === "primary" ? "mint" : "black");
 
   const arrowBgClasses = {
-    orange: "bg-brand-600 text-white",
+    mint: "bg-mint text-ink-900",
     black: "bg-ink-900 text-white",
     white: "bg-surface text-ink-900",
   }[resolvedArrowBg];
@@ -99,7 +123,7 @@ export function Button({
             arrowBgClasses,
           )}
         >
-          <ChevronRight className={size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5"} />
+          <UpRightArrow className={size === "sm" ? "h-2 w-2" : "h-2.5 w-2.5"} />
         </span>
       )}
     </button>

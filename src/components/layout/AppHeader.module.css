@@ -26,7 +26,6 @@
 .sticky {
   position: sticky;
   top: 0;
-  background: var(--white);
 }
 
 .row {
@@ -95,10 +94,20 @@
   text-underline-offset: 0.4em;
 }
 
-/* App pages are white: no glass, and dark text for contrast. */
+/* App pages are light: no glass, and dark text for contrast. */
 .header[data-route="page"] .pill {
-  background: var(--card-top);
+  background: var(--white);
   backdrop-filter: none;
+}
+
+/* A white pill would vanish on the white dashboard. */
+.header[data-wash="plain"] .pill {
+  background: var(--card-top);
+}
+
+.header[data-route="page"] :is(a, button):focus-visible {
+  outline: 2px solid var(--blue-deep);
+  outline-offset: 2px;
 }
 
 .header[data-route="page"] .navLink {
@@ -186,6 +195,18 @@
 .header[data-theme="light"] .ctaArrow {
   background: var(--sky);
   color: var(--white);
+}
+
+/* Mint is too pale behind white text, so app pages use the landing's
+   charcoal label with a mint arrow. */
+.header[data-route="page"] .ctaLabel {
+  background: var(--graphite);
+  color: var(--white);
+}
+
+.header[data-route="page"] .ctaArrow {
+  background: var(--sky);
+  color: var(--ink);
 }
 
 .userControls {

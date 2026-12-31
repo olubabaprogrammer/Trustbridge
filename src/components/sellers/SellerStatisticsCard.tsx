@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/Badge";
 import { formatDate } from "@/lib/format";
 import type { PublicSellerStatistics } from "@/types/sellers";
 
@@ -11,15 +12,13 @@ function StatRow({
   detail?: string;
 }) {
   return (
-    <div className="space-y-1.5 py-4">
-      <dt className="text-xs font-medium uppercase tracking-[0.06em] text-ink-500">
-        {label}
-      </dt>
-      <dd className="text-sm font-medium leading-relaxed text-ink-900 break-words">
+    <div className="grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[11rem_minmax(0,1fr)]">
+      <dt className="text-sm leading-6 text-ink-600">{label}</dt>
+      <dd className="min-w-0 break-words text-base font-medium leading-6 tracking-[-0.01em] text-ink-900">
         {value}
       </dd>
       {detail ? (
-        <dd className="text-xs leading-relaxed text-ink-500 break-words">
+        <dd className="min-w-0 break-words text-sm leading-6 text-ink-600 sm:col-start-2">
           {detail}
         </dd>
       ) : null}
@@ -33,29 +32,26 @@ export function SellerStatisticsCard({
   statistics: PublicSellerStatistics;
 }) {
   return (
-    <section className="min-w-0 space-y-5 rounded-[28px] border border-line bg-surface p-6 sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
-        <div className="min-w-0 space-y-1.5">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-500">
-            Performance
-          </p>
-          <h2 className="text-lg font-medium tracking-[-0.02em] text-ink-900">
+    <section className="min-w-0 rounded-[28px] border border-line bg-surface px-5 pb-2 pt-6 sm:px-8 sm:pt-8">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 pb-3">
+        <div className="min-w-0 space-y-1">
+          <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-700">
             Track record
           </h2>
-          <p className="text-xs leading-relaxed text-ink-500">
+          <p className="text-sm leading-6 text-ink-600">
             Sample: {statistics.sampleSize} completed{" "}
             {statistics.sampleSize === 1 ? "order" : "orders"} ·{" "}
             {formatDate(statistics.period.startDate)} to{" "}
             {formatDate(statistics.period.endDate)}
           </p>
         </div>
-        <span className="shrink-0 rounded-full border border-line bg-surface-card px-3 py-1 text-[11px] font-medium text-ink-700">
+        <Badge variant={statistics.smallSample ? "warning" : "neutral"}>
           {statistics.smallSample ? "Small sample" : "Enough for a rate"}
-        </span>
+        </Badge>
       </div>
 
       {statistics.smallSampleMessage ? (
-        <p className="rounded-xl border border-line bg-surface-card px-4 py-3 text-xs leading-relaxed text-ink-700">
+        <p className="mb-2 rounded-[20px] bg-surface-card px-4 py-3 text-sm leading-6 text-ink-700">
           {statistics.smallSampleMessage}
         </p>
       ) : null}

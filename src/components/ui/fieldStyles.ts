@@ -1,8 +1,8 @@
 export const labelClasses =
-  "mb-1.5 block text-[11px] font-medium uppercase tracking-[0.08em] text-ink-700";
+  "mb-1.5 block text-sm font-medium text-ink-900";
 
 const baseControlClasses =
-  "block w-full border border-line bg-surface text-sm text-ink-900 placeholder:text-ink-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:bg-surface-50 disabled:opacity-60";
+  "block w-full border border-field bg-surface text-sm text-ink-900 transition-colors placeholder:text-ink-500 hover:border-ink-700 aria-invalid:border-danger-600 aria-invalid:hover:border-danger-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:bg-surface-50 disabled:opacity-60";
 
 export const controlClasses = `${baseControlClasses} min-h-11 rounded-full px-4 py-2`;
 

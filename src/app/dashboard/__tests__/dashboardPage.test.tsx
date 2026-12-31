@@ -100,7 +100,7 @@ describe("dashboard", () => {
     expect(screen.queryByText("No orders yet")).toBeNull();
     expect(screen.getAllByText("—")).toHaveLength(3);
 
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reload orders" }));
 
     expect(await screen.findByText("No orders yet")).toBeTruthy();
     expect(screen.queryByText("Your orders could not load.")).toBeNull();

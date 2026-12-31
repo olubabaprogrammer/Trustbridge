@@ -2,14 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError } from "@/api/client";
 import { createOrder, updateOrder } from "@/api/orders";
 import { getDemoUsers } from "@/api/users";
 import { useOptionalCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
-import { Button, buttonStyles } from "@/components/ui/Button";
+import {
+  ActionLabel,
+  Button,
+  actionStyles,
+  buttonStyles,
+} from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -90,6 +94,34 @@ function initialDraft(order?: Order): OrderAgreementDraft {
           }))
         : [emptyMilestone()],
   };
+}
+
+/** Heading and help on the page background, fields on one white panel. */
+function FormSection({
+  id,
+  title,
+  help,
+  children,
+}: {
+  id?: string;
+  title: string;
+  help: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      className="grid scroll-mt-28 gap-x-10 gap-y-4 lg:grid-cols-[16rem_minmax(0,1fr)]"
+    >
+      <div className="space-y-1.5 lg:pt-6">
+        <h2 className="text-xl font-medium tracking-[-0.03em] text-ink-900">
+          {title}
+        </h2>
+        <div className="space-y-2 text-sm leading-6 text-ink-600">{help}</div>
+      </div>
+      <Card className="min-w-0 space-y-5">{children}</Card>
+    </section>
+  );
 }
 
 export function OrderAgreementForm({
@@ -332,10 +364,14 @@ export function OrderAgreementForm({
     : `Must be today or later; choose the delivery deadline first (today is ${todayLabel}).`;
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className="space-y-10 [&_input]:scroll-mb-40 [&_input]:scroll-mt-32 [&_select]:scroll-mb-40 [&_select]:scroll-mt-32 [&_textarea]:scroll-mb-40 [&_textarea]:scroll-mt-32"
+    >
       {errorCount > 0 ? (
         <Card
-          className="space-y-3 border-danger-600/30"
+          className="space-y-3 border-danger-600! bg-danger-50!"
           role="alert"
           aria-labelledby="form-error-summary"
         >
@@ -368,23 +404,24 @@ export function OrderAgreementForm({
 
       {formError ? <Alert variant="error">{formError}</Alert> : null}
 
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-medium text-ink-900">
-            Buyer and item
-          </h2>
-          <Badge variant="warning">Simulated payment, no real money</Badge>
-        </div>
-
+      <FormSection
+        title="Buyer and item"
+        help={
+          <>
+            <p>Who the order is for and what you will make.</p>
+            <p>Simulated payment, no real money.</p>
+          </>
+        }
+      >
         {inquiry ? (
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">
+            <p className="text-sm font-medium text-ink-900">
               Buyer
             </p>
-            <p className="mt-1 text-sm font-medium text-ink-900">
+            <p className="mt-1 text-base text-ink-900">
               {inquiry.buyer?.fullName ?? "Buyer"}
             </p>
-            <p className="mt-1 text-xs text-ink-600">
+            <p className="mt-1 text-sm text-ink-600">
               From their inquiry. The order will be linked to it.
             </p>
           </div>
@@ -462,13 +499,12 @@ export function OrderAgreementForm({
           onChange={(event) => updateField("quantity", event.target.value)}
           error={fieldErrors.quantity?.message}
         />
-      </Card>
+      </FormSection>
 
-      <Card className="space-y-4">
-        <h2 className="text-lg font-medium text-ink-900">
-          Price and deadline
-        </h2>
-
+      <FormSection
+        title="Price and deadline"
+        help={<p>The full amount, and the last day you can deliver.</p>}
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
             id="totalPrice"
@@ -495,11 +531,12 @@ export function OrderAgreementForm({
             hint={`Must be today or later (today is ${todayLabel}).`}
           />
         </div>
-      </Card>
+      </FormSection>
 
-      <Card className="space-y-4">
-        <h2 className="text-lg font-medium text-ink-900">Terms</h2>
-
+      <FormSection
+        title="Terms"
+        help={<p>Both sides rely on these if something goes wrong.</p>}
+      >
         <Textarea
           id="acceptanceCriteria"
           label="Acceptance criteria"
@@ -532,14 +569,18 @@ export function OrderAgreementForm({
           error={fieldErrors.refundTerms?.message}
           placeholder="How are simulated refunds handled?"
         />
-      </Card>
+      </FormSection>
 
-      <Card id="milestones" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-medium text-ink-900">Milestones</h2>
-          <Badge variant="neutral">{draft.milestones.length}</Badge>
-        </div>
-
+      <FormSection
+        id="milestones"
+        title="Milestones"
+        help={
+          <p>
+            Milestone amounts must add up to the total price. The draft stays
+            editable until you send it to the buyer.
+          </p>
+        }
+      >
         {fieldErrors.milestones ? (
           <Alert variant="error">{fieldErrors.milestones.message}</Alert>
         ) : null}
@@ -547,7 +588,7 @@ export function OrderAgreementForm({
         {draft.milestones.map((milestone, index) => (
           <div
             key={index}
-            className="space-y-4 border-t border-line pt-5"
+            className="space-y-4 border-t border-line pt-5 first:border-t-0 first:pt-0"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-medium text-ink-900">
@@ -603,47 +644,54 @@ export function OrderAgreementForm({
           </div>
         ))}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button variant="outline" size="sm" onClick={addMilestone}>
+        <div className="border-t border-line pt-5">
+          <Button variant="outline" onClick={addMilestone}>
             Add milestone
           </Button>
-
-          {totalKobo !== null ? (
-            <p
-              role="status"
-              aria-live="polite"
-              className={
-                milestoneTotalMatches
-                  ? "text-xs text-ink-600"
-                  : "text-xs font-medium text-warning-700"
-              }
-            >
-              Milestones total {formatCurrency(milestoneSumKobo)} of{" "}
-              {formatCurrency(totalKobo)}.
-            </p>
-          ) : null}
         </div>
+      </FormSection>
 
-        <p className="border-t border-line pt-3 text-xs leading-5 text-ink-600">
-          Milestone amounts must add up to the total price. The draft stays
-          editable until you send it to the buyer.
-        </p>
-      </Card>
-
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={submitting}>
-          {submitting
-            ? "Saving…"
-            : mode === "create"
-              ? "Create draft"
-              : "Save changes"}
-        </Button>
-        <Link
-          href={cancelHref}
-          className={buttonStyles({ variant: "outline" })}
-        >
-          Cancel
-        </Link>
+      {/* Stays in view so the milestone total is never out of sight. */}
+      <div className="sticky bottom-3 z-10 flex flex-col gap-3 rounded-[28px] border border-field bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:pl-6">
+        {totalKobo !== null ? (
+          <p
+            role="status"
+            aria-live="polite"
+            className={
+              milestoneTotalMatches
+                ? "text-sm text-ink-600 tabular-nums"
+                : "text-sm font-medium text-warning-700 tabular-nums"
+            }
+          >
+            Milestones total {formatCurrency(milestoneSumKobo)} of{" "}
+            {formatCurrency(totalKobo)}.
+          </p>
+        ) : (
+          <p className="text-sm text-ink-600">
+            Enter a total price to check your milestones against it.
+          </p>
+        )}
+        <div className="flex shrink-0 items-center gap-3">
+          <Link
+            href={cancelHref}
+            className={buttonStyles({ variant: "outline", size: "lg" })}
+          >
+            Cancel
+          </Link>
+          <button
+            type="submit"
+            disabled={submitting}
+            className={actionStyles("flex-1 sm:flex-none")}
+          >
+            <ActionLabel>
+              {submitting
+                ? "Saving…"
+                : mode === "create"
+                  ? "Create draft"
+                  : "Save changes"}
+            </ActionLabel>
+          </button>
+        </div>
       </div>
     </form>
   );

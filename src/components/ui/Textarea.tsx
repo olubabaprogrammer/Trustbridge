@@ -40,7 +40,6 @@ export function Textarea({
         aria-describedby={describedBy}
         className={cn(
           textareaClasses,
-          error && "border-danger-600",
           className,
         )}
       />

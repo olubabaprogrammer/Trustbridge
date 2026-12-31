@@ -39,7 +39,6 @@ export function Select({
         aria-describedby={describedBy}
         className={cn(
           controlClasses,
-          error && "border-danger-600",
           className,
         )}
       >

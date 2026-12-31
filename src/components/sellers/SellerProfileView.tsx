@@ -2,11 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { UpRightArrow } from "@/components/landing/Icons";
 import { ApiError } from "@/api/client";
 import { getSellerProfile } from "@/api/sellers";
-import { Button, buttonStyles } from "@/components/ui/Button";
+import {
+  ActionLabel,
+  Button,
+  actionStyles,
+  buttonStyles,
+} from "@/components/ui/Button";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Skeleton, SkeletonRows } from "@/components/ui/Skeleton";
 import { SellerStatisticsCard } from "@/components/sellers/SellerStatisticsCard";
 import { SellerVerificationCard } from "@/components/sellers/SellerVerificationCard";
 import { RequestQuoteModal } from "@/components/sellers/RequestQuoteModal";
@@ -58,13 +65,9 @@ export function SellerProfileView({
 
   if (loadState === "loading") {
     return (
-      <PageContainer className="py-10 sm:py-14">
-        <div
-          className="rounded-[28px] border border-line bg-surface p-8 text-xs text-ink-500"
-          role="status"
-        >
-          Loading seller profile…
-        </div>
+      <PageContainer className="space-y-8 py-10 sm:py-14">
+        <Skeleton className="h-10 w-3/5 max-w-md" />
+        <SkeletonRows label="Loading seller profile…" rows={5} />
       </PageContainer>
     );
   }
@@ -72,31 +75,33 @@ export function SellerProfileView({
   if (loadState === "not_found" || loadState === "error") {
     return (
       <PageContainer width="narrow" className="py-10 sm:py-14">
-        <div className="space-y-4 rounded-[28px] border border-line bg-surface p-8">
-          <h1 className="text-xl font-medium tracking-[-0.02em] text-ink-900">
-            Could not show this seller
-          </h1>
-          <p className="text-xs text-ink-600">{errorMessage}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setLoadState("loading");
-                setErrorMessage(null);
-                setReloadToken((token) => token + 1);
-              }}
-            >
-              Try again
-            </Button>
-            <Link
-              href="/sellers"
-              className={buttonStyles({ variant: "ghost", size: "sm" })}
-            >
-              Back to sellers
-            </Link>
-          </div>
-        </div>
+        <ErrorPanel
+          title="Could not show this seller"
+          headingLevel="h1"
+          actions={
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setLoadState("loading");
+                  setErrorMessage(null);
+                  setReloadToken((token) => token + 1);
+                }}
+              >
+                Try again
+              </Button>
+              <Link
+                href="/sellers"
+                className={buttonStyles({ variant: "ghost", size: "sm" })}
+              >
+                Back to sellers
+              </Link>
+            </>
+          }
+        >
+          {errorMessage}
+        </ErrorPanel>
       </PageContainer>
     );
   }
@@ -106,86 +111,62 @@ export function SellerProfileView({
   }
 
   return (
-    <PageContainer className="py-10 sm:py-14 space-y-10">
-      {/* 1. Profile Header */}
-      <header className="flex flex-col gap-6 border-b border-line pb-8 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-3">
-          <Link
-            href="/sellers"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-500 transition-colors hover:text-ink-900"
-          >
-            ← Back to sellers
-          </Link>
-
-          <div className="space-y-1.5">
-            <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
-              {profile.businessName}
-            </h1>
-            <p className="text-sm text-ink-600">
-              {profile.location} · {profile.category}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-ink-500">
-            <span>{profile.memberSinceLabel}</span>
-            <span>·</span>
-            <span>Account age, not a performance measure.</span>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center">
+    <PageContainer className="space-y-10 py-10 sm:py-14">
+      <PageHeader
+        title={profile.businessName}
+        back={{ href: "/sellers", label: "Back to sellers" }}
+        actions={
           <button
             type="button"
             onClick={() => setIsQuoteModalOpen(true)}
-            className="group inline-flex items-center gap-2.5 rounded-full bg-ink-900 px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-ink-700 active:scale-[0.98]"
+            className={actionStyles()}
           >
-            <span>Contact &amp; Request Quote</span>
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/15">
-              <UpRightArrow className="h-2.5 w-2.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-            </span>
+            <ActionLabel>Contact &amp; Request Quote</ActionLabel>
           </button>
-        </div>
-      </header>
+        }
+      >
+        <p>
+          {profile.location} · {profile.category}
+        </p>
+        <p className="text-sm leading-6">
+          <span className="font-medium text-ink-900">
+            {profile.memberSinceLabel}
+          </span>
+          <span className="mx-2" aria-hidden="true">
+            ·
+          </span>
+          <span>Account age, not a performance measure.</span>
+        </p>
+      </PageHeader>
 
-      {/* 2. Main Category Columns: Performance & Verification */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-        <div className="min-w-0 lg:col-span-7">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
+        <div className="min-w-0 lg:col-span-8">
           <SellerStatisticsCard statistics={profile.statistics} />
         </div>
-        <div className="min-w-0 lg:col-span-5">
+        <div className="min-w-0 lg:col-span-4">
           <SellerVerificationCard checks={profile.verification.checks} />
         </div>
       </div>
 
-      {/* 3. Reading Guide */}
-      <section className="space-y-6 rounded-[28px] border border-line bg-surface p-6 sm:p-8">
-        <h2 className="border-b border-line pb-4 text-xs font-medium uppercase tracking-[0.12em] text-ink-500">
+      <section className="space-y-5 border-t border-line pt-8">
+        <h2 className="text-xl font-medium tracking-[-0.03em] text-ink-900">
           How to read these numbers
         </h2>
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-          <div className="space-y-2">
-            <h3 className="text-xs font-medium text-ink-900">
-              How they are calculated
-            </h3>
-            <p className="text-xs leading-relaxed text-ink-600">
-              {profile.explanations.calculations}
-            </p>
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-xs font-medium text-ink-900">Verification</h3>
-            <p className="text-xs leading-relaxed text-ink-600">
-              {profile.explanations.verification}
-            </p>
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-xs font-medium text-ink-900">
-              What they do not prove
-            </h3>
-            <p className="text-xs leading-relaxed text-ink-600">
-              {profile.explanations.limits}
-            </p>
-          </div>
-        </div>
+        <dl className="space-y-5 text-sm leading-6">
+          {[
+            ["How they are calculated", profile.explanations.calculations],
+            ["Verification", profile.explanations.verification],
+            ["What they do not prove", profile.explanations.limits],
+          ].map(([term, detail]) => (
+            <div
+              key={term}
+              className="grid gap-x-8 gap-y-1 sm:grid-cols-[14rem_minmax(0,42rem)]"
+            >
+              <dt className="font-medium text-ink-900">{term}</dt>
+              <dd className="text-ink-600">{detail}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <RequestQuoteModal

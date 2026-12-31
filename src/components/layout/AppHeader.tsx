@@ -8,6 +8,7 @@ import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { UpRightArrow, RightArrow } from "@/components/landing/Icons";
 import type { UserRole } from "@/types";
 import styles from "./AppHeader.module.css";
+import { washFor } from "./wash";
 
 type NavItem = { href: string; label: string };
 
@@ -62,6 +63,7 @@ export function AppHeader() {
   const [sessionError, setSessionError] = useState<string | null>(null);
 
   const isHome = pathname === "/";
+  const wash = washFor(pathname);
   const theme = isHome ? "dark" : "light";
 
   const navItems: NavItem[] = user
@@ -106,10 +108,14 @@ export function AppHeader() {
 
   return (
     <>
+      {wash ? (
+        <div aria-hidden="true" className="page-wash" data-wash={wash} />
+      ) : null}
       <header
         className={headerClassName}
         data-theme={theme}
         data-route={isHome ? "home" : "page"}
+        data-wash={wash ?? undefined}
       >
         <div className={styles.row} data-reveal="nav">
           <Link

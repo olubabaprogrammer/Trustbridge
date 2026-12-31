@@ -28,6 +28,25 @@ Hallmark's "study" here means reading the built page, not inventing a direction.
 - **What still binds:** contrast, focus visibility, 44px targets, real data
   only, no invented metrics, no fake success states, reduced motion, keyboard.
 
+## App page background
+
+App pages sit on a pale mint tint, `--color-canvas` (`#f3f8f6`), with one soft
+radial gradient of `--sky` at the top edge. `AppHeader` draws it and
+`src/components/layout/wash.ts` picks the strength from the route:
+
+| Strength | `--sky` opacity | Pages |
+| --- | --- | --- |
+| strong | 55% | sign-in: `/login`, `/signup`, `/demo-login` |
+| plain | none, white | dashboard |
+| soft | 30% | sellers, track record, new order |
+| faint | 12% | orders, checkout, inquiries, disputes |
+
+The landing page has none of this and must not change when app pages do. Never
+add a second gradient, a blob or a tinted panel. The one exception is the
+dashboard's mint cut-corner card, below. Forms, tables and the main
+panel are solid `--white` with a hairline; supporting details sit directly on the
+tint.
+
 ## Colour tokens with roles
 
 Landing tokens live in `src/app/globals.css` `:root`. App screens may use the
@@ -36,16 +55,18 @@ Landing tokens live in `src/app/globals.css` `:root`. App screens may use the
 | Token | Value | Role | App alias |
 | --- | --- | --- | --- |
 | `--night` | `#020a16` | dark ground, overlay scrim | — |
-| `--white` | `#ffffff` | paper/canvas, inverse text, primary pill fill | `--color-surface`, `--color-canvas` |
+| `--white` | `#ffffff` | panels, inverse text, landing paper | `--color-surface` |
+| `--color-canvas` | `#f3f8f6` | app page background | itself |
+| `--color-field` | `#808080` | field and outline-button borders, 3.9:1 on white | itself |
 | `--ink` | `#161616` | strongest text on white, text on white pill | `--color-ink-900` |
 | `--graphite` | `#3b3b3b` | body text, headings on light, dark pill fill | `--color-ink-700` |
 | `--muted` | `#898989` | landing only: step index on dark glass | — |
 | `--color-ink-500` | `#6b6b6b` | quiet labels and helper text on light app screens (`#898989` is only 3.5:1 on white) | itself |
-| `--sky` | `#63c6ae` | accent signal on light: serif word, arrow discs, metric values | `--color-brand-500` (approx.) |
+| `--sky` | `#63c6ae` | arrow discs and the page gradient; landing also uses it for its serif word and metric values | `--color-mint` |
 | `--blue` | `#3fd6a6` | brand bright: ring/card gradient start | `--color-brand-500` |
 | `--blue-deep` | `#0c9a8c` | brand deep: ring gradient end, dark green text | `--color-brand-600` |
 | `--blue-pale` | `#b3ecd9` | brand pale: emphasis card gradient end | `--color-brand-100` |
-| `--card-top` | `#f6f6f6` | light card gradient start, secondary surface | `--color-surface-card` |
+| `--card-top` | `#f6f6f6` | light card gradient start | `--color-surface-card` is the mint-leaning app version, `#edf3f1` |
 | `--card-bottom` | `#eaeaea` | light card gradient end | — |
 | `--rule` | `#888888` | hairline on glass/dark | `--color-line` |
 | `--glass` | `rgba(102,102,102,.30)` | glass card / nav pill | — |
@@ -58,7 +79,9 @@ Semantic state tokens already exist for app screens: `--color-success-50/-600/-7
 `--color-dispute-50/-600`. `--color-accent-orange` is misnamed and resolves to
 `#0c9a8c`; do not add an orange.
 
-Rules: the green family is the only brand accent. Semantic colours appear only
+Rules: the green family is the only brand accent. On light surfaces mint is
+never used for small text or links: links are `--ink` with an underline. The one
+green text allowed is a single large serif word in a title (`--color-brand-700`). Semantic colours appear only
 for state, never decoration. Neutrals stay neutral. No purple-blue gradients, no
 new hues, no pure black (`#000`) and no gradients beyond the established card and
 ring ramps.
@@ -94,7 +117,8 @@ where `--u` = 1.
 At <=1023px the display steps to `48u` (`58.5u` serif); at <=480px to `34u`
 (`41u` serif). Never add a third family, never set body in the serif, never mix
 weights inside one heading. Uppercase tracked labels are a deliberate part of
-this language; do not "correct" them to Hallmark's sentence-case rule.
+the landing page; leave them there. App pages use sentence-case labels at 14px
+and never put a small label or badge above a page title.
 
 ## The `--u` scale and spacing
 
@@ -141,8 +165,9 @@ components except `100svh` for full-height sections.
   `1.03`; icon buttons scale to `1.08`.
 - **Hover is one signal:** whole-control `scale(1.03)` or an opacity step. The
   fill colour does not change. No lift, no shadow, no image zoom.
-- **One filled primary per view.** Secondaries are outline or text.
-- **Focus (app requirement):** `outline: 2px solid var(--sky); outline-offset: 2px`,
+- **One main action per page**, built with `actionStyles` + `ActionLabel`.
+  Secondaries are outline or text.
+- **Focus (app requirement):** `outline: 2px solid var(--color-brand-600)`, offset 2px,
   appearing instantly. The landing omits it; app pages must not.
 - **Targets:** app controls `32u–40u` tall with a 44px minimum hit area (expand
   with a pseudo-element); mobile full-width when alone in a row.
@@ -203,8 +228,8 @@ rounded generic cards with drop shadows.
 - Do not run Hallmark theme picking, macrostructure draws, log-driven variation
   or a scaffold `tokens.css`; `globals.css` stays the source of truth.
 - Do not replace the italic serif accent with a sans, and do not delete the
-  uppercase tracked labels or middle-dot meta — they are the landing voice (but
-  use them only for the label/meta role).
+  landing page's uppercase tracked labels. Do not bring those labels to app
+  pages.
 - No purple-blue gradients, neon, glow blobs, glass on white, card-in-card,
   emoji icons, invented metrics, fake success, or two filled buttons together.
 - Do not put a marketing hero, centred headline stack or photo-led fold on an
@@ -212,37 +237,45 @@ rounded generic cards with drop shadows.
 
 ## How these map to app screens
 
-**Shell.** Keep `AppHeader` (sticky white on app routes) and the white canvas.
-Use `--edge` gutters and one left-aligned container; no hero, no section deck.
-A page title is one display/section line (`56u` statement scale or `40–48u`),
-with at most one primary pill action in the page header. Prose caps at ~65ch;
-tables and data grids may run full width.
+**Shell.** Keep `AppHeader` (sticky on app routes, same tint as the page) and the
+tinted background above. Every page opens with `PageHeader`: an optional back
+link, one title, one or two plain sentences, and at most one main action. Prose
+caps at ~65ch; tables and data grids may run full width.
 
-**Forms.** Label above the field at `11u/500`, uppercase, tracked `+0.08em`,
-graphite or muted. Inputs `39u–44u` tall, `1px solid rgba(22,22,22,.12)`,
-`--white` fill, body `15.3u`, radius `--radius-pill` for single-line and
-`--radius-lens` for textarea (`min-height: 6rem`, `resize: vertical`). Helper
-`13.4u` muted on a reserved line; error replaces it. Focus is the instant `sky`
-outline; the border width never changes. Error: `--color-danger-600` border,
-`danger-700` text, `aria-invalid`. Success only from a real response. Submit is
-one primary pill; disabled only while a request is in flight (`opacity .55` +
-`not-allowed`). Required fields say so in words.
+**Page jobs.** Lay each page out around what the person came to do, not as equal
+boxes. The dashboard follows the landing sections: white ground, `--edge`
+gutters, a 64px title with the name in the serif, one mint `CutCard` for the
+first task, and one large serif money figure. Everything else is open hairline
+rows, never boxes. It leads with "Needs your action", which lists only what
+`getAvailableEvents` already allows. Active orders show their milestones as
+segments plus words ("1 of 2 approved") and a labelled due date; finished work is
+summed up, not listed. There is only ever one mint card on a page. The directory uses comparison rows, the
+profile leads with the track record, the track record is one timeline, and the
+order form keeps its milestone total in view.
+
+**Forms.** Label above the field at 14px/500, sentence case, `--ink`. Inputs 44px
+tall, `1px solid var(--color-field)`, `--white` fill, radius `--radius-pill` for
+single-line and `--radius-lens` for textareas. The border must stay clearly
+visible (3:1 or better); it darkens on hover and its width never changes. Helper
+text sits under the field; the error replaces it, with a
+`--color-danger-600` border, `danger-700` text and `aria-invalid`. Success only
+from a real response. Submit is the main action; disabled only while a request is
+in flight. Required fields say so in words.
 
 **Tables.** Full width, horizontal `1px` hairlines only, no outer border and no
-card. Header cells `11u/500`, uppercase, tracked `+0.08em`, muted; body
+card. Header cells 13px/500, sentence case, muted; body
 `15.3u`; numeric cells `13.8u/500` tabular. Row height `56u–64u`; the name
 column is `500`; hover is one `#f6f6f6` row tint. No zebra stripes, no vertical
 grid. On mobile restack each row as a labelled block or pin the name and action
 columns.
 
 **Lists.** Rows parted by a hairline. Primary line `15.3u–19.2u/500` graphite;
-meta `11u` uppercase tracked muted; right-hand value `13.8u/500` in `--sky` when
-it is the signal. The whole row is the hit target; the action sits at the row
+meta 14px muted; right-hand value 500 in `--ink`. The whole row is the hit target; the action sits at the row
 end.
 
-**Badges.** Pills `24u–30u` tall, text `10.7u–11u/500`, uppercase, tracked
-`+0.10em`. Neutral: `#f6f6f6` with muted text. Semantic: `success-50/700`,
-`warning-50/700`, `danger-50/700`, `dispute-50/600`, `brand-50/700`. Demo tags
+**Badges.** Pills `24u–30u` tall, text 11–12px/500, sentence case. Status only,
+never above a title. Neutral: `#f6f6f6` with muted text. Semantic: `success-50/700`,
+`warning-50/700`, `danger-50/700`, `dispute-50/600`, `brand-50` with `--ink`. Demo tags
 keep the "FICTIONAL DEMO DATA" treatment. No status dots, no emoji.
 
 **Modals.** Use a `<dialog>` with `showModal()`, focus trap, Escape, backdrop
@@ -257,11 +290,11 @@ line on why it matters, and one action pill. No illustration, no bare "No
 results". Optionally place it in a cut-corner light card.
 
 **Loading states.** Skeletons in the shape of what is coming (table rows, list
-rows, cards) using the `#f6f6f6 → #eaeaea` surface; no layout shift. A spinner
+rows, cards) from `Skeleton` and `SkeletonRows`; no layout shift. A spinner
 belongs only inside the submitting button, beside or replacing its label. No
 full-page spinner; show loading after 150–300ms and keep it at least 300ms.
 
-**Error states.** Inline panel: `--color-danger-50` background, `1px
+**Error states.** `ErrorPanel`, inline: `--color-danger-50` background, `1px
 --color-danger-600` border, `--color-danger-700` text; one `15.3u/500` line on
 what broke, one line on what to do, and one retry/primary pill. Never a toast
 for an error the user can see in place; never a success state without a request.

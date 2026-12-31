@@ -2,26 +2,26 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
 import { getOrders } from "@/api/orders";
 import { fetchInquiries } from "@/api/inquiries";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
-import { Button } from "@/components/ui/Button";
-import { PageContainer } from "@/components/ui/PageContainer";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { ActionBand, type Task } from "@/components/dashboard/ActionBand";
+import { OrderRows } from "@/components/dashboard/OrderRows";
+import { Badge } from "@/components/ui/Badge";
+import {
+  ActionLabel,
+  Button,
+  actionStyles,
+  buttonStyles,
+} from "@/components/ui/Button";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/cn";
+import { formatCurrency } from "@/lib/format";
+import { inquiryStatusBadge } from "@/lib/inquiryLabels";
+import { needsReply, nextOrderAction } from "@/lib/nextAction";
 import type { Inquiry, Order } from "@/types";
-
-const orderStatusLabel: Record<Order["status"], string> = {
-  draft: "Draft",
-  awaiting_acceptance: "Awaiting acceptance",
-  awaiting_funding: "Awaiting funding",
-  in_progress: "In progress",
-  awaiting_delivery: "Awaiting delivery",
-  disputed: "Disputed",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -35,25 +35,90 @@ export default function DashboardPage() {
   );
 }
 
+const textLink =
+  "relative text-sm font-medium text-ink-900 underline decoration-field underline-offset-4 transition-colors after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] hover:decoration-ink-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600";
+
 function SectionError({
   message,
+  retryLabel,
   onRetry,
 }: {
   message: string;
+  retryLabel: string;
   onRetry: () => void;
 }) {
   return (
-    <div
-      role="alert"
-      className="space-y-3 rounded-[28px] border border-danger-600 bg-danger-50 p-6 text-danger-700"
+    <ErrorPanel
+      title={message}
+      headingLevel="p"
+      actions={
+        <Button variant="outline" size="lg" onClick={onRetry}>
+          {retryLabel}
+        </Button>
+      }
     >
-      <p className="text-sm font-medium">{message}</p>
-      <p className="text-xs">Check your connection and try again.</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        Try again
-      </Button>
+      Check your connection and try again.
+    </ErrorPanel>
+  );
+}
+
+function SectionHeading({
+  title,
+  href,
+  linkLabel,
+}: {
+  title: string;
+  href: string;
+  linkLabel: string;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 pb-4">
+      <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
+        {title}
+      </h2>
+      <Link href={href} className={cn(textLink, "shrink-0")}>
+        {linkLabel}
+      </Link>
     </div>
   );
+}
+
+/** Placeholder rows with the same height and lines as the real ones. */
+function RowsLoading({ label, rows }: { label: string; rows: number }) {
+  return (
+    <div role="status" className="divide-y divide-line border-t border-line">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, index) => (
+        <div
+          key={index}
+          className="flex min-h-[89px] items-center justify-between gap-6"
+        >
+          <div className="min-w-0 flex-1 space-y-3">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="h-3 w-3/5" />
+          </div>
+          <Skeleton className="h-4 w-20" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Large serif money figure. The serif has no naira sign, so that stays sans. */
+function MoneyFigure({ amountKobo }: { amountKobo: number }) {
+  const [, sign, digits] =
+    /^(\D*)(.*)$/.exec(formatCurrency(amountKobo, "NGN")) ?? [];
+
+  return (
+    <>
+      <span className="mr-1 text-[0.62em]">{sign}</span>
+      <span className="font-serif italic tracking-[-0.02em]">{digits}</span>
+    </>
+  );
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 function DashboardContent() {
@@ -132,308 +197,264 @@ function DashboardContent() {
     0,
   );
 
-  const roleHeading = isSeller
-    ? "Seller Dashboard"
-    : isBuyer
-    ? "Buyer Dashboard"
-    : "Reviewer Dashboard";
+  const tasks: Task[] = [
+    ...orders.flatMap((order) => {
+      const action = nextOrderAction(order, user);
 
-  const roleSubtitle = isSeller
-    ? "Manage your studio orders, client inquiries, and milestone releases."
-    : isBuyer
-    ? "Track your custom fashion orders, milestones, and makers."
-    : "Monitor platform orders, active disputes, and case resolutions.";
+      return action
+        ? [
+            {
+              key: order.id,
+              href: `/orders/${order.id}`,
+              action,
+              about: `${order.title} · ${order.reference}`,
+              detail: formatCurrency(order.totalAmountKobo, order.currency),
+            },
+          ]
+        : [];
+    }),
+    ...inquiries
+      .filter((inquiry) => needsReply(inquiry, user))
+      .map((inquiry) => ({
+        key: inquiry.id,
+        href: `/inquiries/${inquiry.id}`,
+        action: `Reply to ${
+          isSeller
+            ? inquiry.buyer?.fullName || "the buyer"
+            : inquiry.business?.name || "the seller"
+        }`,
+        about: inquiry.itemTitle,
+        detail: inquiry.messages?.at(-1)?.message ?? "",
+      })),
+  ];
+
+  const loading = ordersState === "loading" || inquiriesState === "loading";
+  const incomplete = ordersState === "error" || inquiriesState === "error";
+
+  const overview = loading
+    ? "Loading your orders and inquiries…"
+    : incomplete
+      ? "Some of your information did not load."
+      : `${
+          tasks.length === 0
+            ? "Nothing needs you"
+            : `${plural(tasks.length, "thing needs", "things need")} you`
+        }. ${
+          activeOrders.length === 0
+            ? "No orders are"
+            : plural(activeOrders.length, "order is", "orders are")
+        } active.`;
+
+  const counts = [
+    {
+      label: "Completed orders",
+      value: ordersReady ? completedOrders.length : "—",
+    },
+    {
+      label: "Active orders",
+      value: ordersReady ? activeOrders.length : "—",
+    },
+    isReviewer
+      ? {
+          label: "Disputed orders",
+          value: ordersReady ? disputedOrders.length : "—",
+        }
+      : {
+          label: "Open inquiries",
+          value: inquiriesState === "ready" ? pendingInquiries.length : "—",
+        },
+  ];
+
+  // Finished work is summed up beside the list unless it is all there is.
+  const showActive = activeOrders.length > 0 || orders.length === 0;
+  const listedOrders = (showActive ? activeOrders : orders).slice(0, 5);
 
   return (
-    <PageContainer className="py-10 sm:py-14 space-y-12">
-      {/* 1. Dashboard Header */}
-      <header className="flex flex-col gap-6 border-b border-line pb-8 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-2.5">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500">
-            {roleHeading}
-          </p>
-          <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
-            Welcome, {user.fullName}
+    <div className="mx-auto flex w-full max-w-[1920px] flex-col px-[var(--edge)] pb-16 pt-8 lg:pb-24 lg:pt-12">
+      {/* On phones the buttons drop below the tasks; the header dissolves so
+          they can be ordered with the sections. */}
+      <header className="contents lg:flex lg:items-end lg:justify-between lg:gap-10">
+        <div className="order-1 min-w-0">
+          <h1 className="text-balance text-4xl font-normal leading-none tracking-[-0.04em] text-ink-700 [overflow-wrap:anywhere] md:text-5xl lg:text-[64px]">
+            Welcome,{" "}
+            <span className="font-serif text-[1.16em] italic leading-[0.9] tracking-[-0.02em] text-brand-700">
+              {user.fullName}
+            </span>
           </h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-ink-600">
-            {roleSubtitle}
+          <p className="mt-3 text-base leading-6 text-ink-600 lg:mt-5 lg:text-lg">
+            {overview}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="order-3 mt-8 flex flex-col items-center gap-5 sm:flex-row lg:mt-0 lg:shrink-0 lg:flex-row-reverse lg:gap-7">
+          <Link
+            href={isSeller ? "/orders/new" : isBuyer ? "/sellers" : "/disputes"}
+            className={actionStyles("w-full sm:w-auto")}
+          >
+            <ActionLabel>
+              {isSeller
+                ? "New order agreement"
+                : isBuyer
+                  ? "Browse sellers"
+                  : "Open disputes"}
+            </ActionLabel>
+          </Link>
           {isSeller ? (
-            <>
-              <Link
-                href="/orders/new"
-                className="inline-flex items-center justify-center rounded-full bg-ink-900 px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-ink-700"
-              >
-                New Order Agreement
-              </Link>
-              <Link
-                href="/seller/track-record"
-                className="inline-flex items-center justify-center rounded-full border border-line bg-white px-5 py-2.5 text-xs font-medium text-ink-900 transition-colors hover:border-ink-500"
-              >
-                View Track Record
-              </Link>
-            </>
-          ) : null}
-
-          {isBuyer ? (
-            <Link
-              href="/sellers"
-              className="inline-flex items-center justify-center rounded-full bg-ink-900 px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-ink-700"
-            >
-              Browse Sellers
+            <Link href="/seller/track-record" className={textLink}>
+              View track record
             </Link>
-          ) : null}
-
-          {isReviewer ? (
-            <>
-              <Link
-                href="/disputes"
-                className="inline-flex items-center justify-center rounded-full bg-ink-900 px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-ink-700"
-              >
-                Open Disputes
-              </Link>
-              <Link
-                href="/orders"
-                className="inline-flex items-center justify-center rounded-full border border-line bg-white px-5 py-2.5 text-xs font-medium text-ink-900 transition-colors hover:border-ink-500"
-              >
-                All Orders
-              </Link>
-            </>
           ) : null}
         </div>
       </header>
 
-      {/* 2. Overview Metrics */}
-      <section aria-label="Key metrics" className="space-y-4">
-        <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-ink-500">
-          Overview
-        </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-          <div className="flex flex-col justify-between gap-4 rounded-[28px] border border-line bg-surface p-6">
-            <p className="text-xs font-medium text-ink-500">Active Orders</p>
-            <p className="text-3xl font-normal tracking-[-0.03em] text-ink-900 tabular-nums sm:text-4xl">
-              {ordersReady ? activeOrders.length : "—"}
-            </p>
-            <p className="text-xs text-ink-500">
-              In production or awaiting funding
-            </p>
-          </div>
+      <ActionBand
+        className="order-2 mt-8 lg:mt-14"
+        tasks={tasks}
+        loading={loading}
+        incomplete={incomplete}
+      />
 
-          <div className="flex flex-col justify-between gap-4 rounded-[28px] border border-line bg-surface p-6">
-            <p className="text-xs font-medium text-ink-500">
-              Completed Orders
-            </p>
-            <p className="text-3xl font-normal tracking-[-0.03em] text-ink-900 tabular-nums sm:text-4xl">
-              {ordersReady ? completedOrders.length : "—"}
-            </p>
-            <p className="text-xs text-ink-500">Delivered and released</p>
-          </div>
-
-          {isReviewer ? (
-            <Link
-              href="/disputes"
-              className="group flex flex-col justify-between gap-4 rounded-[28px] border border-line bg-surface p-6 transition-colors hover:border-ink-500 hover:bg-surface-card"
-            >
-              <p className="text-xs font-medium text-ink-500">
-                Disputed Orders
-              </p>
-              <p className="text-3xl font-normal tracking-[-0.03em] text-ink-900 tabular-nums sm:text-4xl">
-                {ordersReady ? disputedOrders.length : "—"}
-              </p>
-              <p className="inline-flex items-center gap-1 text-xs font-medium text-ink-700 group-hover:text-ink-900">
-                <span>Review disputes</span>
-                <ChevronRight className="h-3.5 w-3.5" />
-              </p>
-            </Link>
-          ) : (
-            <Link
-              href="/inquiries"
-              className="group flex flex-col justify-between gap-4 rounded-[28px] border border-line bg-surface p-6 transition-colors hover:border-ink-500 hover:bg-surface-card"
-            >
-              <p className="text-xs font-medium text-ink-500">
-                {isSeller ? "Client Inquiries" : "My Inquiries"}
-              </p>
-              <p className="text-3xl font-normal tracking-[-0.03em] text-ink-900 tabular-nums sm:text-4xl">
-                {inquiriesState === "ready" ? pendingInquiries.length : "—"}
-              </p>
-              <p className="inline-flex items-center gap-1 text-xs font-medium text-ink-700 group-hover:text-ink-900">
-                <span>Open Inquiries &amp; Chats</span>
-                <ChevronRight className="h-3.5 w-3.5" />
-              </p>
-            </Link>
-          )}
-
-          <div className="flex flex-col justify-between gap-4 rounded-[28px] border border-line bg-surface p-6">
-            <p className="text-xs font-medium text-ink-500">
-              {isSeller
-                ? "Completed Volume"
-                : isBuyer
-                ? "Completed Spend"
-                : "Completed Volume"}
-            </p>
-            <p className="text-2xl font-normal tracking-[-0.03em] text-ink-900 tabular-nums sm:text-3xl">
-              {ordersReady ? formatCurrency(totalVolumeKobo, "NGN") : "—"}
-            </p>
-            <p className="text-xs text-ink-500">Released across orders</p>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Main Category Sections */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-        {/* Primary Category: Orders */}
-        <section className="space-y-4 lg:col-span-8">
-          <div className="flex items-center justify-between border-b border-line pb-3">
-            <h2 className="text-sm font-medium tracking-[-0.01em] text-ink-900">
-              Recent Orders
-            </h2>
-            <Link
-              href="/orders"
-              className="inline-flex items-center gap-1 text-xs font-medium text-ink-600 transition-colors hover:text-ink-900"
-            >
-              <span>View all orders</span>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+      <div className="order-4 mt-14 grid gap-x-16 gap-y-14 lg:mt-[72px] xl:grid-cols-12 xl:items-start">
+        <section className="min-w-0 xl:col-span-8">
+          <SectionHeading
+            title={showActive ? "Active orders" : "Recent orders"}
+            href="/orders"
+            linkLabel="View all orders"
+          />
 
           {ordersState === "loading" ? (
-            <div
-              role="status"
-              className="rounded-[28px] border border-line bg-surface p-8 text-xs text-ink-600"
-            >
-              Loading orders…
-            </div>
+            <RowsLoading label="Loading orders…" rows={4} />
           ) : ordersState === "error" ? (
             <SectionError
               message="Your orders could not load."
+              retryLabel="Reload orders"
               onRetry={retryOrders}
             />
           ) : orders.length === 0 ? (
-            <div className="space-y-3 rounded-[28px] border border-dashed border-line bg-surface-card px-6 py-12 text-center">
-              <p className="text-sm font-medium text-ink-900">
+            <div className="border-t border-line pt-5">
+              <p className="text-lg font-medium tracking-[-0.02em] text-ink-900">
                 No orders yet
               </p>
-              <p className="mx-auto max-w-sm text-xs leading-relaxed text-ink-600">
+              <p className="mt-1 max-w-md text-base leading-6 text-ink-600">
                 {isSeller
                   ? "Create an order agreement or wait for clients to send inquiries."
                   : isBuyer
-                  ? "Connect with a seller to begin your first order."
-                  : "Orders across the platform will appear here."}
+                    ? "Connect with a seller to begin your first order."
+                    : "Orders across the platform will appear here."}
               </p>
               {isBuyer ? (
-                <div className="pt-2">
-                  <Link
-                    href="/sellers"
-                    className="inline-flex items-center justify-center rounded-full border border-line bg-white px-4 py-2 text-xs font-medium text-ink-900 transition-colors hover:border-ink-500"
-                  >
-                    Find Sellers
-                  </Link>
-                </div>
+                <Link
+                  href="/sellers"
+                  className={buttonStyles({
+                    variant: "outline",
+                    size: "lg",
+                    className: "mt-5",
+                  })}
+                >
+                  Find sellers
+                </Link>
               ) : null}
             </div>
           ) : (
-            <div className="divide-y divide-line overflow-hidden rounded-[28px] border border-line bg-surface">
-              {orders.slice(0, 5).map((order) => (
-                <Link
-                  key={order.id}
-                  href={`/orders/${order.id}`}
-                  className="flex flex-col justify-between gap-4 px-6 py-5 transition-colors hover:bg-surface-card sm:flex-row sm:items-center"
-                >
-                  <div className="min-w-0 space-y-1.5">
-                    <p className="truncate text-sm font-medium text-ink-900">
-                      {order.title}
-                    </p>
-                    <p className="text-xs text-ink-500">
-                      {order.reference} · {formatDate(order.createdAt)} ·{" "}
-                      {order.agreement?.milestones.length || 0} milestone(s)
-                    </p>
-                  </div>
-
-                  <div className="flex shrink-0 items-center justify-between gap-6 sm:justify-end">
-                    <span className="rounded-full border border-line bg-surface-50 px-3 py-1 text-[11px] font-medium text-ink-700">
-                      {orderStatusLabel[order.status]}
-                    </span>
-                    <span className="min-w-[96px] text-right text-sm font-medium text-ink-900 tabular-nums">
-                      {formatCurrency(order.totalAmountKobo, order.currency)}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
+            <OrderRows orders={listedOrders} />
           )}
         </section>
 
-        {/* Secondary Category: Inquiries & Chats */}
-        <section className="space-y-4 lg:col-span-4">
-          <div className="flex items-center justify-between border-b border-line pb-3">
-            <h2 className="text-sm font-medium tracking-[-0.01em] text-ink-900">
-              Recent Inquiries
-            </h2>
-            <Link
+        <div className="grid min-w-0 gap-x-16 gap-y-14 md:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
+          <section aria-label="Summary">
+            <dl>
+              <div className="flex flex-col-reverse gap-2 pb-5">
+                <dt className="text-base text-ink-600">
+                  {isBuyer ? "Completed spend" : "Completed volume"}
+                </dt>
+                <dd className="text-5xl leading-none text-ink-900 lg:text-[64px]">
+                  {ordersReady ? (
+                    <MoneyFigure amountKobo={totalVolumeKobo} />
+                  ) : ordersState === "loading" ? (
+                    <Skeleton className="h-12 w-52 lg:h-16" />
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+              {counts.map((item) => (
+                <div
+                  key={item.label}
+                  className="flex items-baseline justify-between gap-4 border-t border-line py-3"
+                >
+                  <dt className="text-base text-ink-600">{item.label}</dt>
+                  <dd className="text-lg font-medium text-ink-900 tabular-nums">
+                    {item.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section className="min-w-0">
+            <SectionHeading
+              title="Inquiries"
               href="/inquiries"
-              className="inline-flex items-center gap-1 text-xs font-medium text-ink-600 transition-colors hover:text-ink-900"
-            >
-              <span>Inquiries &amp; Chats</span>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          {inquiriesState === "loading" ? (
-            <div
-              role="status"
-              className="rounded-[28px] border border-line bg-surface p-8 text-xs text-ink-600"
-            >
-              Loading inquiries…
-            </div>
-          ) : inquiriesState === "error" ? (
-            <SectionError
-              message="Your inquiries could not load."
-              onRetry={retryInquiries}
+              linkLabel="View all inquiries"
             />
-          ) : inquiries.length === 0 ? (
-            <div className="space-y-2 rounded-[28px] border border-dashed border-line bg-surface-card px-6 py-10 text-center">
-              <p className="text-sm font-medium text-ink-900">
-                No inquiries yet
-              </p>
-              <p className="text-xs leading-relaxed text-ink-600">
-                {isSeller
-                  ? "Inquiries from prospective clients will appear here."
-                  : isBuyer
-                  ? "Requests you send to sellers will show here."
-                  : "No open inquiries."}
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-line overflow-hidden rounded-[28px] border border-line bg-surface">
-              {inquiries.slice(0, 4).map((inq) => (
-                <Link
-                  key={inq.id}
-                  href={`/inquiries/${inq.id}`}
-                  className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-card"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <p className="truncate text-sm font-medium text-ink-900">
-                      {inq.itemTitle}
-                    </p>
-                    <p className="truncate text-xs text-ink-500">
-                      {isSeller
-                        ? inq.buyer?.fullName || "Buyer"
-                        : inq.business?.name || "Seller"}
-                    </p>
-                  </div>
 
-                  <span className="shrink-0 rounded-full border border-line bg-surface-50 px-2.5 py-0.5 text-[11px] font-medium capitalize text-ink-700">
-                    {inq.status}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
+            {inquiriesState === "loading" ? (
+              <RowsLoading label="Loading inquiries…" rows={2} />
+            ) : inquiriesState === "error" ? (
+              <SectionError
+                message="Your inquiries could not load."
+                retryLabel="Reload inquiries"
+                onRetry={retryInquiries}
+              />
+            ) : inquiries.length === 0 ? (
+              <div className="border-t border-line pt-5">
+                <p className="text-lg font-medium tracking-[-0.02em] text-ink-900">
+                  No inquiries yet
+                </p>
+                <p className="mt-1 text-base leading-6 text-ink-600">
+                  {isSeller
+                    ? "Requests from prospective clients will appear here."
+                    : isBuyer
+                      ? "Requests you send to sellers will show here."
+                      : "No open inquiries."}
+                </p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-line border-t border-line">
+                {inquiries.slice(0, 4).map((inquiry) => {
+                  const status = inquiryStatusBadge(inquiry.status);
+                  const last = inquiry.messages?.at(-1);
+
+                  return (
+                    <li key={inquiry.id}>
+                      <Link
+                        href={`/inquiries/${inquiry.id}`}
+                        className="-mx-3 block rounded-[16px] px-3 py-5 transition-colors hover:bg-surface-card focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600"
+                      >
+                        <span className="flex items-start justify-between gap-4">
+                          <span className="min-w-0 text-lg font-medium leading-6 tracking-[-0.02em] text-ink-900 [overflow-wrap:anywhere]">
+                            {inquiry.itemTitle}
+                          </span>
+                          <Badge variant={status.variant} className="shrink-0">
+                            {status.label}
+                          </Badge>
+                        </span>
+                        <span className="mt-1 line-clamp-2 text-sm leading-5 text-ink-600 [overflow-wrap:anywhere]">
+                          {last
+                            ? `${last.senderId === user.id ? "You" : (last.senderId === inquiry.buyerId ? inquiry.buyer?.fullName : inquiry.business?.name) || "Client"}: ${last.message}`
+                            : isSeller
+                              ? inquiry.buyer?.fullName || "Buyer"
+                              : inquiry.business?.name || "Seller"}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
-    </PageContainer>
+    </div>
   );
 }

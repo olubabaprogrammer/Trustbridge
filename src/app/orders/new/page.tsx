@@ -9,14 +9,13 @@ import { OrderAgreementForm } from "@/components/orders/OrderAgreementForm";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { SkeletonRows } from "@/components/ui/Skeleton";
 import type { Inquiry } from "@/types";
 
 function FormLoading() {
-  return (
-    <Card className="text-sm text-ink-600" role="status">
-      Loading form…
-    </Card>
-  );
+  return <SkeletonRows label="Loading form…" rows={4} />;
 }
 
 function NewOrderForm() {
@@ -52,33 +51,31 @@ function InquiryOrderForm({ inquiryId }: { inquiryId: string }) {
 
   if (failed) {
     return (
-      <div
-        role="alert"
-        className="space-y-3 rounded-[28px] border border-danger-600 bg-danger-50 p-6 text-danger-700"
+      <ErrorPanel
+        title="Could not load the inquiry"
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setFailed(false);
+                setReloadToken((token) => token + 1);
+              }}
+            >
+              Try again
+            </Button>
+            <Link
+              href="/inquiries"
+              className={buttonStyles({ variant: "ghost", size: "sm" })}
+            >
+              Back to inquiries
+            </Link>
+          </>
+        }
       >
-        <h2 className="text-sm font-medium">Could not load the inquiry</h2>
-        <p className="text-xs">
-          Try again, or go back and open the inquiry from your list.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setFailed(false);
-              setReloadToken((token) => token + 1);
-            }}
-          >
-            Try again
-          </Button>
-          <Link
-            href="/inquiries"
-            className={buttonStyles({ variant: "ghost", size: "sm" })}
-          >
-            Back to inquiries
-          </Link>
-        </div>
-      </div>
+        Try again, or go back and open the inquiry from your list.
+      </ErrorPanel>
     );
   }
 
@@ -88,7 +85,7 @@ function InquiryOrderForm({ inquiryId }: { inquiryId: string }) {
 
   if (inquiry.orderId) {
     return (
-      <Card tone="inner" className="space-y-3">
+      <Card className="space-y-4">
         <h2 className="text-lg font-medium text-ink-900">
           This inquiry already has an order
         </h2>
@@ -108,19 +105,13 @@ function InquiryOrderForm({ inquiryId }: { inquiryId: string }) {
 export default function NewOrderPage() {
   return (
     <RoleGuard allowedRoles={["seller"]}>
-      <PageContainer width="narrow" className="space-y-8 py-10 sm:py-14">
-        <div className="space-y-2.5 border-b border-line pb-8">
-          <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500">
-            Agreement · Draft
-          </span>
-          <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
-            New order agreement
-          </h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-ink-600">
+      <PageContainer className="max-w-6xl! space-y-10 py-10 sm:py-14">
+        <PageHeader title="New order agreement">
+          <p>
             Set out the work, price and milestones. Nothing is sent until you
             send the agreement from the order page.
           </p>
-        </div>
+        </PageHeader>
 
         <Suspense fallback={<FormLoading />}>
           <NewOrderForm />

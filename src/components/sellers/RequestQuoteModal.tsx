@@ -95,71 +95,51 @@ export function RequestQuoteModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && <Alert variant="error">{error}</Alert>}
 
-          <div>
-            <label className="block text-sm font-medium text-ink-900 mb-1">
-              What do you want to order? *
-            </label>
-            <Input
+          <Input
+              label="What do you want to order? *"
               type="text"
               required
               placeholder="e.g. 3-Piece Bespoke Agbada with Embroidery"
               value={itemTitle}
               onChange={(e) => setItemTitle(e.target.value)}
             />
-          </div>
 
-          <div>
-            <label className="block text-sm font-medium text-ink-900 mb-1">
-              Details & Specifications *
-            </label>
-            <Textarea
+          <Textarea
+              label="Details & Specifications *"
               required
               rows={3}
               placeholder="Describe color, fabric preference, measurements, or style notes…"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-ink-900 mb-1">
-                Target Budget (₦, optional)
-              </label>
-              <Input
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Target Budget (₦, optional)"
                 type="number"
                 min="0"
                 step="any"
                 placeholder="e.g. 75000"
                 value={budgetNaira}
                 onChange={(e) => setBudgetNaira(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-ink-900 mb-1">
-                Target Date (optional)
-              </label>
-              <Input
+            />
+            <Input
+              label="Target Date (optional)"
                 type="date"
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
-              />
-            </div>
+            />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-ink-900 mb-1">
-              First message to seller
-            </label>
-            <Textarea
+          <Textarea
+              label="First message to seller"
               rows={2}
               placeholder="Hi! I saw your portfolio and would love to collaborate on this..."
               value={initialMessage}
               onChange={(e) => setInitialMessage(e.target.value)}
             />
-          </div>
 
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-line">
+          <div className="flex items-center justify-end gap-3 border-t border-line pt-5">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
               Cancel
             </Button>
