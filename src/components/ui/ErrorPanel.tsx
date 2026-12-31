@@ -23,8 +23,8 @@ export function ErrorPanel({
         className,
       )}
     >
-      <Heading className="text-base font-medium">{title}</Heading>
-      {children ? <p className="text-sm leading-6">{children}</p> : null}
+      <Heading className="text-lg font-medium tracking-[-0.02em]">{title}</Heading>
+      {children ? <p className="text-base leading-6">{children}</p> : null}
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>
   );

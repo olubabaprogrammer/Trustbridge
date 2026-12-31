@@ -11,9 +11,10 @@ import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ErrorPanel } from "@/components/ui/ErrorPanel";
+import { NoticePage } from "@/components/ui/NoticePage";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { SkeletonRows } from "@/components/ui/Skeleton";
+import { PageSkeleton } from "@/components/ui/Skeleton";
 import { formatDate } from "@/lib/format";
 import type { Order } from "@/types";
 
@@ -72,7 +73,7 @@ function OrderEditContent({ id }: { id: string }) {
         }
 
         setErrorMessage(
-          error instanceof Error ? error.message : "Something went wrong.",
+          error instanceof ApiError ? error.message : "Check your connection and try again.",
         );
         setLoadState("error");
       });
@@ -94,22 +95,20 @@ function OrderEditContent({ id }: { id: string }) {
 
   if (loadState === "loading") {
     return (
-      <PageContainer className="max-w-6xl! py-10 sm:py-14">
-        <SkeletonRows label="Loading the draft…" rows={4} />
-      </PageContainer>
+      <PageSkeleton label="Loading the draft…" />
     );
   }
 
   if (loadState === "not_found") {
     return (
-      <PageContainer width="narrow" className="py-10 sm:py-14">
+      <PageContainer width="narrow">
         <Card className="space-y-4">
           <h1 className="text-xl font-medium text-ink-900">
             Order not found
           </h1>
           <Link
             href="/orders"
-            className={buttonStyles({ variant: "outline", size: "sm" })}
+            className={buttonStyles({ variant: "outline", size: "lg" })}
           >
             Back to orders
           </Link>
@@ -120,31 +119,27 @@ function OrderEditContent({ id }: { id: string }) {
 
   if (loadState === "forbidden") {
     return (
-      <PageContainer width="narrow" className="py-10 sm:py-14">
-        <Card className="space-y-4">
-          <h1 className="text-xl font-medium text-ink-900">Not allowed</h1>
-          <p className="text-sm leading-6 text-ink-700">
-            This order belongs to another seller, so you cannot edit it.
-          </p>
-          <Link
-            href="/orders"
-            className={buttonStyles({ variant: "outline", size: "sm" })}
-          >
+      <NoticePage
+        title="This order is private"
+        actions={
+          <Link href="/orders" className={buttonStyles({ size: "lg" })}>
             Back to orders
           </Link>
-        </Card>
-      </PageContainer>
+        }
+      >
+        This order belongs to another seller, so you cannot edit it.
+      </NoticePage>
     );
   }
 
   if (loadState === "error" || !order) {
     return (
-      <PageContainer width="narrow" className="py-10 sm:py-14">
+      <PageContainer width="narrow">
         <ErrorPanel
           title="Could not load this draft"
           headingLevel="h1"
           actions={
-            <Button variant="outline" size="sm" onClick={handleRetry}>
+            <Button variant="outline" size="lg" onClick={handleRetry}>
               Try again
             </Button>
           }
@@ -157,30 +152,22 @@ function OrderEditContent({ id }: { id: string }) {
 
   if (order.sellerId !== user.id || order.status !== "draft") {
     return (
-      <PageContainer width="narrow" className="py-10 sm:py-14">
-        <Card className="space-y-4">
-          <div className="space-y-2">
-            <h1 className="text-xl font-medium text-ink-900">
-              Only drafts can be edited
-            </h1>
-            <p className="text-sm leading-6 text-ink-700">
-              {order.reference} is currently {order.status.replaceAll("_", " ")}
-              . You can review it on the order page.
-            </p>
-          </div>
-          <Link
-            href={`/orders/${order.id}`}
-            className={buttonStyles({ variant: "outline", size: "sm" })}
-          >
+      <NoticePage
+        title="Only drafts can be edited"
+        actions={
+          <Link href={`/orders/${order.id}`} className={buttonStyles({ size: "lg" })}>
             Back to the order
           </Link>
-        </Card>
-      </PageContainer>
+        }
+      >
+        {order.reference} is now {order.status.replaceAll("_", " ")}. You can
+        review it on the order page.
+      </NoticePage>
     );
   }
 
   return (
-    <PageContainer className="max-w-6xl! space-y-10 py-10 sm:py-14">
+    <PageContainer className="space-y-10">
       <PageHeader
         title="Edit agreement"
         back={{ href: `/orders/${order.id}`, label: "Back to the order" }}

@@ -51,7 +51,7 @@ export function OrderDisputeSection({
           <p className="font-medium text-ink-900">
             This order is disputed and the money is frozen.
           </p>
-          <p className="font-normal text-ink-900/80">
+          <p className="font-normal text-ink-700">
             The simulated held funds stay frozen until an independent reviewer
             takes the case and makes a final decision. The reviewer&apos;s
             decision and explanation are shown to both parties. No real money

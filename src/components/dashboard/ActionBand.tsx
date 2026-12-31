@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { UpRightArrow } from "@/components/landing/Icons";
+import { CutCard } from "@/components/ui/CutCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
-import { CutCard } from "./CutCard";
 
 export type Task = {
   key: string;

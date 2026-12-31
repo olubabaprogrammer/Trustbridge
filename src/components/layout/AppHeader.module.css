@@ -94,15 +94,19 @@
   text-underline-offset: 0.4em;
 }
 
-/* App pages are light: no glass, and dark text for contrast. */
-.header[data-route="page"] .pill {
+/* App pages are white: no glass, a grey pill, and dark text for contrast. */
+.header[data-route="page"] {
   background: var(--white);
+}
+
+.header[data-route="page"] .pill {
+  background: var(--card-top);
   backdrop-filter: none;
 }
 
-/* A white pill would vanish on the white dashboard. */
-.header[data-wash="plain"] .pill {
-  background: var(--card-top);
+.header[data-route="page"] :is(.userMeta, .metaLabel) {
+  opacity: 1;
+  color: var(--color-ink-600);
 }
 
 .header[data-route="page"] :is(a, button):focus-visible {

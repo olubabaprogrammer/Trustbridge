@@ -9,7 +9,7 @@ import { Button, buttonStyles } from "@/components/ui/Button";
 import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Skeleton, SkeletonRows } from "@/components/ui/Skeleton";
+import { PageSkeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import type {
@@ -121,16 +121,13 @@ export function TrackRecordView({
 
   if (loadState === "loading") {
     return (
-      <PageContainer className="space-y-8 py-10 sm:py-14">
-        <Skeleton className="h-10 w-3/5 max-w-md" />
-        <SkeletonRows label="Loading track record…" rows={4} />
-      </PageContainer>
+      <PageSkeleton label="Loading track record…" />
     );
   }
 
   if (loadState === "error" || !record) {
     return (
-      <PageContainer width="narrow" className="py-10 sm:py-14">
+      <PageContainer width="narrow">
         <ErrorPanel
           title="Could not load the track record"
           headingLevel="h1"
@@ -138,7 +135,7 @@ export function TrackRecordView({
             <>
               <Button
                 variant="outline"
-                size="sm"
+                size="lg"
                 onClick={() => {
                   setLoadState("loading");
                   setErrorMessage(null);
@@ -149,7 +146,7 @@ export function TrackRecordView({
               </Button>
               <Link
                 href="/orders"
-                className={buttonStyles({ variant: "ghost", size: "sm" })}
+                className={buttonStyles({ variant: "ghost", size: "lg" })}
               >
                 Back to orders
               </Link>
@@ -163,7 +160,7 @@ export function TrackRecordView({
   }
 
   return (
-    <PageContainer className="space-y-8 py-10 sm:py-14">
+    <PageContainer className="space-y-10 lg:space-y-14">
       <PageHeader
         title={reviewer ? "Seller track record" : "My track record"}
         back={{ href: "/orders", label: "Back to orders" }}
@@ -182,14 +179,14 @@ export function TrackRecordView({
           {record.seller.sellerName} · {formatDate(record.window.startDate)} to{" "}
           {formatDate(record.window.endDate)}
         </p>
-        <p className="text-sm leading-6">
+        <p>
           Every event says whether it counted in public statistics and why. This
           private view is visible only to the seller and reviewers.
         </p>
       </PageHeader>
 
       {record.events.length === 0 ? (
-        <div className="space-y-2 rounded-[28px] border border-line bg-surface p-6 sm:p-8">
+        <div className="space-y-2 rounded-[28px] bg-surface-card p-6 sm:p-8">
           <h2 className="text-lg font-medium tracking-[-0.02em] text-ink-900">
             No track-record events yet
           </h2>
@@ -198,11 +195,11 @@ export function TrackRecordView({
           </p>
         </div>
       ) : (
-        <ol className="rounded-[28px] border border-line bg-surface px-5 sm:px-8">
+        <ol className="border-t border-line">
           {record.events.map((event, index) => (
             <li
               key={event.id}
-              className="grid gap-x-8 gap-y-2 md:grid-cols-[8rem_minmax(0,1fr)]"
+              className="grid gap-x-8 gap-y-2 md:grid-cols-[10rem_minmax(0,1fr)]"
             >
               <p className="pt-6 text-sm leading-6 text-ink-600 tabular-nums">
                 {formatDate(event.occurredAt)}
@@ -220,7 +217,7 @@ export function TrackRecordView({
                 />
                 <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
                   <div className="min-w-0">
-                    <h2 className="text-lg font-medium tracking-[-0.02em] text-ink-900 [overflow-wrap:anywhere]">
+                    <h2 className="text-xl font-medium tracking-[-0.02em] text-ink-900 [overflow-wrap:anywhere]">
                       {event.orderTitle ?? "Order details unavailable"}
                     </h2>
                     <p className="text-sm text-ink-600">
@@ -245,11 +242,11 @@ export function TrackRecordView({
                   </Badge>
                 </div>
 
-                <p className="max-w-2xl text-sm leading-6 text-ink-700">
+                <p className="max-w-2xl text-base leading-6 text-ink-700">
                   {event.reason}
                 </p>
 
-                <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:flex sm:flex-wrap sm:gap-x-8">
                   {[
                     ...eventDetailRows(event),
                     {

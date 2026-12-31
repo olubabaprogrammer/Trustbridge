@@ -15,8 +15,15 @@ import {
   actionStyles,
   buttonStyles,
 } from "@/components/ui/Button";
+import {
+  DisplayTitle,
+  TitleAccent,
+  textLink,
+} from "@/components/ui/DisplayTitle";
 import { ErrorPanel } from "@/components/ui/ErrorPanel";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { MoneyFigure } from "@/components/ui/MoneyFigure";
+import { PageContainer } from "@/components/ui/PageContainer";
+import { OpenRowsSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/format";
 import { inquiryStatusBadge } from "@/lib/inquiryLabels";
@@ -34,9 +41,6 @@ export default function DashboardPage() {
     </RoleGuard>
   );
 }
-
-const textLink =
-  "relative text-sm font-medium text-ink-900 underline decoration-field underline-offset-4 transition-colors after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] hover:decoration-ink-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600";
 
 function SectionError({
   message,
@@ -80,40 +84,6 @@ function SectionHeading({
         {linkLabel}
       </Link>
     </div>
-  );
-}
-
-/** Placeholder rows with the same height and lines as the real ones. */
-function RowsLoading({ label, rows }: { label: string; rows: number }) {
-  return (
-    <div role="status" className="divide-y divide-line border-t border-line">
-      <span className="sr-only">{label}</span>
-      {Array.from({ length: rows }, (_, index) => (
-        <div
-          key={index}
-          className="flex min-h-[89px] items-center justify-between gap-6"
-        >
-          <div className="min-w-0 flex-1 space-y-3">
-            <Skeleton className="h-4 w-2/5" />
-            <Skeleton className="h-3 w-3/5" />
-          </div>
-          <Skeleton className="h-4 w-20" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Large serif money figure. The serif has no naira sign, so that stays sans. */
-function MoneyFigure({ amountKobo }: { amountKobo: number }) {
-  const [, sign, digits] =
-    /^(\D*)(.*)$/.exec(formatCurrency(amountKobo, "NGN")) ?? [];
-
-  return (
-    <>
-      <span className="mr-1 text-[0.62em]">{sign}</span>
-      <span className="font-serif italic tracking-[-0.02em]">{digits}</span>
-    </>
   );
 }
 
@@ -270,17 +240,14 @@ function DashboardContent() {
   const listedOrders = (showActive ? activeOrders : orders).slice(0, 5);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1920px] flex-col px-[var(--edge)] pb-16 pt-8 lg:pb-24 lg:pt-12">
+    <PageContainer className="flex flex-col">
       {/* On phones the buttons drop below the tasks; the header dissolves so
           they can be ordered with the sections. */}
       <header className="contents lg:flex lg:items-end lg:justify-between lg:gap-10">
         <div className="order-1 min-w-0">
-          <h1 className="text-balance text-4xl font-normal leading-none tracking-[-0.04em] text-ink-700 [overflow-wrap:anywhere] md:text-5xl lg:text-[64px]">
-            Welcome,{" "}
-            <span className="font-serif text-[1.16em] italic leading-[0.9] tracking-[-0.02em] text-brand-700">
-              {user.fullName}
-            </span>
-          </h1>
+          <DisplayTitle>
+            Welcome, <TitleAccent>{user.fullName}</TitleAccent>
+          </DisplayTitle>
           <p className="mt-3 text-base leading-6 text-ink-600 lg:mt-5 lg:text-lg">
             {overview}
           </p>
@@ -323,7 +290,7 @@ function DashboardContent() {
           />
 
           {ordersState === "loading" ? (
-            <RowsLoading label="Loading orders…" rows={4} />
+            <OpenRowsSkeleton label="Loading orders…" rows={4} />
           ) : ordersState === "error" ? (
             <SectionError
               message="Your orders could not load."
@@ -399,7 +366,7 @@ function DashboardContent() {
             />
 
             {inquiriesState === "loading" ? (
-              <RowsLoading label="Loading inquiries…" rows={2} />
+              <OpenRowsSkeleton label="Loading inquiries…" rows={2} />
             ) : inquiriesState === "error" ? (
               <SectionError
                 message="Your inquiries could not load."
@@ -455,6 +422,6 @@ function DashboardContent() {
           </section>
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }

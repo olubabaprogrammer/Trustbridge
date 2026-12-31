@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
-import { Badge } from "@/components/ui/Badge";
 import { Button, buttonStyles } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { ErrorPanel } from "@/components/ui/ErrorPanel";
+import { NoticePage } from "@/components/ui/NoticePage";
 import { PageContainer } from "@/components/ui/PageContainer";
-import { SkeletonRows } from "@/components/ui/Skeleton";
+import { PageSkeleton } from "@/components/ui/Skeleton";
 import type { UserRole } from "@/types";
 
 const allRoles: readonly UserRole[] = ["buyer", "seller", "reviewer"];
@@ -43,21 +42,19 @@ export function RoleGuard({
 
   if (status === "loading") {
     return (
-      <PageContainer className="py-10 sm:py-14">
-        <SkeletonRows label="Checking your session…" />
-      </PageContainer>
+      <PageSkeleton label="Checking your session…" />
     );
   }
 
   if (status === "error") {
     return (
-      <PageContainer className="py-10 sm:py-14">
+      <PageContainer>
         <ErrorPanel
           title="Could not check your session."
           actions={
             <Button
               variant="outline"
-              size="sm"
+              size="lg"
               onClick={() => {
                 void refresh();
               }}
@@ -72,51 +69,43 @@ export function RoleGuard({
 
   if (!user) {
     return (
-      <PageContainer className="py-10 sm:py-14">
-        <Card className="space-y-3 text-sm text-ink-700" role="status">
-          <p>You need to sign in first.</p>
-          <Link
-            href="/login"
-            className={buttonStyles({ variant: "outline", size: "sm" })}
-          >
+      <NoticePage
+        title="Sign in first"
+        actions={
+          <Link href="/login" className={buttonStyles({ size: "lg" })}>
             Go to sign in
           </Link>
-        </Card>
-      </PageContainer>
+        }
+      >
+        You need to sign in before you can open this page.
+      </NoticePage>
     );
   }
 
   if (!isAllowed) {
     return (
-      <PageContainer width="narrow" className="py-10 sm:py-14">
-        <Card className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="danger">Not allowed</Badge>
-            <Badge variant="neutral">{roleLabels[user.role]} demo user</Badge>
-          </div>
-          <div className="space-y-2">
-            <h1 className="text-xl font-medium text-ink-900">
-              This page is not available for your role
-            </h1>
-            <p className="text-sm leading-6 text-ink-700">
-              You are signed in as a {roleLabels[user.role].toLowerCase()}, so
-              this part of the demo is hidden. Switch demo users if you want to
-              explore a different role.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/login"
-              className={buttonStyles({ variant: "outline", size: "sm" })}
-            >
-              Switch demo user
+      <NoticePage
+        title="This page is not for your role"
+        actions={
+          <>
+            <Link href="/dashboard" className={buttonStyles({ size: "lg" })}>
+              Go to dashboard
             </Link>
-            <Link href="/orders" className={buttonStyles({ size: "sm" })}>
-              Go to orders
-            </Link>
-          </div>
-        </Card>
-      </PageContainer>
+            {user.realm === "demo" ? (
+              <Link
+                href="/demo-login"
+                className={buttonStyles({ variant: "outline", size: "lg" })}
+              >
+                Switch demo user
+              </Link>
+            ) : null}
+          </>
+        }
+      >
+        You are signed in as a {roleLabels[user.role].toLowerCase()}. Only{" "}
+        {allowedRoles.map((role) => `${roleLabels[role].toLowerCase()}s`).join(" and ")}{" "}
+        can open this page.
+      </NoticePage>
     );
   }
 

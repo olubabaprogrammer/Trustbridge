@@ -153,45 +153,10 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* App page background. The landing page renders none of this. The header uses
-   the same recipe from the same top edge, so the two always line up. */
-[data-wash] {
-  --wash: rgba(99, 198, 174, 0.12);
-  background-color: var(--color-canvas);
-  background-image: radial-gradient(
-    ellipse max(60vw, 460px) 520px at 50% -60px,
-    var(--wash),
-    transparent
-  );
-  background-repeat: no-repeat;
-}
-
-[data-wash="plain"] {
+/* App pages are white. The landing page never renders this marker, so its own
+   dark ground is untouched. */
+body:has(.page-ground) {
   background: var(--white);
-}
-
-[data-wash="soft"] {
-  --wash: rgba(99, 198, 174, 0.3);
-}
-
-[data-wash="strong"] {
-  --wash: rgba(99, 198, 174, 0.55);
-}
-
-/* Keeps overscroll and long pages tinted too; never matches on landing. */
-body:has(.page-wash) {
-  background: var(--color-canvas);
-}
-
-body:has(.page-wash[data-wash="plain"]) {
-  background: var(--white);
-}
-
-.page-wash {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
 }
 
 /* Type roles */

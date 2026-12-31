@@ -11,11 +11,11 @@ import { Button, buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { SkeletonRows } from "@/components/ui/Skeleton";
+import { OpenRowsSkeleton } from "@/components/ui/Skeleton";
 import type { Inquiry } from "@/types";
 
 function FormLoading() {
-  return <SkeletonRows label="Loading form…" rows={4} />;
+  return <OpenRowsSkeleton label="Loading form…" rows={4} />;
 }
 
 function NewOrderForm() {
@@ -57,7 +57,7 @@ function InquiryOrderForm({ inquiryId }: { inquiryId: string }) {
           <>
             <Button
               variant="outline"
-              size="sm"
+              size="lg"
               onClick={() => {
                 setFailed(false);
                 setReloadToken((token) => token + 1);
@@ -67,7 +67,7 @@ function InquiryOrderForm({ inquiryId }: { inquiryId: string }) {
             </Button>
             <Link
               href="/inquiries"
-              className={buttonStyles({ variant: "ghost", size: "sm" })}
+              className={buttonStyles({ variant: "ghost", size: "lg" })}
             >
               Back to inquiries
             </Link>
@@ -85,13 +85,13 @@ function InquiryOrderForm({ inquiryId }: { inquiryId: string }) {
 
   if (inquiry.orderId) {
     return (
-      <Card className="space-y-4">
-        <h2 className="text-lg font-medium text-ink-900">
+      <Card tone="inner" className="space-y-4">
+        <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
           This inquiry already has an order
         </h2>
         <Link
           href={`/orders/${inquiry.orderId}`}
-          className={buttonStyles({ size: "sm" })}
+          className={buttonStyles({ size: "lg" })}
         >
           View order
         </Link>
@@ -105,7 +105,7 @@ function InquiryOrderForm({ inquiryId }: { inquiryId: string }) {
 export default function NewOrderPage() {
   return (
     <RoleGuard allowedRoles={["seller"]}>
-      <PageContainer className="max-w-6xl! space-y-10 py-10 sm:py-14">
+      <PageContainer className="space-y-10">
         <PageHeader title="New order agreement">
           <p>
             Set out the work, price and milestones. Nothing is sent until you

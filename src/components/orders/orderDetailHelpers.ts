@@ -66,7 +66,7 @@ export const paymentStatuses: Record<
   cancelled: {
     label: "Cancelled",
     detail:
-      "No real money moved. Any refund would be simulated in a later block.",
+      "No real money moved.",
     variant: "neutral",
   },
 };

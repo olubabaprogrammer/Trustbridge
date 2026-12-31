@@ -5,13 +5,12 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { orderEventLabels } from "@/lib/orderLabels";
-import type { Order, OrderEvent, OrderEventType, User } from "@/types";
+import type { Order, OrderEvent, OrderEventType } from "@/types";
 import {
   actionVariant,
   enabledActionTypes,
   eventAvailabilityLabel,
   getMilestoneTitle,
-  roleLabels,
 } from "@/components/orders/orderDetailHelpers";
 
 // Both of these cancel the order for good, so they ask first.
@@ -34,7 +33,6 @@ const confirmations: Partial<
 
 export function OrderAvailableActionsCard({
   order,
-  user,
   availableEvents,
   pendingActionKey,
   handleAction,
@@ -42,7 +40,6 @@ export function OrderAvailableActionsCard({
   handleSubmitMilestone,
 }: {
   order: Order;
-  user: User;
   availableEvents: OrderEvent[];
   pendingActionKey: string | null;
   handleAction: (event: OrderEvent) => Promise<void>;
@@ -53,19 +50,14 @@ export function OrderAvailableActionsCard({
   const confirmation = confirming ? confirmations[confirming.type] : undefined;
 
   return (
-    <Card tone="dark" className="space-y-3 p-6">
-      <div>
-        <h2 className="text-lg font-medium text-ink-900">
-          Available actions
-        </h2>
-        <p className="mt-1 text-xs text-ink-600">
-          What you can do now as the {roleLabels[user.role].toLowerCase()}.
-        </p>
-      </div>
+    <Card className="space-y-3">
+      <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
+        What you can do now
+      </h2>
 
       {availableEvents.length === 0 ? (
         <p className="text-sm text-ink-600">
-          No actions available for you right now.
+          Nothing for now. You will see your options here when it is your turn.
         </p>
       ) : (
         <ul className="space-y-2">
@@ -88,8 +80,10 @@ export function OrderAvailableActionsCard({
                   variant={
                     isAvailable ? actionVariant(event.type) : "outline"
                   }
-                  size="sm"
-                  showArrow={isAvailable}
+                  size="lg"
+                  showArrow={
+                    isAvailable && actionVariant(event.type) === "primary"
+                  }
                   className="w-full [&>span:first-child]:flex-1"
                   disabled={!isAvailable || isBusy}
                   onClick={() => {
@@ -114,7 +108,7 @@ export function OrderAvailableActionsCard({
                   <span className="flex items-center justify-between gap-3 text-left">
                     <span>{isPending ? "Working…" : label}</span>
                     {!isAvailable ? (
-                      <span className="shrink-0 text-[11px] font-normal text-ink-600">
+                      <span className="shrink-0 text-sm font-normal text-ink-600">
                         {eventAvailabilityLabel(event.type)}
                       </span>
                     ) : null}
@@ -132,7 +126,7 @@ export function OrderAvailableActionsCard({
           onClose={() => setConfirming(null)}
           title={confirmation.title}
         >
-          <p className="text-sm leading-6 text-ink-600">{confirmation.body}</p>
+          <p className="text-base leading-6 text-ink-600">{confirmation.body}</p>
           <div className="mt-6 flex flex-wrap justify-end gap-3">
             <Button variant="outline" onClick={() => setConfirming(null)}>
               {confirmation.back}

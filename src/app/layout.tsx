@@ -23,7 +23,7 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "TrustBridge",
+  title: { default: "TrustBridge", template: "%s · TrustBridge" },
   description:
     "A verified commerce and protected-payment platform for small fashion businesses.",
 };

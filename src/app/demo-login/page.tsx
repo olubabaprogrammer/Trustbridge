@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { UpRightArrow } from "@/components/landing/Icons";
+import { ApiError } from "@/api/client";
 import { demoLogin, resetDemo } from "@/api/auth";
 import { getDemoUsers } from "@/api/users";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
+import { Alert } from "@/components/ui/Alert";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonStyles } from "@/components/ui/Button";
+import { DisplayTitle, TitleAccent } from "@/components/ui/DisplayTitle";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
+import { Modal } from "@/components/ui/Modal";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { OpenRowsSkeleton } from "@/components/ui/Skeleton";
 import type { User, UserRole } from "@/types";
 
 const roleOrder: UserRole[] = ["buyer", "seller", "reviewer"];
@@ -26,11 +31,17 @@ const roleVariants: Record<UserRole, BadgeVariant> = {
   reviewer: "warning",
 };
 
+const roleNotes: Record<UserRole, string> = {
+  buyer: "Request quotes, fund orders and approve milestones.",
+  seller: "Create agreements, submit work and build a track record.",
+  reviewer: "Read both sides of a dispute and make the final decision.",
+};
+
 type LoadState = "loading" | "ready" | "error";
 
 export default function DemoLoginPage() {
   const router = useRouter();
-  const { user, status, refresh } = useCurrentUser();
+  const { user, refresh } = useCurrentUser();
   const [users, setUsers] = useState<User[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -38,7 +49,11 @@ export default function DemoLoginPage() {
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [resetState, setResetState] = useState<"idle" | "working">("idle");
-  const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const [resetMessage, setResetMessage] = useState<{
+    variant: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [confirmingReset, setConfirmingReset] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +67,7 @@ export default function DemoLoginPage() {
       .catch((error: unknown) => {
         if (cancelled) return;
         setErrorMessage(
-          error instanceof Error ? error.message : "Something went wrong.",
+          error instanceof ApiError ? error.message : "Check your connection and try again.",
         );
         setLoadState("error");
       });
@@ -72,7 +87,7 @@ export default function DemoLoginPage() {
       router.push("/dashboard");
     } catch (error: unknown) {
       setActionError(
-        error instanceof Error ? error.message : "Could not switch demo user.",
+        error instanceof ApiError ? error.message : "Could not switch demo user. Check your connection and try again.",
       );
       setSubmittingId(null);
     }
@@ -85,72 +100,59 @@ export default function DemoLoginPage() {
   }
 
   async function handleReset() {
-    if (!window.confirm("Reset all demo data? Real accounts are not affected.")) {
-      return;
-    }
-
     setResetState("working");
     setResetMessage(null);
 
     try {
       await resetDemo();
-      setResetMessage("Demo data was reset. Real accounts were not touched.");
+      setResetMessage({
+        variant: "success",
+        text: "Demo data was reset. Real accounts were not touched.",
+      });
       setReloadToken((token) => token + 1);
     } catch (error: unknown) {
-      setResetMessage(
-        error instanceof Error ? error.message : "Could not reset demo data.",
-      );
+      setResetMessage({
+        variant: "error",
+        text:
+          error instanceof ApiError ? error.message : "Could not reset demo data. Check your connection and try again.",
+      });
     } finally {
       setResetState("idle");
     }
   }
 
   return (
-    <PageContainer width="narrow" className="py-8 sm:py-12 space-y-6">
-      <header className="border-b border-line pb-5">
-        <h1 className="text-3xl font-normal leading-[1.05] tracking-[-0.04em] text-ink-900 sm:text-4xl">
-          Choose a{" "}
-          <span className="font-serif italic tracking-[-0.02em] text-brand-700">
-            demo account
-          </span>
-        </h1>
+    <PageContainer className="space-y-10 lg:space-y-14">
+      <header>
+        <DisplayTitle>
+          Choose a <TitleAccent>demo account</TitleAccent>
+        </DisplayTitle>
+        <p className="mt-3 max-w-xl text-pretty text-base leading-6 text-ink-600 lg:mt-5 lg:text-lg lg:leading-7">
+          Each role sees different orders and actions. All payments are
+          simulated.
+        </p>
       </header>
 
-      {status === "loading" ? (
-        <div
-          className="rounded-xl border border-line bg-surface-card px-4 py-3 text-xs text-ink-600"
-          role="status"
-        >
-          Checking the current demo session…
-        </div>
-      ) : null}
-
-      {user ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-card px-4 py-3">
+            {user ? (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[28px] bg-surface-card p-5 sm:px-7">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-sm font-medium text-ink-900">
-              {user.fullName}
+            <span className="text-base text-ink-900">
+              Signed in as {user.fullName}
             </span>
             <Badge variant={roleVariants[user.role]}>
               {roleLabels[user.role]}
             </Badge>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/orders"
-              className="inline-flex items-center gap-1.5 rounded-full bg-ink-900 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-ink-700"
-            >
-              <span>Go to orders</span>
-              <UpRightArrow className="h-2.5 w-2.5" />
+            <Link href="/dashboard" className={buttonStyles({ size: "lg" })}>
+              Go to dashboard
             </Link>
             {user.realm === "demo" ? (
               <Button
                 variant="outline"
-                size="sm"
+                size="lg"
                 disabled={resetState === "working"}
-                onClick={() => {
-                  void handleReset();
-                }}
+                onClick={() => setConfirmingReset(true)}
               >
                 {resetState === "working" ? "Resetting…" : "Reset demo data"}
               </Button>
@@ -160,48 +162,30 @@ export default function DemoLoginPage() {
       ) : null}
 
       {resetMessage ? (
-        <div
-          className="rounded-xl border border-brand-600/30 bg-brand-50 px-4 py-3 text-xs font-medium text-brand-800"
-          role="status"
-        >
-          {resetMessage}
-        </div>
+        <Alert variant={resetMessage.variant}>{resetMessage.text}</Alert>
       ) : null}
 
-      {actionError ? (
-        <div
-          className="rounded-xl border border-danger-600/30 bg-danger-50 px-4 py-3 text-xs font-medium text-danger-700"
-          role="alert"
-        >
-          {actionError}
-        </div>
-      ) : null}
+      {actionError ? <Alert variant="error">{actionError}</Alert> : null}
 
       {loadState === "loading" ? (
-        <div
-          className="rounded-xl border border-line bg-surface-card px-4 py-4 text-xs text-ink-600"
-          role="status"
-        >
-          Loading demo accounts…
-        </div>
+        <OpenRowsSkeleton label="Loading demo accounts…" rows={5} />
       ) : null}
 
       {loadState === "error" ? (
-        <div className="space-y-3 rounded-xl border border-danger-600/30 bg-danger-50/40 p-5">
-          <div className="space-y-1">
-            <h2 className="text-sm font-medium text-ink-900">
-              Could not load demo accounts
-            </h2>
-            <p className="text-xs text-ink-600">{errorMessage}</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={handleRetry}>
-            Try again
-          </Button>
-        </div>
+        <ErrorPanel
+          title="Could not load demo accounts"
+          actions={
+            <Button variant="outline" size="lg" onClick={handleRetry}>
+              Try again
+            </Button>
+          }
+        >
+          {errorMessage}
+        </ErrorPanel>
       ) : null}
 
       {loadState === "ready" ? (
-        <div className="space-y-6">
+        <div className="space-y-12 lg:space-y-16">
           {roleOrder.map((role) => {
             const roleUsers = users.filter((item) => item.role === role);
 
@@ -210,66 +194,88 @@ export default function DemoLoginPage() {
             }
 
             return (
-              <section key={role} className="space-y-2.5">
-                <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-ink-500">
-                  {roleLabels[role]} accounts
-                </h2>
+              <section
+                key={role}
+                className="grid gap-x-16 gap-y-4 border-t border-line pt-6 lg:grid-cols-12"
+              >
+                <div className="lg:col-span-4">
+                  <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
+                    {roleLabels[role]}
+                  </h2>
+                  <p className="mt-1 max-w-xs text-pretty text-base leading-6 text-ink-600">
+                    {roleNotes[role]}
+                  </p>
+                </div>
 
-                <div className="flex flex-col gap-2">
+                <ul className="divide-y divide-line lg:col-span-8">
                   {roleUsers.map((demoUser) => {
                     const isCurrent = user?.id === demoUser.id;
                     const isSubmitting = submittingId === demoUser.id;
 
                     return (
-                      <div
+                      <li
                         key={demoUser.id}
-                        className={`flex items-center justify-between gap-4 rounded-xl border px-4 py-2.5 transition-colors ${
-                          isCurrent
-                            ? "border-brand-600 bg-brand-50"
-                            : "border-line bg-surface hover:border-ink-500/40 hover:bg-surface-card"
-                        }`}
+                        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 first:pt-0"
                       >
-                        <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
-                          <span className="truncate text-sm font-medium tracking-[-0.015em] text-ink-900">
+                        <div className="min-w-0">
+                          <p className="text-lg font-medium tracking-[-0.02em] text-ink-900">
                             {demoUser.fullName}
-                          </span>
-                          <span className="truncate text-xs text-ink-500">
+                          </p>
+                          <p className="text-sm text-ink-600 [overflow-wrap:anywhere]">
                             {demoUser.email}
-                          </span>
+                          </p>
                         </div>
 
-                        <button
-                          type="button"
+                        <Button
+                          variant={isCurrent ? "secondary" : "outline"}
+                          size="lg"
                           aria-label={`Use ${demoUser.fullName} demo account`}
                           disabled={isCurrent || submittingId !== null}
                           onClick={() => {
                             void handleSelect(demoUser.id);
                           }}
-                          className={`group shrink-0 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:pointer-events-none disabled:opacity-50 ${
-                            isCurrent
-                              ? "border border-line bg-surface-50 text-ink-700"
-                              : "bg-ink-900 text-white hover:bg-ink-700 active:scale-[0.98]"
-                          }`}
                         >
-                          <span>
-                            {isSubmitting
-                              ? "Switching…"
-                              : isCurrent
+                          {isSubmitting
+                            ? "Switching…"
+                            : isCurrent
                               ? "Current user"
                               : "Use this account"}
-                          </span>
-                          {!isCurrent ? (
-                            <UpRightArrow className="h-2.5 w-2.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                          ) : null}
-                        </button>
-                      </div>
+                        </Button>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               </section>
             );
           })}
         </div>
+      ) : null}
+
+      {confirmingReset ? (
+        <Modal
+          isOpen
+          onClose={() => setConfirmingReset(false)}
+          title="Reset all demo data?"
+        >
+          <p className="text-base leading-6 text-ink-600">
+            Demo orders, inquiries and disputes go back to how they started.
+            Real accounts are not affected.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <Button variant="outline" onClick={() => setConfirmingReset(false)}>
+              Keep my changes
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setConfirmingReset(false);
+                void handleReset();
+              }}
+            >
+              Yes, reset demo
+            </Button>
+          </div>
+        </Modal>
       ) : null}
     </PageContainer>
   );

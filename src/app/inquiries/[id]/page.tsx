@@ -3,27 +3,30 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { ApiError } from "@/api/client";
 import { fetchInquiry, sendInquiryMessage } from "@/api/inquiries";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
-import { Button, buttonStyles } from "@/components/ui/Button";
+import {
+  ActionLabel,
+  Button,
+  actionStyles,
+  buttonStyles,
+} from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { PageSkeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Textarea";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { inquiryStatusBadge } from "@/lib/inquiryLabels";
 import type { Inquiry } from "@/types";
 
 function InquiryLoading() {
-  return (
-    <PageContainer className="py-10 sm:py-14">
-      <Card className="text-sm text-ink-600" role="status">
-        Loading conversation…
-      </Card>
-    </PageContainer>
-  );
+  return <PageSkeleton label="Loading conversation…" />;
 }
 
 export default function InquiryDetailPage() {
@@ -61,7 +64,7 @@ function InquiryDetailContent() {
       .catch((error: unknown) => {
         if (cancelled) return;
         setLoadError(
-          error instanceof Error ? error.message : "Failed to load inquiry",
+          error instanceof ApiError ? error.message : "Check your connection and try again.",
         );
       })
       .finally(() => {
@@ -108,33 +111,33 @@ function InquiryDetailContent() {
 
   if (loadError || !inquiry) {
     return (
-      <PageContainer width="narrow" className="py-10 sm:py-14">
-        <Card className="space-y-4" role="alert">
-          <h1 className="text-xl font-medium text-ink-900">
-            Could not open this conversation
-          </h1>
-          <p className="text-sm text-ink-600">
-            {loadError ?? "Inquiry not found"}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setLoading(true);
-                setReloadToken((token) => token + 1);
-              }}
-            >
-              Try again
-            </Button>
-            <Link
-              href="/inquiries"
-              className={buttonStyles({ variant: "ghost", size: "sm" })}
-            >
-              Back to inquiries
-            </Link>
-          </div>
-        </Card>
+      <PageContainer width="narrow">
+        <ErrorPanel
+          title="Could not open this conversation"
+          headingLevel="h1"
+          actions={
+            <>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => {
+                  setLoading(true);
+                  setReloadToken((token) => token + 1);
+                }}
+              >
+                Try again
+              </Button>
+              <Link
+                href="/inquiries"
+                className={buttonStyles({ variant: "ghost", size: "lg" })}
+              >
+                Back to inquiries
+              </Link>
+            </>
+          }
+        >
+          {loadError ?? "Inquiry not found"}
+        </ErrorPanel>
       </PageContainer>
     );
   }
@@ -150,49 +153,40 @@ function InquiryDetailContent() {
     user?.id === inquiry.buyerId || user?.id === inquiry.sellerId;
 
   return (
-    <PageContainer className="space-y-8 py-10 sm:py-14">
-      <header className="flex flex-col gap-6 border-b border-line pb-8 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0 space-y-2.5">
-          <Link
-            href="/inquiries"
-            className="inline-block text-xs font-medium text-ink-600 hover:text-ink-900"
-          >
-            ← Back to inquiries
-          </Link>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="min-w-0 break-words text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
-              {inquiry.itemTitle}
-            </h1>
-            <Badge variant={status.variant}>{status.label}</Badge>
-          </div>
-          <p className="text-sm text-ink-600">
-            {buyerName} and {sellerName}
-          </p>
-        </div>
+    <PageContainer className="space-y-10 lg:space-y-14">
+      <PageHeader
+        title={inquiry.itemTitle}
+        back={{ href: "/inquiries", label: "Back to inquiries" }}
+        status={<Badge variant={status.variant}>{status.label}</Badge>}
+        actions={
+          inquiry.orderId ? (
+            <Link
+              href={`/orders/${inquiry.orderId}`}
+              className={buttonStyles({ variant: "outline", size: "lg" })}
+            >
+              View order
+            </Link>
+          ) : isSeller ? (
+            <Link
+              href={`/orders/new?inquiryId=${encodeURIComponent(inquiry.id)}`}
+              className={actionStyles()}
+            >
+              <ActionLabel>Create order agreement</ActionLabel>
+            </Link>
+          ) : null
+        }
+      >
+        <p>
+          {buyerName} and {sellerName}
+        </p>
+      </PageHeader>
 
-        {inquiry.orderId ? (
-          <Link
-            href={`/orders/${inquiry.orderId}`}
-            className={buttonStyles({ variant: "outline" })}
-          >
-            View order
-          </Link>
-        ) : isSeller ? (
-          <Link
-            href={`/orders/new?inquiryId=${encodeURIComponent(inquiry.id)}`}
-            className={buttonStyles()}
-          >
-            Create order agreement
-          </Link>
-        ) : null}
-      </header>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start">
-        <Card className="min-w-0 space-y-5">
-          <h2 className="text-lg font-medium text-ink-900">Request</h2>
-          <dl className="space-y-5 text-sm">
+      <div className="grid grid-cols-1 gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start">
+        <Card tone="open" className="space-y-5">
+          <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">Request</h2>
+          <dl className="space-y-5 text-base">
             <div>
-              <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">
+              <dt className="text-sm text-ink-600">
                 Details
               </dt>
               <dd className="mt-1 whitespace-pre-wrap break-words leading-6 text-ink-700">
@@ -200,7 +194,7 @@ function InquiryDetailContent() {
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">
+              <dt className="text-sm text-ink-600">
                 Target budget
               </dt>
               <dd className="mt-1 font-medium text-ink-900">
@@ -211,7 +205,7 @@ function InquiryDetailContent() {
             </div>
             {inquiry.targetDeadline ? (
               <div>
-                <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">
+                <dt className="text-sm text-ink-600">
                   Target date
                 </dt>
                 <dd className="mt-1 font-medium text-ink-900">
@@ -220,7 +214,7 @@ function InquiryDetailContent() {
               </div>
             ) : null}
             <div>
-              <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-500">
+              <dt className="text-sm text-ink-600">
                 Sent
               </dt>
               <dd className="mt-1 text-ink-700">
@@ -230,11 +224,8 @@ function InquiryDetailContent() {
           </dl>
         </Card>
 
-        <Card
-          padding="none"
-          className="flex h-[32rem] min-w-0 flex-col overflow-hidden"
-        >
-          <h2 className="border-b border-line px-5 py-4 text-lg font-medium text-ink-900 sm:px-6">
+        <Card className="flex h-[36rem] max-h-[80svh] flex-col overflow-hidden p-0!">
+          <h2 className="border-b border-line px-5 py-4 text-2xl font-normal tracking-[-0.03em] text-ink-900 sm:px-6">
             Messages
           </h2>
 
@@ -259,7 +250,7 @@ function InquiryDetailContent() {
                     className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
                   >
                     <p
-                      className={`max-w-[85%] whitespace-pre-wrap break-words rounded-[20px] px-4 py-2.5 text-sm leading-6 ${
+                      className={`max-w-[85%] whitespace-pre-wrap break-words rounded-[20px] px-4 py-2.5 text-base leading-6 ${
                         isMine
                           ? "bg-brand-700 text-white"
                           : "bg-surface-card text-ink-900"
@@ -267,7 +258,7 @@ function InquiryDetailContent() {
                     >
                       {message.message}
                     </p>
-                    <p className="mt-1 px-1 text-[11px] text-ink-500">
+                    <p className="mt-1 px-1 text-sm text-ink-600">
                       {isMine ? "You" : otherParty} ·{" "}
                       {formatDateTime(message.createdAt)}
                     </p>
@@ -291,7 +282,7 @@ function InquiryDetailContent() {
                   <Textarea
                     rows={1}
                     aria-label={`Message to ${otherParty}`}
-                    placeholder={`Write to ${otherParty}…`}
+                    placeholder="Write a message…"
                     value={reply}
                     onChange={(event) => setReply(event.target.value)}
                     className="min-h-11! resize-none! rounded-[22px]! py-2.5!"

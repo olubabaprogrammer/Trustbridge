@@ -1,4 +1,4 @@
-import type { TextareaHTMLAttributes } from "react";
+import { useId, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 import {
   textareaClasses,
@@ -18,20 +18,26 @@ export function Textarea({
   hint,
   error,
   className,
-  id,
+  id: givenId,
   rows = 4,
   ...props
 }: TextareaProps) {
-  const hintId = id ? `${id}-hint` : undefined;
-  const errorId = id ? `${id}-error` : undefined;
+  const ownId = useId();
+  const id = givenId ?? ownId;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
   const describedBy =
-    [hint && hintId ? hintId : null, error && errorId ? errorId : null]
+    [hint ? hintId : null, error ? errorId : null]
       .filter(Boolean)
       .join(" ") || undefined;
 
   return (
-    <label className="block">
-      {label ? <span className={labelClasses}>{label}</span> : null}
+    <div>
+      {label ? (
+        <label htmlFor={id} className={labelClasses}>
+          {label}
+        </label>
+      ) : null}
       <textarea
         {...props}
         id={id}
@@ -54,6 +60,6 @@ export function Textarea({
           <span>{error}</span>
         </span>
       ) : null}
-    </label>
+    </div>
   );
 }

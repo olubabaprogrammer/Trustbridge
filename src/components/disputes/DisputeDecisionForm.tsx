@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ApiError } from "@/api/client";
 import {
   decideDispute,
   type DisputeDecisionAction,
@@ -132,7 +133,7 @@ export function DisputeDecisionForm({
       onDecided();
     } catch (caught: unknown) {
       setError(
-        caught instanceof Error
+        caught instanceof ApiError
           ? caught.message
           : "The decision could not be saved. Check the amounts and try again.",
       );
@@ -142,12 +143,12 @@ export function DisputeDecisionForm({
   }
 
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-5">
       <div>
-        <h2 className="text-lg font-medium text-ink-900">
+        <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
           Record a decision
         </h2>
-        <p className="mt-1 text-sm leading-6 text-ink-700">
+        <p className="mt-1 text-base leading-6 text-ink-700">
           Held amount:{" "}
           <span className="font-medium text-ink-900">
             {formatCurrency(heldKobo, order.currency)}
@@ -232,7 +233,7 @@ export function DisputeDecisionForm({
 
       <Button
         variant="primary"
-        size="sm"
+        size="lg"
         onClick={handleReview}
         disabled={submitting}
       >
@@ -245,7 +246,7 @@ export function DisputeDecisionForm({
           onClose={() => setConfirming(false)}
           title="Save this final decision?"
         >
-          <dl className="divide-y divide-line border-b border-line text-sm">
+          <dl className="divide-y divide-line border-b border-line text-base">
             <div className="flex items-center justify-between gap-4 pb-3">
               <dt className="text-ink-600">Released to the seller</dt>
               <dd className="font-medium text-ink-900 tabular-nums">
@@ -259,7 +260,7 @@ export function DisputeDecisionForm({
               </dd>
             </div>
           </dl>
-          <p className="mt-4 text-sm leading-6 text-ink-600">
+          <p className="mt-4 text-base leading-6 text-ink-600">
             Both parties will see the decision and your explanation. This cannot
             be undone. No real money moves.
           </p>

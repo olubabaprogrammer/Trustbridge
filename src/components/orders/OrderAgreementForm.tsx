@@ -111,15 +111,15 @@ function FormSection({
   return (
     <section
       id={id}
-      className="grid scroll-mt-28 gap-x-10 gap-y-4 lg:grid-cols-[16rem_minmax(0,1fr)]"
+      className="grid scroll-mt-28 gap-x-16 gap-y-6 border-t border-line pt-6 lg:grid-cols-12 lg:pt-8"
     >
-      <div className="space-y-1.5 lg:pt-6">
-        <h2 className="text-xl font-medium tracking-[-0.03em] text-ink-900">
+      <div className="space-y-1.5 lg:col-span-4">
+        <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
           {title}
         </h2>
-        <div className="space-y-2 text-sm leading-6 text-ink-600">{help}</div>
+        <div className="max-w-sm space-y-2 text-pretty text-base leading-6 text-ink-600">{help}</div>
       </div>
-      <Card className="min-w-0 space-y-5">{children}</Card>
+      <div className="min-w-0 max-w-3xl space-y-5 lg:col-span-8">{children}</div>
     </section>
   );
 }
@@ -187,7 +187,7 @@ export function OrderAgreementForm({
         }
 
         setBuyersError(
-          error instanceof Error
+          error instanceof ApiError
             ? error.message
             : "The demo buyers could not be loaded. Check your connection and reload the page.",
         );
@@ -382,14 +382,14 @@ export function OrderAgreementForm({
             Fix {errorCount} {errorCount === 1 ? "field" : "fields"} before
             saving.
           </p>
-          <ul className="list-disc space-y-1 pl-5 text-sm text-danger-700">
+          <ul className="list-disc pl-5 text-sm text-danger-700">
             {errorEntries.map(([key, error]) => {
               const anchor = fieldAnchorId(key);
 
               return (
                 <li key={key}>
                   {anchor ? (
-                    <a href={`#${anchor}`} className="underline">
+                    <a href={`#${anchor}`} className="block py-3 underline sm:py-1">
                       {error.message}
                     </a>
                   ) : (
@@ -591,12 +591,12 @@ export function OrderAgreementForm({
             className="space-y-4 border-t border-line pt-5 first:border-t-0 first:pt-0"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-medium text-ink-900">
+              <h3 className="text-lg font-medium tracking-[-0.02em] text-ink-900">
                 Milestone {index + 1}
               </h3>
               <Button
                 variant="ghost"
-                size="sm"
+                size="lg"
                 onClick={() => removeMilestone(index)}
                 disabled={draft.milestones.length === 1}
               >
@@ -671,7 +671,7 @@ export function OrderAgreementForm({
             Enter a total price to check your milestones against it.
           </p>
         )}
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3 max-[359px]:flex-wrap">
           <Link
             href={cancelHref}
             className={buttonStyles({ variant: "outline", size: "lg" })}

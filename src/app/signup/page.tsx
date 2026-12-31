@@ -3,14 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { UpRightArrow } from "@/components/landing/Icons";
 import { signup } from "@/api/auth";
 import { ApiError } from "@/api/client";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { CutCard } from "@/components/ui/CutCard";
+import { textLink } from "@/components/ui/DisplayTitle";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 
@@ -82,21 +85,16 @@ export default function SignupPage() {
   }
 
   return (
-    <PageContainer width="narrow" className="space-y-8 py-10 sm:py-14">
-      <header className="space-y-2.5 border-b border-line pb-8">
-        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500">
-          Real account
-        </p>
-        <h1 className="text-3xl font-normal leading-tight tracking-[-0.03em] text-ink-900 sm:text-4xl">
-          Create an account
-        </h1>
-        <p className="text-sm leading-relaxed text-ink-600">
+    <PageContainer className="space-y-10 lg:space-y-14">
+      <PageHeader title="Create an account">
+        <p>
           Real accounts are separate from the demo. All payments are simulated;
           no real money moves.
         </p>
-      </header>
+      </PageHeader>
 
-      <Card padding="lg" className="space-y-6">
+      <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-12">
+        <div className="min-w-0 max-w-xl space-y-6 lg:col-span-6">
         <Alert variant="warning">
           Do not reuse a password from another site. Business name, category and
           location are public on your seller profile.
@@ -104,7 +102,7 @@ export default function SignupPage() {
 
         {error ? <Alert variant="error">{error}</Alert> : null}
 
-        <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+        <form className="space-y-5" onSubmit={handleSubmit} noValidate>
           <Input
             id="fullName"
             label="Your name"
@@ -144,10 +142,10 @@ export default function SignupPage() {
           </Select>
 
           {role === "seller" ? (
-            <div className="space-y-4 border-t border-line pt-4">
-              <p className="text-lg font-medium text-ink-900">
+            <div className="space-y-4 border-t border-line pt-6">
+              <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
                 Public business details
-              </p>
+              </h2>
               <Input
                 id="businessName"
                 label="Business name"
@@ -192,15 +190,31 @@ export default function SignupPage() {
           </Button>
         </form>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-sm">
-          <Link href="/login" className="font-medium text-brand-700 hover:underline">
-            Log in instead
-          </Link>
-          <Link href="/demo-login" className="font-medium text-brand-700 hover:underline">
-            Try the demo
-          </Link>
+        <p className="text-base text-ink-600">
+            Already have an account?{" "}
+            <Link href="/login" className={`${textLink} inline-block`}>
+              Log in instead
+            </Link>
+          </p>
         </div>
-      </Card>
+
+        <Link
+          href="/demo-login"
+          className="group block rounded-[28px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600 lg:col-span-5 lg:col-start-8"
+        >
+          <CutCard tone="mint">
+            <span className="block text-balance text-[26px] leading-[1.1] tracking-[-0.03em] text-ink-900 lg:text-[36px]">
+              Try the demo instead
+            </span>
+            <span className="mt-3 block max-w-[17rem] text-base leading-6 text-ink-700">
+              Pick a ready-made buyer, seller or reviewer. No account needed.
+            </span>
+            <span className="absolute bottom-5 right-5 flex h-12 w-12 items-center justify-center rounded-full bg-ink-700 text-white transition-transform duration-200 group-hover:scale-[1.08] motion-reduce:transition-none motion-reduce:group-hover:scale-100 lg:bottom-7 lg:right-7">
+              <UpRightArrow className="h-3.5 w-3.5" />
+            </span>
+          </CutCard>
+        </Link>
+      </div>
     </PageContainer>
   );
 }

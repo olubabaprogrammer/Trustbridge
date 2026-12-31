@@ -16,12 +16,12 @@ export function SellerVerificationCard({
   checks,
 }: SellerVerificationCardProps) {
   return (
-    <section className="space-y-4 lg:pt-8">
+    <section className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-xl font-medium tracking-[-0.03em] text-ink-900">
+        <h2 className="text-2xl font-normal tracking-[-0.03em] text-ink-900">
           Verification checks
         </h2>
-        <p className="text-sm leading-6 text-ink-600">
+        <p className="text-pretty text-base leading-6 text-ink-600">
           Simulated demo checks, not a real identity or business verification.
         </p>
       </div>
@@ -33,7 +33,7 @@ export function SellerVerificationCard({
           return (
             <li key={check.name} className="space-y-1 py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-base font-medium tracking-[-0.01em] text-ink-900">
+                <p className="text-lg font-medium tracking-[-0.02em] text-ink-900">
                   {checkLabels[check.name]}
                 </p>
                 <Badge variant={passed ? "success" : "neutral"}>
@@ -45,7 +45,7 @@ export function SellerVerificationCard({
                   ? `Checked ${formatDate(check.checkedAt)}`
                   : "Not checked in this demo"}
               </p>
-              <p className="text-sm leading-6 text-ink-600">
+              <p className="text-pretty text-sm leading-5 text-ink-600">
                 {check.explanation}
               </p>
             </li>

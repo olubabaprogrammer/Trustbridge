@@ -29,7 +29,7 @@ export function Alert({
     <div
       role={variant === "error" ? "alert" : "status"}
       className={cn(
-        "rounded-2xl border px-3.5 py-2.5 text-xs font-medium tracking-tight",
+        "rounded-[20px] border px-4 py-3 text-sm font-medium leading-6 [overflow-wrap:anywhere]",
         variantClasses[variant],
         className,
       )}

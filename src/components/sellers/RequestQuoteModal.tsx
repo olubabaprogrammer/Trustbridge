@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ApiError } from "@/api/client";
 import { submitInquiry } from "@/api/inquiries";
 import { useCurrentUser } from "@/components/providers/CurrentUserProvider";
 import { Alert } from "@/components/ui/Alert";
@@ -60,24 +61,24 @@ export function RequestQuoteModal({
       onClose();
       router.push(`/inquiries/${inquiry.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send request.");
+      setError(err instanceof ApiError ? err.message : "Your request was not sent. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`Contact & Request Quote from ${businessName}`}>
+    <Modal isOpen={isOpen} onClose={onClose} title={`Request a quote from ${businessName}`}>
       {!user ? (
         <div className="space-y-4">
-          <p className="text-sm text-ink-700">
-            Please log in or select a demo buyer persona to send an inquiry to this seller.
+          <p className="text-base leading-6 text-ink-700">
+            Log in as a buyer to send this seller a request, or try it with a demo buyer.
           </p>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>
-              Cancel
+            <Button variant="outline" onClick={() => router.push("/demo-login")}>
+              Try the demo
             </Button>
-            <Button onClick={() => router.push("/login")}>Go to Log in</Button>
+            <Button onClick={() => router.push("/login")}>Log in</Button>
           </div>
         </div>
       ) : user.role !== "buyer" ? (
@@ -96,7 +97,7 @@ export function RequestQuoteModal({
           {error && <Alert variant="error">{error}</Alert>}
 
           <Input
-              label="What do you want to order? *"
+              label="What do you want to order?"
               type="text"
               required
               placeholder="e.g. 3-Piece Bespoke Agbada with Embroidery"
@@ -105,7 +106,7 @@ export function RequestQuoteModal({
             />
 
           <Textarea
-              label="Details & Specifications *"
+              label="Details and specifications"
               required
               rows={3}
               placeholder="Describe color, fabric preference, measurements, or style notes…"
@@ -115,7 +116,7 @@ export function RequestQuoteModal({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
-              label="Target Budget (₦, optional)"
+              label="Target budget (₦, optional)"
                 type="number"
                 min="0"
                 step="any"
@@ -124,7 +125,7 @@ export function RequestQuoteModal({
                 onChange={(e) => setBudgetNaira(e.target.value)}
             />
             <Input
-              label="Target Date (optional)"
+              label="Target date (optional)"
                 type="date"
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
@@ -132,9 +133,9 @@ export function RequestQuoteModal({
           </div>
 
           <Textarea
-              label="First message to seller"
+              label="First message to seller (optional)"
               rows={2}
-              placeholder="Hi! I saw your portfolio and would love to collaborate on this..."
+              placeholder="Hi! I saw your portfolio and would love to collaborate on this…"
               value={initialMessage}
               onChange={(e) => setInitialMessage(e.target.value)}
             />
@@ -144,7 +145,7 @@ export function RequestQuoteModal({
               Cancel
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? "Sending Request…" : "Send Request & Start Chat"}
+              {submitting ? "Sending request…" : "Send request"}
             </Button>
           </div>
         </form>

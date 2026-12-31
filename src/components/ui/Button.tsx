@@ -27,13 +27,13 @@ const variantClasses: Record<ButtonVariant, string> = {
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: "min-h-8 px-3 py-1.5 text-xs",
-  md: "min-h-10 px-4 py-2 text-sm",
+  sm: "min-h-10 px-4 py-2 text-sm",
+  md: "min-h-11 px-5 py-2.5 text-sm",
   lg: "min-h-11 px-5 py-2.5 text-base",
 };
 
 const arrowSizeClasses: Record<ButtonSize, string> = {
-  sm: "h-5 w-5",
+  sm: "h-6 w-6",
   md: "h-6 w-6",
   lg: "h-7 w-7",
 };
@@ -71,7 +71,7 @@ export function actionStyles(className?: string): string {
 export function ActionLabel({ children }: { children: ReactNode }) {
   return (
     <>
-      <span className="flex flex-1 items-center justify-center rounded-full bg-ink-700 px-5 text-white">
+      <span className="flex flex-1 items-center justify-center whitespace-nowrap rounded-full bg-ink-700 px-5 text-white">
         {children}
       </span>
       <span className="flex w-11 shrink-0 items-center justify-center rounded-full bg-mint text-ink-900">
@@ -123,7 +123,7 @@ export function Button({
             arrowBgClasses,
           )}
         >
-          <UpRightArrow className={size === "sm" ? "h-2 w-2" : "h-2.5 w-2.5"} />
+          <UpRightArrow className="h-2.5 w-2.5" />
         </span>
       )}
     </button>

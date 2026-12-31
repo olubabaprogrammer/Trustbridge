@@ -1,17 +1,12 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
-type PageContainerWidth = "default" | "narrow";
-
-const widthClasses: Record<PageContainerWidth, string> = {
-  default: "max-w-7xl",
-  narrow: "max-w-3xl",
-};
-
 type PageContainerProps = HTMLAttributes<HTMLDivElement> & {
-  width?: PageContainerWidth;
+  /** Narrow keeps the same left edge and shortens the content. */
+  width?: "default" | "narrow";
 };
 
+/** The page frame. Its gutter lines content up with the wordmark. */
 export function PageContainer({
   width = "default",
   className,
@@ -20,8 +15,8 @@ export function PageContainer({
   return (
     <div
       className={cn(
-        "mx-auto w-full px-4 sm:px-6 lg:px-10",
-        widthClasses[width],
+        "mx-auto w-full max-w-[1920px] px-[var(--edge)] pb-16 pt-8 lg:pb-24 lg:pt-12",
+        width === "narrow" && "*:max-w-3xl",
         className,
       )}
       {...props}

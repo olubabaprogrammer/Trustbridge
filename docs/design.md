@@ -30,22 +30,11 @@ Hallmark's "study" here means reading the built page, not inventing a direction.
 
 ## App page background
 
-App pages sit on a pale mint tint, `--color-canvas` (`#f3f8f6`), with one soft
-radial gradient of `--sky` at the top edge. `AppHeader` draws it and
-`src/components/layout/wash.ts` picks the strength from the route:
-
-| Strength | `--sky` opacity | Pages |
-| --- | --- | --- |
-| strong | 55% | sign-in: `/login`, `/signup`, `/demo-login` |
-| plain | none, white | dashboard |
-| soft | 30% | sellers, track record, new order |
-| faint | 12% | orders, checkout, inquiries, disputes |
-
-The landing page has none of this and must not change when app pages do. Never
-add a second gradient, a blob or a tinted panel. The one exception is the
-dashboard's mint cut-corner card, below. Forms, tables and the main
-panel are solid `--white` with a hairline; supporting details sit directly on the
-tint.
+Every app page is plain white, like the landing sections. The colour comes from
+the content: the serif word in a title, one mint `CutCard`, the arrow disc on
+the main action, and status badges. Do not add a gradient, a blob or a tinted
+page. `AppHeader` renders a `page-ground` marker on app pages only, and
+`globals.css` uses it to turn the body white; the landing page never has it.
 
 ## Colour tokens with roles
 
@@ -56,13 +45,12 @@ Landing tokens live in `src/app/globals.css` `:root`. App screens may use the
 | --- | --- | --- | --- |
 | `--night` | `#020a16` | dark ground, overlay scrim | — |
 | `--white` | `#ffffff` | panels, inverse text, landing paper | `--color-surface` |
-| `--color-canvas` | `#f3f8f6` | app page background | itself |
 | `--color-field` | `#808080` | field and outline-button borders, 3.9:1 on white | itself |
 | `--ink` | `#161616` | strongest text on white, text on white pill | `--color-ink-900` |
 | `--graphite` | `#3b3b3b` | body text, headings on light, dark pill fill | `--color-ink-700` |
 | `--muted` | `#898989` | landing only: step index on dark glass | — |
 | `--color-ink-500` | `#6b6b6b` | quiet labels and helper text on light app screens (`#898989` is only 3.5:1 on white) | itself |
-| `--sky` | `#63c6ae` | arrow discs and the page gradient; landing also uses it for its serif word and metric values | `--color-mint` |
+| `--sky` | `#63c6ae` | arrow discs; landing also uses it for its serif word and metric values | `--color-mint` |
 | `--blue` | `#3fd6a6` | brand bright: ring/card gradient start | `--color-brand-500` |
 | `--blue-deep` | `#0c9a8c` | brand deep: ring gradient end, dark green text | `--color-brand-600` |
 | `--blue-pale` | `#b3ecd9` | brand pale: emphasis card gradient end | `--color-brand-100` |
@@ -130,8 +118,8 @@ and never put a small label or badge above a page title.
 
 `--u` is one design pixel. Every size is `calc(N * var(--u))`: at 1440x900,
 `--u` = 1 (1 design px = 1 CSS px); at 375x667, `--u` ≈ 0.8776. This keeps the
-page proportional to the viewport. On app screens text never drops below `11px`
-(use fixed sizes or `max(11px, …)`), because `--u` shrinks on short windows. Do not introduce raw `px`, `vw` or `vh` in
+page proportional to the viewport. On app screens reading text is 14px or larger
+and badges are 12px, in fixed sizes, because `--u` shrinks on short windows. Do not introduce raw `px`, `vw` or `vh` in
 components except `100svh` for full-height sections.
 
 - `--edge`: `28u` desktop, `20u` at <=1023px (page gutter).
@@ -237,9 +225,9 @@ rounded generic cards with drop shadows.
 
 ## How these map to app screens
 
-**Shell.** Keep `AppHeader` (sticky on app routes, same tint as the page) and the
-tinted background above. Every page opens with `PageHeader`: an optional back
-link, one title, one or two plain sentences, and at most one main action. Prose
+**Shell.** Keep `AppHeader` (sticky on app routes, white). `PageContainer` is the one page
+frame; its `--edge` gutter lines content up with the wordmark. Work pages open
+with `PageHeader`: an optional back link, one title, the status under it, one or two plain sentences, and at most one main action. Prose
 caps at ~65ch; tables and data grids may run full width.
 
 **Page jobs.** Lay each page out around what the person came to do, not as equal
@@ -249,21 +237,36 @@ first task, and one large serif money figure. Everything else is open hairline
 rows, never boxes. It leads with "Needs your action", which lists only what
 `getAvailableEvents` already allows. Active orders show their milestones as
 segments plus words ("1 of 2 approved") and a labelled due date; finished work is
-summed up, not listed. There is only ever one mint card on a page. The directory uses comparison rows, the
-profile leads with the track record, the track record is one timeline, and the
-order form keeps its milestone total in view.
+summed up, not listed. There is only ever one mint card on a page.
+
+The directory uses open comparison rows with one large serif count each and no
+mint card, so no seller looks favoured. The profile's mint card is the quote
+request, and its track record leads with one on-time figure, shown only when the
+sample is big enough for a rate. The track record is one timeline, and the order form keeps
+its milestone total in view. Sign-in pages put the form first and the demo on the
+mint card.
+
+Order and dispute pages use `<Card tone="open">` (a hairline, no box) for what
+you read and the outlined `Card` only for the side column, where you act. The
+order total is the one large serif figure. Results of an action scroll into view.
+
+**Tab titles.** Every route sets its own title; nested layouts repeat the
+`%s · TrustBridge` template.
+
+**Dead ends.** `NoticePage` explains why a page has nothing to do (404, private,
+wrong role) and always offers a way on.
 
 **Forms.** Label above the field at 14px/500, sentence case, `--ink`. Inputs 44px
 tall, `1px solid var(--color-field)`, `--white` fill, radius `--radius-pill` for
 single-line and `--radius-lens` for textareas. The border must stay clearly
 visible (3:1 or better); it darkens on hover and its width never changes. Helper
-text sits under the field; the error replaces it, with a
+text sits under the field with the error below it, both linked to the input, with a
 `--color-danger-600` border, `danger-700` text and `aria-invalid`. Success only
 from a real response. Submit is the main action; disabled only while a request is
 in flight. Required fields say so in words.
 
 **Tables.** Full width, horizontal `1px` hairlines only, no outer border and no
-card. Header cells 13px/500, sentence case, muted; body
+card. Header cells 14px/500, sentence case, muted; body
 `15.3u`; numeric cells `13.8u/500` tabular. Row height `56u–64u`; the name
 column is `500`; hover is one `#f6f6f6` row tint. No zebra stripes, no vertical
 grid. On mobile restack each row as a labelled block or pin the name and action
@@ -279,9 +282,8 @@ never above a title. Neutral: `#f6f6f6` with muted text. Semantic: `success-50/7
 keep the "FICTIONAL DEMO DATA" treatment. No status dots, no emoji.
 
 **Modals.** Use a `<dialog>` with `showModal()`, focus trap, Escape, backdrop
-click and a visible close. Backdrop `rgba(2,10,22,.92)` + `blur(18px)` (as the
-mobile nav). Panel: `--white`, `--radius-lens`, `1px` hairline, `28u` padding,
-max-width `448u`, no shadow. Title `19.2u/500`; body `15.3u`; actions are pills
+click and a visible close. Backdrop `rgba(2,10,22,.6)`, no blur. Panel: `--white`, `--radius-lens`, `1px` hairline, `28u` padding,
+max-width `448u`, no shadow. Title 24px/400; body 16px; actions are pills
 aligned right, one primary. Prefer inline editing/disclosure first; destructive
 actions confirm, reversible ones offer Undo.
 
@@ -290,7 +292,7 @@ line on why it matters, and one action pill. No illustration, no bare "No
 results". Optionally place it in a cut-corner light card.
 
 **Loading states.** Skeletons in the shape of what is coming (table rows, list
-rows, cards) from `Skeleton` and `SkeletonRows`; no layout shift. A spinner
+rows, cards) from `OpenRowsSkeleton` and `PageSkeleton`; no layout shift. A spinner
 belongs only inside the submitting button, beside or replacing its label. No
 full-page spinner; show loading after 150–300ms and keep it at least 300ms.
 
